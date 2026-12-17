@@ -24,16 +24,31 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
     const entries = result[stack];
     for (let i = entries.length - 1; i >= 0; --i) {
       const row = entries[i];
-      if (row.expired || row.type !== event.type || row.gameId !== event.gameId ||
-          row.data.profileId !== event.data.profileId) continue;
-      if (++count > 10) entries[i] = { ...row, expired: true,
-        data: { profileId: row.data.profileId, profileName: row.data.profileName } };
+      if (
+        row.expired ||
+        row.type !== event.type ||
+        row.gameId !== event.gameId ||
+        row.data.profileId !== event.data.profileId
+      )
+        continue;
+      if (++count > 10)
+        entries[i] = {
+          ...row,
+          expired: true,
+          data: { profileId: row.data.profileId, profileName: row.data.profileName },
+        };
     }
     return result;
   }
 
-  const notes = new Set(["mod-uninstalled", "mod-attribute-changed", "mod-version-changed",
-    "will-deploy", "did-deploy", "plugins-sorted"]);
+  const notes = new Set([
+    "mod-uninstalled",
+    "mod-attribute-changed",
+    "mod-version-changed",
+    "will-deploy",
+    "did-deploy",
+    "plugins-sorted",
+  ]);
   if (notes.has(event.type)) return result;
   const recent = [];
   for (const kind of ["mods", "plugins"]) {
@@ -43,8 +58,11 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
       if (!row.expired && !notes.has(row.type)) recent.push({ kind, i, row });
     }
   }
-  recent.sort((a, b) => (b.row.timestamp ?? 0) - (a.row.timestamp ?? 0) ||
-    Number(b.row === event) - Number(a.row === event));
+  recent.sort(
+    (a, b) =>
+      (b.row.timestamp ?? 0) - (a.row.timestamp ?? 0) ||
+      Number(b.row === event) - Number(a.row === event),
+  );
   const slots = new Set<string | IHistoryEvent>();
   for (const { kind, i, row } of recent) {
     const operation = row.data?.recoveryId ?? row;
@@ -59,7 +77,6 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
   return result;
 }
 
-
 export function sameOrder(left: string[] | undefined, right: string[]) {
   return left?.length === right.length && left.every((name, idx) => name === right[idx]);
 }
@@ -67,7 +84,9 @@ export function sameOrder(left: string[] | undefined, right: string[]) {
 export function reorderOnly(before: string[], after: string[]) {
   if (before.length < 2 || before.length !== after.length || sameOrder(before, after)) return false;
   const ids = new Set(before);
-  return ids.size === before.length && new Set(after).size === after.length &&
-    after.every((name) => ids.has(name));
+  return (
+    ids.size === before.length &&
+    new Set(after).size === after.length &&
+    after.every((name) => ids.has(name))
+  );
 }
-

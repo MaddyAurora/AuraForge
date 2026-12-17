@@ -4,7 +4,6 @@ import * as path from "node:path";
 import { rolldown } from "rolldown";
 
 import { createConfig, mainOutputDirectory } from "../../rolldown.base.mjs";
-
 import { buildPortable } from "./build-portable.mjs";
 
 const INPUT = path.resolve(import.meta.dirname, "src", "main.ts");

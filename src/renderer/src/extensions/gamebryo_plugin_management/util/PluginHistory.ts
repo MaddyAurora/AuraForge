@@ -3,9 +3,9 @@ import * as path from "path";
 import { getErrorCode, unknownToError } from "@vortex/shared";
 
 import type { IExtensionApi } from "../../../types/IExtensionContext";
+import { reorderOnly, sameOrder } from "../../history_management/timeline";
 import type { IHistoryEvent, IHistoryStack, Revertability } from "../../history_management/types";
 import { activeGameId, activeProfile } from "../../profile_management/selectors";
-import { reorderOnly, sameOrder } from "../../history_management/timeline";
 import { setPluginEnabled, updatePluginOrder } from "../actions/loadOrder";
 import type { IPluginLoadOrderEntry } from "../types/IPluginLoadOrderEntry";
 import type { IStateWithGamebryo } from "../types/IStateWithGamebryo";
@@ -186,17 +186,23 @@ class PluginHistory implements IHistoryStack {
         },
       },
       "plugins-sorted": {
-        describe: (evt) => evt.data.profileName
-          ? api.translate("Load order changed ({{profileName}})", { replace: evt.data })
-          : api.translate("Plugins were sorted"),
+        describe: (evt) =>
+          evt.data.profileName
+            ? api.translate("Load order changed ({{profileName}})", { replace: evt.data })
+            : api.translate("Plugins were sorted"),
         revert: {
           describe: () => api.translate("Restore previous order"),
           possible: (evt) => {
             const state = api.getState();
-            return !evt.expired && !!evt.data.profileId && activeProfile(state)?.id === evt.data.profileId
-              && activeGameId(state) === evt.gameId
-              && sameOrder(evt.data.after, orderedNames(state.loadOrder))
-              && Array.isArray(evt.data.before) && reorderOnly(evt.data.before, evt.data.after);
+            return (
+              !evt.expired &&
+              !!evt.data.profileId &&
+              activeProfile(state)?.id === evt.data.profileId &&
+              activeGameId(state) === evt.gameId &&
+              sameOrder(evt.data.after, orderedNames(state.loadOrder)) &&
+              Array.isArray(evt.data.before) &&
+              reorderOnly(evt.data.before, evt.data.after)
+            );
           },
           do: async (evt) => {
             api.store.dispatch(updatePluginOrder(evt.data.before, false, false));
@@ -233,7 +239,8 @@ class PluginHistory implements IHistoryStack {
         const after = orderedNames(current);
         if (reorderOnly(before, after)) {
           addToHistory("plugins", {
-            type: "plugins-sorted", gameId: gameMode,
+            type: "plugins-sorted",
+            gameId: gameMode,
             data: { before, after, profileId: profile.id, profileName: profile.name },
           });
         }
@@ -262,7 +269,6 @@ class PluginHistory implements IHistoryStack {
         });
       }
     });
-
   }
 
   public get size() {

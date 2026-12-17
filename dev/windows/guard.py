@@ -35,7 +35,7 @@ stage=sys.argv[1]
 if (tools/'STOP').exists():raise RuntimeError('Stage stopped')
 # Project checks. These spawn a compiler or test workers, so they get a larger job and a longer limit.
 checks=('types-main','types-renderer','lint-main','lint-renderer','test-main','test-renderer')
-assert stage in ('guard','main','preload','renderer','desktop','smoke','history')+checks
+assert stage in ('guard','main','preload','renderer','desktop','smoke')+checks
 pdh=c.WinDLL('pdh')
 query=w.HANDLE()
 def call(rc):

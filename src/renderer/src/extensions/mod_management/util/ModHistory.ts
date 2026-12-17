@@ -1,13 +1,18 @@
 import { batch } from "redux-act";
-import { linkedOperation } from "../../history_management/recoveryStore";
-import { checkpoint } from "../../history_management/deploymentCheckpoint";
-import { eligible, recordDeployment, restoreDeployment } from "../../history_management/deploymentActions";
+
 import type { IExtensionApi } from "../../../types/IExtensionContext";
 import type { IState } from "../../../types/IState";
 import type { TFunction } from "../../../util/i18n";
 import { log } from "../../../util/log";
 import { profileById } from "../../../util/selectors";
 import { midClip } from "../../../util/util";
+import {
+  eligible,
+  recordDeployment,
+  restoreDeployment,
+} from "../../history_management/deploymentActions";
+import { checkpoint } from "../../history_management/deploymentCheckpoint";
+import { linkedOperation } from "../../history_management/recoveryStore";
 import type { IHistoryEvent, IHistoryStack, Revertability } from "../../history_management/types";
 import { setModEnabled } from "../../profile_management/actions/profiles";
 import type { IProfile } from "../../profile_management/types/IProfile";
@@ -70,29 +75,43 @@ class ModHistory implements IHistoryStack {
 
     this.mEventTypes = {
       "mods-toggled": {
-        describe: (evt) => api.translate("Changed {{ count }} mods in {{ profileName }}", {
-          replace: { count: evt.data.changes.length, profileName: evt.data.profileName },
-        }),
+        describe: (evt) =>
+          api.translate("Changed {{ count }} mods in {{ profileName }}", {
+            replace: { count: evt.data.changes.length, profileName: evt.data.profileName },
+          }),
         revert: {
           describe: () => api.translate("Undo group"),
           possible: (evt) => {
             const state = api.getState();
             const profile = state.persistent.profiles[evt.data.profileId];
-            return profile?.gameId === evt.gameId && evt.data.changes.every((change: ToggleChange) => {
-              const mod = state.persistent.mods[evt.gameId]?.[change.id];
-              return mod?.state === "installed" && mod.attributes?.installTime === change.installTime &&
-                mod.attributes?.version === change.version &&
-                !!profile.modState?.[change.id]?.enabled === change.enabled;
-            });
+            return (
+              profile?.gameId === evt.gameId &&
+              evt.data.changes.every((change: ToggleChange) => {
+                const mod = state.persistent.mods[evt.gameId]?.[change.id];
+                return (
+                  mod?.state === "installed" &&
+                  mod.attributes?.installTime === change.installTime &&
+                  mod.attributes?.version === change.version &&
+                  !!profile.modState?.[change.id]?.enabled === change.enabled
+                );
+              })
+            );
           },
           do: async (evt) => {
             const changes: ToggleChange[] = evt.data.changes;
-            api.store.dispatch(batch([
-              ...changes.map(change => setModEnabled(evt.data.profileId, change.id, !change.enabled)),
-              setDeploymentNecessary(evt.gameId, true),
-            ]));
+            api.store.dispatch(
+              batch([
+                ...changes.map((change) =>
+                  setModEnabled(evt.data.profileId, change.id, !change.enabled),
+                ),
+                setDeploymentNecessary(evt.gameId, true),
+              ]),
+            );
             const profile = api.getState().persistent.profiles[evt.data.profileId];
-            if (!profile || changes.some(change => !!profile.modState?.[change.id]?.enabled === change.enabled)) {
+            if (
+              !profile ||
+              changes.some((change) => !!profile.modState?.[change.id]?.enabled === change.enabled)
+            ) {
               throw new Error("Some mod states could not be restored. Review the profile.");
             }
           },
@@ -116,7 +135,8 @@ class ModHistory implements IHistoryStack {
             }
             return (
               state.persistent.mods[evt.gameId]?.[id]?.state === "installed" &&
-              state.persistent.mods[evt.gameId][id].attributes?.installTime === evt.data.installTime &&
+              state.persistent.mods[evt.gameId][id].attributes?.installTime ===
+                evt.data.installTime &&
               state.persistent.mods[evt.gameId][id].attributes?.version === evt.data.version &&
               profile.modState?.[id]?.enabled
             );
@@ -146,7 +166,8 @@ class ModHistory implements IHistoryStack {
             }
             return (
               state.persistent.mods[evt.gameId]?.[id]?.state === "installed" &&
-              state.persistent.mods[evt.gameId][id].attributes?.installTime === evt.data.installTime &&
+              state.persistent.mods[evt.gameId][id].attributes?.installTime ===
+                evt.data.installTime &&
               state.persistent.mods[evt.gameId][id].attributes?.version === evt.data.version &&
               !profile.modState?.[id]?.enabled
             );
@@ -160,7 +181,10 @@ class ModHistory implements IHistoryStack {
         },
       },
       "mod-version-changed": {
-        describe: (evt) => api.translate("{{ name }} version changed from {{ from }} to {{ to }}", { replace: evt.data }),
+        describe: (evt) =>
+          api.translate("{{ name }} version changed from {{ from }} to {{ to }}", {
+            replace: evt.data,
+          }),
       },
       "mod-uninstalled": {
         describe: (evt) =>
@@ -179,9 +203,12 @@ class ModHistory implements IHistoryStack {
             const modState =
               mod !== undefined ? state.persistent.mods[evt.gameId][id].state : undefined;
             const isStateValid = ["installed"].includes(modState);
-            return isStateValid && evt.data.installTime !== undefined &&
+            return (
+              isStateValid &&
+              evt.data.installTime !== undefined &&
               evt.data.installTime === mod.attributes?.installTime &&
-              evt.data.version === mod.attributes?.version;
+              evt.data.version === mod.attributes?.version
+            );
           },
           do: (evt) => this.removeMod(evt.gameId, evt.data.id),
         },
@@ -212,15 +239,21 @@ class ModHistory implements IHistoryStack {
         },
       },
       "recovery-batch": {
-        describe: evt => api.translate("Backed up before removal: {{name}}", { replace: evt.data }),
+        describe: (evt) =>
+          api.translate("Backed up before removal: {{name}}", { replace: evt.data }),
       },
       "deployment-checkpoint": {
-        describe: evt => api.translate(evt.data.purged
-          ? "Purged {{profileName}}" : "Deployed {{profileName}} · {{fileCount}} files", { replace: evt.data }),
+        describe: (evt) =>
+          api.translate(
+            evt.data.purged
+              ? "Purged {{profileName}}"
+              : "Deployed {{profileName}} · {{fileCount}} files",
+            { replace: evt.data },
+          ),
         revert: {
-          describe: evt => evt.data.before ? api.translate("Restore deployment") : undefined,
-          possible: evt => eligible(api.getState(), evt),
-          do: evt => restoreDeployment(api, evt),
+          describe: (evt) => (evt.data.before ? api.translate("Restore deployment") : undefined),
+          possible: (evt) => eligible(api.getState(), evt),
+          do: (evt) => restoreDeployment(api, evt),
         },
       },
       "will-deploy": {
@@ -284,11 +317,20 @@ class ModHistory implements IHistoryStack {
                 const prevAttributes = prevMod?.attributes;
                 const currentAttributes = currentMod?.attributes;
 
-                if (prevAttributes?.version && currentAttributes?.version &&
-                  prevAttributes.version !== currentAttributes.version) {
+                if (
+                  prevAttributes?.version &&
+                  currentAttributes?.version &&
+                  prevAttributes.version !== currentAttributes.version
+                ) {
                   addToHistory("mods", {
-                    type: "mod-version-changed", gameId,
-                    data: { id: modId, name: modName(currentMod), from: prevAttributes.version, to: currentAttributes.version },
+                    type: "mod-version-changed",
+                    gameId,
+                    data: {
+                      id: modId,
+                      name: modName(currentMod),
+                      from: prevAttributes.version,
+                      to: currentAttributes.version,
+                    },
                   });
                 }
                 if (prevAttributes !== currentAttributes) {
@@ -352,8 +394,11 @@ class ModHistory implements IHistoryStack {
       const state = this.mApi.getState();
       const profile = profileById(state, profileId);
       if (profile && state.persistent.deployment.purged?.[profile.gameId]) {
-        recordDeployment(this.mApi, profile.gameId, checkpoint(profile,
-          state.persistent.mods[profile.gameId] ?? {}, {}, true));
+        recordDeployment(
+          this.mApi,
+          profile.gameId,
+          checkpoint(profile, state.persistent.mods[profile.gameId] ?? {}, {}, true),
+        );
       }
     });
   }
@@ -403,22 +448,33 @@ class ModHistory implements IHistoryStack {
       const mod = mods?.[id];
       if (!mod || !!before.modState?.[id]?.enabled === enabled) continue;
       changes.push({
-        id, enabled, name: modName(mod), installTime: mod.attributes?.installTime,
+        id,
+        enabled,
+        name: modName(mod),
+        installTime: mod.attributes?.installTime,
         version: mod.attributes?.version,
       });
     }
     if (changes.length === 0) return;
-    const profile = { profileId: after.id, profileName: after.name,
-      recoveryId: linkedOperation(after.gameId, changes.map(change => change.id)) };
+    const profile = {
+      profileId: after.id,
+      profileName: after.name,
+      recoveryId: linkedOperation(
+        after.gameId,
+        changes.map((change) => change.id),
+      ),
+    };
     if (changes.length > 1) {
       addToHistory("mods", {
-        type: "mods-toggled", gameId: after.gameId,
-        data: { ...profile, changes, name: changes.map(change => change.name).join(", ") },
+        type: "mods-toggled",
+        gameId: after.gameId,
+        data: { ...profile, changes, name: changes.map((change) => change.name).join(", ") },
       });
     } else {
       addToHistory("mods", {
         type: changes[0].enabled ? "mod-enabled" : "mod-disabled",
-        gameId: after.gameId, data: { ...profile, ...changes[0] },
+        gameId: after.gameId,
+        data: { ...profile, ...changes[0] },
       });
     }
   }

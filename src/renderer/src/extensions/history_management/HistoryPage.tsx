@@ -5,8 +5,8 @@ import { Page } from "@/views/components/Page/Page";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
-import RecoveryPanel from "./RecoveryPanel";
 import { HistoryItem } from "./HistoryDialog";
+import RecoveryPanel from "./RecoveryPanel";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
 export default function HistoryPage(props: {
@@ -29,8 +29,15 @@ export default function HistoryPage(props: {
       if (filter === "orders" && event.type !== "plugins-sorted") return false;
       if (filter === "mods" && key !== "mods") return false;
       if (filter === "plugins" && key !== "plugins") return false;
-      return [event.gameId, event.data?.name, event.data?.profileName, event.type.replaceAll("-", " ")]
-        .join(" ").toLowerCase().includes(query.trim().toLowerCase());
+      return [
+        event.gameId,
+        event.data?.name,
+        event.data?.profileName,
+        event.type.replaceAll("-", " "),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0));
 
@@ -44,12 +51,23 @@ export default function HistoryPage(props: {
     >
       <h1 className="text-2xl font-semibold">History</h1>
       <RecoveryPanel api={props.api} />
-      <p>The latest 20 operations share one undo history. Each profile also keeps 10 load orders.</p>
+      <p>
+        The latest 20 operations share one undo history. Each profile also keeps 10 load orders.
+      </p>
       <div className="flex flex-wrap items-center gap-3">
-        <input aria-label="Search history" className="grow rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-white"
-          placeholder="Search mods, games, profiles or actions" value={query} onChange={(e) => setQuery(e.target.value)} />
-        <select aria-label="Filter history" className="rounded-lg bg-neutral-900 px-3 py-2 text-white"
-          value={filter} onChange={(e) => setFilter(e.target.value)}>
+        <input
+          aria-label="Search history"
+          className="grow rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-white"
+          placeholder="Search mods, games, profiles or actions"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Filter history"
+          className="rounded-lg bg-neutral-900 px-3 py-2 text-white"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        >
           <option value="all">All activity</option>
           <option value="mods">Mods</option>
           <option value="plugins">Plugins</option>
@@ -60,18 +78,39 @@ export default function HistoryPage(props: {
       </div>
       {rows.length === 0 ? (
         <div className="rounded-xl border border-neutral-700 p-6">
-          {query || filter !== "all" ? "No matching changes." : "Your mod and plugin changes will appear here."}
+          {query || filter !== "all"
+            ? "No matching changes."
+            : "Your mod and plugin changes will appear here."}
         </div>
       ) : (
         <table className="w-full text-left">
-          <thead><tr><th className="p-3">When</th><th>Game</th><th className="px-4">Change</th><th>Action</th></tr></thead>
-          <tbody>{rows.slice(0, count).map(({ key, event }) => (
-            <HistoryItem key={key + event.id} evt={event} stackId={key} stack={props.stacks[key]}
-              onError={props.onError} onReverted={props.onReverted} />
-          ))}</tbody>
+          <thead>
+            <tr>
+              <th className="p-3">When</th>
+              <th>Game</th>
+              <th className="px-4">Change</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, count).map(({ key, event }) => (
+              <HistoryItem
+                key={key + event.id}
+                evt={event}
+                stackId={key}
+                stack={props.stacks[key]}
+                onError={props.onError}
+                onReverted={props.onReverted}
+              />
+            ))}
+          </tbody>
         </table>
       )}
-      {rows.length > count && <button type="button" onClick={() => setCount(count + 50)}>Show more</button>}
+      {rows.length > count && (
+        <button type="button" onClick={() => setCount(count + 50)}>
+          Show more
+        </button>
+      )}
     </Page>
   );
 }

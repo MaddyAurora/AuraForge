@@ -45,8 +45,6 @@ import Debouncer from "../../util/Debouncer";
 import * as fs from "../../util/fs";
 import getNormalizeFunc from "../../util/getNormalizeFunc";
 import getVortexPath from "../../util/getVortexPath";
-import { checkpoint } from "../history_management/deploymentCheckpoint";
-import { recordDeployment } from "../history_management/deploymentActions";
 import onceCB from "../../util/onceCB";
 import {
   activeGameId,
@@ -64,6 +62,8 @@ import { emitModStateChanged } from "../analytics/mixpanel/modChangeAnalytics";
 import { emitModListSnapshot } from "../analytics/utils/modListSnapshot";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
+import { recordDeployment } from "../history_management/deploymentActions";
+import { checkpoint } from "../history_management/deploymentCheckpoint";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import {
   type IEnableOptions,
@@ -928,7 +928,11 @@ function genUpdateModDeployment(installManager: InstallManager) {
             api.store.dispatch(setDeploymentNecessary(game.id, failures.length > 0));
 
             if (failures.length === 0) {
-              recordDeployment(api, gameId, checkpoint(profile, state.persistent.mods[gameId] ?? {}, newDeployment));
+              recordDeployment(
+                api,
+                gameId,
+                checkpoint(profile, state.persistent.mods[gameId] ?? {}, newDeployment),
+              );
             }
             emitModsDeployed(api, {
               gameId,
