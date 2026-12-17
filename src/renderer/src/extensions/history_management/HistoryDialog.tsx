@@ -43,7 +43,12 @@ export function HistoryItem(props: IHistoryItemProps) {
 
   const onClick = async () => {
     if (pending.current || canRevert !== "yes") return;
-    if (!confirm && ["mod-installed", "plugins-sorted", "mods-toggled", "deployment-checkpoint"].includes(evt.type)) {
+    if (
+      !confirm &&
+      ["mod-installed", "plugins-sorted", "mods-toggled", "deployment-checkpoint"].includes(
+        evt.type,
+      )
+    ) {
       setConfirm(true);
       return;
     }
@@ -72,39 +77,64 @@ export function HistoryItem(props: IHistoryItemProps) {
       data-testid="history-event"
       key={evt.id}
     >
-      <td className="min-w-40 pl-3">{evt.timestamp ? new Date(evt.timestamp).toLocaleString() : "—"}</td>
-      <td className="min-w-40">{game !== undefined ? (game.shortName ?? game.name) : evt.gameId}</td>
+      <td className="min-w-40 pl-3">
+        {evt.timestamp ? new Date(evt.timestamp).toLocaleString() : "—"}
+      </td>
+      <td className="min-w-40">
+        {game !== undefined ? (game.shortName ?? game.name) : evt.gameId}
+      </td>
       <td className="px-4">
         {stack.describe(evt)}
         {confirm && evt.type === "deployment-checkpoint" && evt.data.before && (
           <div className="my-2 rounded-lg border border-amber-500 p-3">
-            {evt.data.before.purged ? "Purge managed files" : "Deploy the previous selection"} in {evt.data.profileName}?
-            <div>Enable: {evt.data.before.enabled.filter((id: string) => !evt.data.after.enabled.includes(id)).join(", ") || "None"}</div>
-            <div>Disable: {evt.data.after.enabled.filter((id: string) => !evt.data.before.enabled.includes(id)).join(", ") || "None"}</div>
+            {evt.data.before.purged ? "Purge managed files" : "Deploy the previous selection"} in{" "}
+            {evt.data.profileName}?
+            <div>
+              Enable:{" "}
+              {evt.data.before.enabled
+                .filter((id: string) => !evt.data.after.enabled.includes(id))
+                .join(", ") || "None"}
+            </div>
+            <div>
+              Disable:{" "}
+              {evt.data.after.enabled
+                .filter((id: string) => !evt.data.before.enabled.includes(id))
+                .join(", ") || "None"}
+            </div>
           </div>
         )}
         {evt.type === "mods-toggled" && (
           <details open={confirm}>
             <summary className="cursor-pointer">View changes</summary>
             {evt.data.changes.map((change: { id: string; enabled: boolean; name: string }) => (
-              <div key={change.id}>{change.enabled ? "Enabled" : "Disabled"} · {change.name}</div>
+              <div key={change.id}>
+                {change.enabled ? "Enabled" : "Disabled"} · {change.name}
+              </div>
             ))}
           </details>
         )}
       </td>
       <td className="pr-3">
-        {evt.reverted ? "Reverted" : evt.expired ? "Expired" : revertDescription ? (
+        {evt.reverted ? (
+          "Reverted"
+        ) : evt.expired ? (
+          "Expired"
+        ) : revertDescription ? (
           <>
-          <Button
-            className="w-full"
-            data-testid="history-revert"
-            disabled={busy || canRevert !== "yes"}
-            size="sm"
-            onClick={onClick}
-          >
-            {busy ? "Working…" : confirm ? "Confirm " + revertDescription : revertDescription}
-          </Button>
-          {confirm && !busy && <button type="button" onClick={() => setConfirm(false)}>Cancel</button>}
+            <Button
+              className="w-full"
+              data-testid="history-revert"
+              disabled={busy || canRevert !== "yes"}
+              size="sm"
+              onClick={onClick}
+            >
+              {busy ? "Working…" : confirm ? "Confirm " + revertDescription : revertDescription}
+            </Button>
+            {confirm && !busy && (
+              <button type="button" onClick={() => setConfirm(false)}>
+                Cancel
+              </button>
+            )}
           </>
         ) : null}
       </td>

@@ -14,8 +14,6 @@ import { startActivity, stopActivity } from "../../actions/session";
 import type { IDialogResult } from "../../types/IDialog";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IModTable, IProfile, IState } from "../../types/IState";
-import getVortexPath from "../../util/getVortexPath";
-import { abandon, capture, finish, linkOperation, unlinkOperation, verifyRemoval, type RecoveryBatch } from "../history_management/recoveryStore";
 import { getApplication } from "../../util/application";
 import {
   DataInvalid,
@@ -27,6 +25,7 @@ import { setErrorContext } from "../../util/errorHandling";
 import * as fs from "../../util/fs";
 import type { Normalize } from "../../util/getNormalizeFunc";
 import getNormalizeFunc from "../../util/getNormalizeFunc";
+import getVortexPath from "../../util/getVortexPath";
 import { log } from "../../util/log";
 import { showError } from "../../util/message";
 import { downloadPathForGame } from "../../util/selectors";
@@ -38,6 +37,15 @@ import type { IDownload } from "../download_management/types/IDownload";
 import getDownloadGames from "../download_management/util/getDownloadGames";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
+import {
+  abandon,
+  capture,
+  finish,
+  linkOperation,
+  unlinkOperation,
+  verifyRemoval,
+  type RecoveryBatch,
+} from "../history_management/recoveryStore";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import { setModsEnabled } from "../profile_management/actions/profiles";
 import { activeGameId, activeProfile } from "../profile_management/selectors";
@@ -868,17 +876,24 @@ export function onRemoveMods(
   let changing = false;
   const recoveryRoot = path.join(getVortexPath("userData"), "Recovery");
   const prepare = async () => {
-    const installed = removeMods.filter(mod => mod.state === "installed" && mod.installationPath);
+    const installed = removeMods.filter((mod) => mod.state === "installed" && mod.installationPath);
     // Vortex has already told the user that this can't be undone. It removes every mod of the
     // game at once, which would first copy all of them.
     const permanent = options?.incomplete || options?.reason === "stop_managing_game";
     if (!permanent && installed.length > 0) {
-      const profiles = Object.values(state.persistent.profiles ?? {}).filter(p => p.gameId === gameId);
-      const { batch, failed } = await capture(recoveryRoot, installationPath, VortexGameId(gameId),
-        installed.map(mod => ({
+      const profiles = Object.values(state.persistent.profiles ?? {}).filter(
+        (p) => p.gameId === gameId,
+      );
+      const { batch, failed } = await capture(
+        recoveryRoot,
+        installationPath,
+        VortexGameId(gameId),
+        installed.map((mod) => ({
           mod,
-          enabledIn: profiles.filter(p => p.modState?.[mod.id]?.enabled).map(p => p.id),
-        })), !!options?.willBeReplaced);
+          enabledIn: profiles.filter((p) => p.modState?.[mod.id]?.enabled).map((p) => p.id),
+        })),
+        !!options?.willBeReplaced,
+      );
       backup = batch;
       if (options?.expectedRecoveryDigest) {
         if (backup?.items[0]?.digest !== options.expectedRecoveryDigest) {
@@ -888,13 +903,20 @@ export function onRemoveMods(
         await confirmWithoutBackup(api, failed);
       }
       const current = api.getState();
-      if (installPathForGame(current, gameId) !== installationPath ||
-          installed.some(mod => current.persistent.mods[gameId]?.[mod.id] !== mods[mod.id])) {
+      if (
+        installPathForGame(current, gameId) !== installationPath ||
+        installed.some((mod) => current.persistent.mods[gameId]?.[mod.id] !== mods[mod.id])
+      ) {
         throw new Error("Mod or staging settings changed during backup. Try again.");
       }
     }
     changing = true;
-    if (backup) linkOperation(gameId, backup.items.map(item => item.mod.id), backup.id);
+    if (backup)
+      linkOperation(
+        gameId,
+        backup.items.map((item) => item.mod.id),
+        backup.id,
+      );
     // is it even a plausible scenario that there is no profile active?
     if (profileId !== undefined) {
       // Disable automatic deployment if it's active, a deployment
@@ -908,7 +930,12 @@ export function onRemoveMods(
         skipStateChangeEvent: true,
       });
     }
-    await api.emitAndAwait("will-remove-mods", gameId, removeMods.map(mod => mod.id), options);
+    await api.emitAndAwait(
+      "will-remove-mods",
+      gameId,
+      removeMods.map((mod) => mod.id),
+      options,
+    );
   };
 
   return prepare()
@@ -927,43 +954,54 @@ export function onRemoveMods(
         await api.emitAndAwait("did-remove-mod", gameId, mod.id, forwardOptions);
         installManager.markRecentRemoval(mod.installationPath);
         store.dispatch(removeMod(gameId, mod.id));
-        emitModRemoved(api, mod, options?.reason ?? "user_manual", options?.willBeReplaced ?? false);
+        emitModRemoved(
+          api,
+          mod,
+          options?.reason ?? "user_manual",
+          options?.willBeReplaced ?? false,
+        );
         options?.progressCB?.(++completed, removeMods.length, modName(mod));
       }
     })
-    .then(async () => {
-      if (backup) {
-        unlinkOperation(backup.id);
-        // The mods are gone at this point, so trouble with the cache must not report a failed removal.
-        await finish(recoveryRoot, backup.id, true).catch((error: unknown) => {
-          log("warn", "failed to complete recovery backup", {
-            id: backup.id,
-            error: getErrorMessageOrDefault(error),
+    .then(
+      async () => {
+        if (backup) {
+          unlinkOperation(backup.id);
+          // The mods are gone at this point, so trouble with the cache must not report a failed removal.
+          await finish(recoveryRoot, backup.id, true).catch((error: unknown) => {
+            log("warn", "failed to complete recovery backup", {
+              id: backup.id,
+              error: getErrorMessageOrDefault(error),
+            });
           });
-        });
-        options?.recoveryReady?.(backup.id);
-        api.ext.addToHistory?.("mods", {
-          type: "recovery-batch", gameId,
-          data: { recoveryId: backup.id, name: backup.items.map(item => modName(item.mod)).join(", "),
-            replacement: backup.replacement },
-        });
-      }
-    }, async (error: unknown) => {
-      if (backup) {
-        unlinkOperation(backup.id);
-        // Keep the original error: it says why the removal failed.
-        await (changing
-          ? finish(recoveryRoot, backup.id, false)
-          : abandon(recoveryRoot, backup.id)
-        ).catch((cacheError: unknown) => {
-          log("warn", "failed to update recovery backup", {
-            id: backup.id,
-            error: getErrorMessageOrDefault(cacheError),
+          options?.recoveryReady?.(backup.id);
+          api.ext.addToHistory?.("mods", {
+            type: "recovery-batch",
+            gameId,
+            data: {
+              recoveryId: backup.id,
+              name: backup.items.map((item) => modName(item.mod)).join(", "),
+              replacement: backup.replacement,
+            },
           });
-        });
-      }
-      throw error;
-    })
+        }
+      },
+      async (error: unknown) => {
+        if (backup) {
+          unlinkOperation(backup.id);
+          // Keep the original error: it says why the removal failed.
+          await (
+            changing ? finish(recoveryRoot, backup.id, false) : abandon(recoveryRoot, backup.id)
+          ).catch((cacheError: unknown) => {
+            log("warn", "failed to update recovery backup", {
+              id: backup.id,
+              error: getErrorMessageOrDefault(cacheError),
+            });
+          });
+        }
+        throw error;
+      },
+    )
     .then(() => {
       if (callback !== undefined) {
         callback(null);
@@ -988,7 +1026,8 @@ export function onRemoveMods(
       }
     })
     .finally(() => {
-      if (backup && typeof window !== "undefined") window.dispatchEvent(new Event("auraforge-recovery"));
+      if (backup && typeof window !== "undefined")
+        window.dispatchEvent(new Event("auraforge-recovery"));
       log("debug", "done removing mods", { game: gameId, mods: modIds });
       store.dispatch(stopActivity("mods", `removing_${modIds[0]}`));
       return api.emitAndAwait("did-remove-mods", gameId, removeMods);

@@ -1,17 +1,18 @@
 import * as path from "path";
+
 import type { Action } from "redux";
-import getVortexPath from "../../util/getVortexPath";
-import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
 import { generate as shortid } from "shortid";
 
 import type { IExtensionApi, IExtensionContext } from "../../types/IExtensionContext";
 import { ProcessCanceled, UserCanceled } from "../../util/CustomErrors";
 import Debouncer from "../../util/Debouncer";
+import getVortexPath from "../../util/getVortexPath";
 import local from "../../util/local";
 import { batchDispatch } from "../../util/util";
 import { addHistoryEvent, markHistoryReverted, setHistoryEvent, showHistory } from "./actions";
 import HistoryDialog from "./HistoryDialog";
 import HistoryPage from "./HistoryPage";
+import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
 import { persistentReducer, sessionReducer } from "./reducers";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
@@ -76,13 +77,15 @@ export async function reportInterrupted(api: IExtensionApi, root: string) {
     type: "warning",
     title: "A mod change did not finish",
     message: `${count} backups need a look before you deploy`,
-    actions: [{
-      title: "Review",
-      action: (dismiss) => {
-        api.events.emit("show-main-page", "auraforge-history");
-        dismiss();
+    actions: [
+      {
+        title: "Review",
+        action: (dismiss) => {
+          api.events.emit("show-main-page", "auraforge-history");
+          dismiss();
+        },
       },
-    }],
+    ],
   });
 }
 
@@ -93,18 +96,30 @@ function init(context: IExtensionContext): boolean {
   context.once(() => {
     const root = path.join(getVortexPath("userData"), "Recovery");
     void reportInterrupted(context.api, root).catch((error: unknown) =>
-      context.api.showErrorNotification("Recovery cache unavailable", error, { allowReport: false }));
-    context.api.onStateChange<IHistoryEvent[]>(["persistent", "history", "historyStacks", "mods"],
+      context.api.showErrorNotification("Recovery cache unavailable", error, {
+        allowReport: false,
+      }),
+    );
+    context.api.onStateChange<IHistoryEvent[]>(
+      ["persistent", "history", "historyStacks", "mods"],
       (before, after) => {
         if (!before || !after) return;
-        const live = new Set(before.filter(e => !e.expired && e.type === "recovery-batch").map(e => e.id));
-        const expired = after.filter(e => e.expired && live.has(e.id) && e.type === "recovery-batch")
-          .map(e => e.data.recoveryId);
+        const live = new Set(
+          before.filter((e) => !e.expired && e.type === "recovery-batch").map((e) => e.id),
+        );
+        const expired = after
+          .filter((e) => e.expired && live.has(e.id) && e.type === "recovery-batch")
+          .map((e) => e.data.recoveryId);
         if (!expired.length) return;
         void expireBackups(root, expired)
           .then(() => window.dispatchEvent(new Event("auraforge-recovery")))
-          .catch(error => context.api.showErrorNotification("Recovery cache cleanup failed", error, { allowReport: false }));
-      });
+          .catch((error) =>
+            context.api.showErrorNotification("Recovery cache cleanup failed", error, {
+              allowReport: false,
+            }),
+          );
+      },
+    );
   });
   context.registerHistoryStack = registerHistoryStack;
   context.registerAPI("addToHistory", makeAddToHistory(context.api), {});

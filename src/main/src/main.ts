@@ -70,10 +70,7 @@ import { UploadManager } from "./uploading/manager";
 process.env["UV_THREADPOOL_SIZE"] = (os.cpus().length * 2).toString();
 
 const earlyErrHandler = (error: Error) => {
-  dialog.showErrorBox(
-    "AuraForge could not start",
-    error.stack ?? error.message,
-  );
+  dialog.showErrorBox("AuraForge could not start", error.stack ?? error.message);
 
   // Send the crash report after the dialog is dismissed, then exit.
   // reportCrash creates its own short-lived provider so it works before

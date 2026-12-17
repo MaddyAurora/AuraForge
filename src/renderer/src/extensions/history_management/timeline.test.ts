@@ -1,0 +1,80 @@
+import { describe, expect, it } from "vitest";
+
+import { addOperation, appendEvent, reorderOnly, sameOrder } from "./timeline";
+import type { IHistoryEvent } from "./types";
+
+type Stacks = Record<string, IHistoryEvent[]>;
+
+let clock = 0;
+function event(
+  type: string,
+  data: Record<string, unknown> = {},
+  gameId = "skyrimse",
+): IHistoryEvent {
+  clock += 1;
+  return { id: String(clock), type, gameId, timestamp: clock, data: { profileId: "p", ...data } };
+}
+
+const add = (stacks: Stacks, stack: string, ...events: IHistoryEvent[]) =>
+  events.reduce((current, entry) => addOperation(current, stack, entry), stacks);
+const many = (count: number, make: () => IHistoryEvent) => Array.from({ length: count }, make);
+const expired = (events: IHistoryEvent[]) => events.filter((entry) => entry.expired);
+
+describe("addOperation", () => {
+  it("shares 20 slots between mods and plugins of every game", () => {
+    let stacks = add({}, "mods", event("recovery-batch"));
+    stacks = add(stacks, "plugins", ...many(19, () => event("plugin-enabled", {}, "fallout4")));
+    expect(expired(stacks.mods)).toEqual([]);
+
+    const next = add(stacks, "plugins", event("plugin-enabled", {}, "fallout4"));
+    expect(expired(next.mods)).toHaveLength(1);
+    expect(expired(stacks.mods)).toEqual([]);
+  });
+
+  it("counts the steps of one replacement as one slot", () => {
+    const steps = ["mod-disabled", "recovery-batch", "mod-installed", "mod-enabled"];
+    const updates = many(20, () => event("")).flatMap((_, recoveryId) =>
+      steps.map((type) => event(type, { recoveryId })),
+    );
+    const stacks = add({}, "mods", ...updates);
+    expect(expired(stacks.mods)).toEqual([]);
+
+    expect(expired(add(stacks, "plugins", event("plugin-enabled")).mods)).toHaveLength(4);
+  });
+
+  it("does not spend slots on notes", () => {
+    const stacks = add({}, "mods", event("mod-enabled"), ...many(30, () => event("did-deploy")));
+    expect(expired(stacks.mods)).toEqual([]);
+  });
+
+  it("keeps 10 load orders for each profile, without the older orders' contents", () => {
+    const order = (profileId: string) =>
+      event("plugins-sorted", { profileId, before: ["a", "b"], after: ["b", "a"] });
+    const stacks = add({}, "plugins", order("other"), ...many(11, () => order("p")));
+
+    expect(expired(stacks.plugins)).toHaveLength(1);
+    expect(expired(stacks.plugins)[0].data).not.toHaveProperty("before");
+    expect(stacks.plugins[0].expired).toBeUndefined();
+  });
+});
+
+describe("order helpers", () => {
+  it("appends within a limit", () => {
+    expect(appendEvent([event("a"), event("b")], event("c"), 2).map((entry) => entry.type)).toEqual(
+      ["b", "c"],
+    );
+  });
+
+  it.each([
+    [["x", "y"], ["y", "x"], true],
+    [["x", "y"], ["x", "y"], false],
+    [["x", "y"], ["x", "z"], false],
+    [["x", "y"], ["x", "x"], false],
+  ])("reorderOnly(%j, %j) is %s", (before, after, result) => {
+    expect(reorderOnly(before, after)).toBe(result);
+  });
+
+  it("does not match an unknown order", () => {
+    expect(sameOrder(undefined, [])).toBe(false);
+  });
+});

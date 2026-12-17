@@ -74,8 +74,6 @@ import {
   dismissNotification,
 } from "../../actions/notifications";
 import { log } from "../../logging";
-import getVortexPath from "../../util/getVortexPath";
-import { bindReplacement, linkOperation, unlinkOperation } from "../history_management/recoveryStore";
 import type { ICollectionModInstallInfo } from "../../types/collections/ICollectionInstallSession";
 import type { ICheckbox, IDialogResult } from "../../types/IDialog";
 import type { IExtensionApi, ThunkStore } from "../../types/IExtensionContext";
@@ -125,6 +123,7 @@ import {
   withTrackedActivity,
 } from "../../util/errorHandling";
 import * as fs from "../../util/fs";
+import getVortexPath from "../../util/getVortexPath";
 import type { TFunction } from "../../util/i18n";
 import { prettifyNodeErrorMessage } from "../../util/message";
 import {
@@ -160,6 +159,11 @@ import { isExtensionDownload } from "../extension_manager/queries";
 import { discoveryByGame } from "../gamemode_management/selectors";
 import type { IModType } from "../gamemode_management/types/IModType";
 import { getGame } from "../gamemode_management/util/getGame";
+import {
+  bindReplacement,
+  linkOperation,
+  unlinkOperation,
+} from "../history_management/recoveryStore";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import { setModEnabled, setModsEnabled } from "../profile_management/actions/profiles";
 import {
@@ -1787,7 +1791,14 @@ class InstallManager {
                                 resolve();
                               }
                             },
-                            { willBeReplaced: true, reason: "version_update", recoveryReady: (id: string) => { recoveryId = id; linkOperation(installGameId, [existingMod.id], id); } },
+                            {
+                              willBeReplaced: true,
+                              reason: "version_update",
+                              recoveryReady: (id: string) => {
+                                recoveryId = id;
+                                linkOperation(installGameId, [existingMod.id], id);
+                              },
+                            },
                           );
                         });
                       }
@@ -1984,11 +1995,20 @@ class InstallManager {
                   if (recoveryId && replacedExisting) {
                     try {
                       const fresh = api.getState();
-                      await bindReplacement(path.join(getVortexPath("userData"), "Recovery"), recoveryId,
-                        installPathForGame(fresh, installGameId), fresh.persistent.mods[installGameId][modId]);
-                      if (typeof window !== "undefined") window.dispatchEvent(new Event("auraforge-recovery"));
+                      await bindReplacement(
+                        path.join(getVortexPath("userData"), "Recovery"),
+                        recoveryId,
+                        installPathForGame(fresh, installGameId),
+                        fresh.persistent.mods[installGameId][modId],
+                      );
+                      if (typeof window !== "undefined")
+                        window.dispatchEvent(new Event("auraforge-recovery"));
                     } catch (error) {
-                      api.showErrorNotification("Update installed, but automatic rollback is unavailable", error, { allowReport: false });
+                      api.showErrorNotification(
+                        "Update installed, but automatic rollback is unavailable",
+                        error,
+                        { allowReport: false },
+                      );
                     }
                   }
                   if (recoveryId) unlinkOperation(recoveryId);

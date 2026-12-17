@@ -7,14 +7,14 @@ import { expect, vi } from "vitest";
 const userData = vi.hoisted(() => ({ path: "" }));
 vi.mock("../../util/getVortexPath", () => ({ default: vi.fn(() => userData.path) }));
 
-import { UserCanceled } from "../../util/CustomErrors";
 import { makeRealDeploymentMethod, registerTestDeploymentMethod } from "../../test-utils/builders";
 import { makeDeployedGame } from "../../test-utils/deployedGame";
 import { test } from "../../test-utils/harnessTest";
 import type { IDeployedGameHarness } from "../../test-utils/harnessTypes";
 import { makeTempDir } from "../../test-utils/tempDir";
-import { listRecovery, recover } from "../history_management/recoveryStore";
+import { UserCanceled } from "../../util/CustomErrors";
 import hardlinkInit from "../hardlink_activator";
+import { listRecovery, recover } from "../history_management/recoveryStore";
 import { onRemoveMods } from "./eventHandlers";
 import type InstallManager from "./InstallManager";
 import { sessionReducer } from "./reducers/session";
@@ -42,8 +42,15 @@ async function makeGame() {
 
 function remove(game: IDeployedGameHarness, modIds: string[], options?: IRemoveModOptions) {
   return new Promise<void>((resolve, reject) => {
-    void onRemoveMods(game.api, getAllActivators(), installManager, game.gameId, modIds,
-      (err) => (err == null ? resolve() : reject(err)), options);
+    void onRemoveMods(
+      game.api,
+      getAllActivators(),
+      installManager,
+      game.gameId,
+      modIds,
+      (err) => (err == null ? resolve() : reject(err)),
+      options,
+    );
   });
 }
 
@@ -62,7 +69,14 @@ test("removing a deployed mod undeploys it and leaves a backup that restores it"
 
   const { records } = await listRecovery(recovery);
   expect(records.map((record) => record.status)).toEqual(["removed"]);
-  await recover(recovery, records[0].id, 0, staging, () => undefined, () => undefined);
+  await recover(
+    recovery,
+    records[0].id,
+    0,
+    staging,
+    () => undefined,
+    () => undefined,
+  );
   expect(await readdir(path.join(staging, "First"))).toEqual(["First.esp"]);
 });
 
@@ -89,7 +103,9 @@ test("a mod that can't be backed up is only removed after asking", async () => {
   game.setNextDialog({ action: "Remove without backup", input: {} });
   await remove(game, ["First", "Second"]);
   expect(modIds(game)).toEqual([]);
-  expect((await listRecovery(recovery)).records[0].items.map((item) => item.mod.id)).toEqual(["Second"]);
+  expect((await listRecovery(recovery)).records[0].items.map((item) => item.mod.id)).toEqual([
+    "Second",
+  ]);
 });
 
 test("a damaged backup does not make a removal fail", async () => {
@@ -115,7 +131,9 @@ test("no longer managing a game removes its mods without copying them all first"
 
 test("a rollback stops before removing anything if the files are not the expected ones", async () => {
   const { game, recovery } = await makeGame();
-  await expect(remove(game, ["First"], { expectedRecoveryDigest: "other" })).rejects.toThrow(/Nothing was removed/);
+  await expect(remove(game, ["First"], { expectedRecoveryDigest: "other" })).rejects.toThrow(
+    /Nothing was removed/,
+  );
 
   expect(modIds(game)).toEqual(["First", "Second"]);
   expect((await listRecovery(recovery)).records).toEqual([]);

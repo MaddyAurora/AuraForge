@@ -1,9 +1,10 @@
 // Run only the portable entry. Application startup is replaced by assertions.
 import assert from "node:assert/strict";
 import * as fs from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { runInNewContext } from "node:vm";
-import { createRequire } from "node:module";
+
 import { buildPortable } from "../src/main/build-portable.mjs";
 
 const require = createRequire(import.meta.url);
@@ -20,19 +21,31 @@ function launch(root, packaged, args = []) {
   const app = {
     isPackaged: packaged,
     getAppPath: () => path.join(root, "src", "main"),
-    getPath: (key) => key === "exe" ? path.join(root, "AuraForge.exe") : values[key],
-    setPath: (key, dir) => { values[key] = dir; },
+    getPath: (key) => (key === "exe" ? path.join(root, "AuraForge.exe") : values[key]),
+    setPath: (key, dir) => {
+      values[key] = dir;
+    },
     setName: (name) => assert.equal(name, "AuraForge"),
     setAppUserModelId: (id) => assert.equal(id, "io.auraforge.manager"),
     setAppLogsPath: (dir) => assert.equal(dir, values.logs),
-    commandLine: { appendSwitch: (name, dir) => {
-      if (name === "disk-cache-dir") assert.equal(dir, path.join(values.sessionData, "Cache"));
-    } },
+    commandLine: {
+      appendSwitch: (name, dir) => {
+        if (name === "disk-cache-dir") assert.equal(dir, path.join(values.sessionData, "Cache"));
+      },
+    },
   };
   runInNewContext(code, {
     process: { env, argv: args, platform: "win32", pid: process.pid, exit: () => assert.fail() },
     require(id) {
-      if (id === "electron") return { app, dialog: { showErrorBox: (_, msg) => { throw Error(msg); } } };
+      if (id === "electron")
+        return {
+          app,
+          dialog: {
+            showErrorBox: (_, msg) => {
+              throw Error(msg);
+            },
+          },
+        };
       if (id === "./application.cjs") {
         assert.equal(values.userData, path.join(root, "AuraForgeData", "Profile"));
         assert.equal(env.TEMP, values.temp);
@@ -92,4 +105,3 @@ for (const file of [
 }
 console.log("Startup settings, Nexus integration and Windows settings parsed.");
 await buildPortable(true);
-

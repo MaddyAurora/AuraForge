@@ -44,7 +44,10 @@ const active = new Set<string>();
 let queue: Promise<void> = Promise.resolve();
 function exclusive<T>(run: () => Promise<T>) {
   const result = queue.then(run);
-  queue = result.then(() => undefined, () => undefined);
+  queue = result.then(
+    () => undefined,
+    () => undefined,
+  );
   return result;
 }
 
@@ -116,8 +119,12 @@ async function isRemnant(dir: string, payload: string): Promise<boolean> {
     const info = await stat(saved);
     if (entry.isDirectory()) {
       if (!info?.isDirectory() || !(await isRemnant(file, saved))) return false;
-    } else if (!entry.isFile() || !info?.isFile() || info.size !== (await fs.lstat(file)).size ||
-        !(await sameFile(file, saved))) {
+    } else if (
+      !entry.isFile() ||
+      !info?.isFile() ||
+      info.size !== (await fs.lstat(file)).size ||
+      !(await sameFile(file, saved))
+    ) {
       return false;
     }
   }
@@ -137,11 +144,16 @@ function installedAt(mod: IMod | undefined) {
  * staging folder scan created for its files.
  */
 export function isSameInstall(registered: IMod, saved: IMod) {
-  if (registered.id !== saved.id || registered.installationPath !== saved.installationPath) return false;
-  const scanned = registered.archiveId === undefined && registered.attributes?.version === undefined;
-  return scanned || (registered.archiveId === saved.archiveId &&
-    registered.attributes?.version === saved.attributes?.version &&
-    installedAt(registered) === installedAt(saved));
+  if (registered.id !== saved.id || registered.installationPath !== saved.installationPath)
+    return false;
+  const scanned =
+    registered.archiveId === undefined && registered.attributes?.version === undefined;
+  return (
+    scanned ||
+    (registered.archiveId === saved.archiveId &&
+      registered.attributes?.version === saved.attributes?.version &&
+      installedAt(registered) === installedAt(saved))
+  );
 }
 
 // Walk one file at a time. Include names, folder structure and sizes in the digest.
@@ -215,16 +227,25 @@ export const listRecovery = (root: string) => exclusive(() => list(root));
 
 /** Backups left by an operation that did not finish, with mods still to look at. */
 export function interrupted(records: RecoveryBatch[]) {
-  return records.filter(record => !active.has(record.id) && record.status !== "removed" &&
-    record.items.some(item => !record.restored.includes(item.mod.id)));
+  return records.filter(
+    (record) =>
+      !active.has(record.id) &&
+      record.status !== "removed" &&
+      record.items.some((item) => !record.restored.includes(item.mod.id)),
+  );
 }
 
 /**
  * Copies the installed files of each mod. A mod without files has nothing to back up. One that
  * can't be copied is reported in failed and left out, so the caller decides before removing it.
  */
-export function capture(root: string, staging: string, game: VortexGameId,
-  items: Array<Pick<Entry, "mod" | "enabledIn">>, replacement: boolean) {
+export function capture(
+  root: string,
+  staging: string,
+  game: VortexGameId,
+  items: Array<Pick<Entry, "mod" | "enabledIn">>,
+  replacement: boolean,
+) {
   return exclusive(async (): Promise<CaptureResult> => {
     const drive = path.parse(staging).root;
     if (drive && !(await stat(drive))) {
@@ -242,8 +263,15 @@ export function capture(root: string, staging: string, game: VortexGameId,
     const id = randomUUID();
     const temp = child(root, id + ".pending");
     await fs.mkdir(temp);
-    const batch: RecoveryBatch = { id, game, replacement, created: Date.now(),
-      items: [], restored: [], status: "prepared" };
+    const batch: RecoveryBatch = {
+      id,
+      game,
+      replacement,
+      created: Date.now(),
+      items: [],
+      restored: [],
+      status: "prepared",
+    };
     try {
       for (const item of present) {
         const source = child(staging, item.mod.installationPath);
@@ -255,7 +283,8 @@ export function capture(root: string, staging: string, game: VortexGameId,
         try {
           await requireSpace(root, await measure(source));
           const snapshot = await tree(source, target);
-          if ((await tree(target)).digest !== snapshot.digest) throw new Error("Backup verification failed");
+          if ((await tree(target)).digest !== snapshot.digest)
+            throw new Error("Backup verification failed");
           batch.items.push({ ...item, ...snapshot });
         } catch (error) {
           await fs.rm(target, { recursive: true, force: true });
@@ -303,7 +332,7 @@ export function tidyRecovery(root: string) {
 }
 
 export async function verifyRemoval(batch: RecoveryBatch, mod: IMod, staging: string) {
-  const item = batch.items.find(entry => entry.mod.id === mod.id);
+  const item = batch.items.find((entry) => entry.mod.id === mod.id);
   if (!item) return;
   if ((await tree(child(staging, mod.installationPath))).digest !== item.digest) {
     throw new Error("Files changed during removal. Kept the staged mod: " + mod.id);
@@ -327,7 +356,9 @@ export function finish(root: string, id: string, success: boolean) {
     } finally {
       active.delete(id);
     }
-    const completed = (await list(root)).records.filter(r => r.status === "removed" && !active.has(r.id));
+    const completed = (await list(root)).records.filter(
+      (r) => r.status === "removed" && !active.has(r.id),
+    );
     let bytes = 0;
     for (const [index, old] of completed.entries()) {
       bytes += old.items.reduce((sum, item) => sum + item.bytes, 0);
@@ -341,13 +372,20 @@ export function finish(root: string, id: string, success: boolean) {
 // The confirmation dialog owns the exact list. New arrivals can never be cleared by it.
 export function clearRecovery(root: string, ids: string[]) {
   return exclusive(async () => {
-    if (ids.some(id => active.has(id) || pinned.has(id))) throw new Error("Wait for active removals to finish");
+    if (ids.some((id) => active.has(id) || pinned.has(id)))
+      throw new Error("Wait for active removals to finish");
     for (const id of ids) await discard(root, id);
   });
 }
 
-export function recover(root: string, id: string, index: number, staging: string,
-  validate: (batch: RecoveryBatch, item: Entry) => void, register: (item: Entry) => void) {
+export function recover(
+  root: string,
+  id: string,
+  index: number,
+  staging: string,
+  validate: (batch: RecoveryBatch, item: Entry) => void,
+  register: (item: Entry) => void,
+) {
   return exclusive(async () => {
     if (active.has(id)) throw new Error("Removal is still in progress");
     const batch = await read(root, id);
@@ -358,7 +396,8 @@ export function recover(root: string, id: string, index: number, staging: string
     validate(batch, item);
     await stagingFolder(staging);
     for (const name of await fs.readdir(staging)) {
-      if (name.startsWith(TEMP_PREFIX)) await fs.rm(child(staging, name), { recursive: true, force: true });
+      if (name.startsWith(TEMP_PREFIX))
+        await fs.rm(child(staging, name), { recursive: true, force: true });
     }
     const target = child(staging, item.mod.installationPath);
     const payload = child(child(root, id), String(index));
@@ -392,26 +431,34 @@ export function recover(root: string, id: string, index: number, staging: string
     }
     register(item);
     batch.restored.push(item.mod.id);
-    if (batch.items.every(entry => batch.restored.includes(entry.mod.id))) batch.status = "removed";
+    if (batch.items.every((entry) => batch.restored.includes(entry.mod.id)))
+      batch.status = "removed";
     await save(dir, batch);
   });
 }
-
 
 // A match is recorded only by the installer that actually replaced this entry.
 export function bindReplacement(root: string, id: string, staging: string, mod: IMod) {
   return exclusive(async () => {
     const record = await read(root, id);
     const previous = record.items[0]?.mod;
-    if (!record.replacement || record.status !== "removed" || record.items.length !== 1 ||
-        previous?.id !== mod.id || mod.state !== "installed" ||
-        previous.installationPath !== mod.installationPath || record.successor) {
+    if (
+      !record.replacement ||
+      record.status !== "removed" ||
+      record.items.length !== 1 ||
+      previous?.id !== mod.id ||
+      mod.state !== "installed" ||
+      previous.installationPath !== mod.installationPath ||
+      record.successor
+    ) {
       throw new Error("Cannot identify the installed replacement");
     }
     await stagingFolder(staging);
     const { digest } = await tree(child(staging, mod.installationPath));
     record.successor = {
-      digest, version: mod.attributes?.version, installed: installedAt(mod),
+      digest,
+      version: mod.attributes?.version,
+      installed: installedAt(mod),
       archive: mod.archiveId,
     };
     await save(child(root, id), record);
@@ -429,13 +476,18 @@ export function unlinkOperation(operation: string) {
   for (const [id, value] of operations) if (value === operation) operations.delete(id);
 }
 export function linkedOperation(game: string, ids: string[]) {
-  const links = new Set(ids.map(id => operations.get(JSON.stringify([game, id]))));
+  const links = new Set(ids.map((id) => operations.get(JSON.stringify([game, id]))));
   return links.size === 1 ? links.values().next().value : undefined;
 }
 
-export async function rollbackUpdate(root: string, id: string, staging: string,
-  current: () => IMod | undefined, remove: (digest: string) => Promise<void>,
-  restore: () => Promise<void>) {
+export async function rollbackUpdate(
+  root: string,
+  id: string,
+  staging: string,
+  current: () => IMod | undefined,
+  remove: (digest: string) => Promise<void>,
+  restore: () => Promise<void>,
+) {
   if (pinned.has(id)) throw new Error("Rollback already in progress");
   pinned.add(id);
   try {
@@ -444,18 +496,29 @@ export async function rollbackUpdate(root: string, id: string, staging: string,
       const old = record.items[0];
       const next = record.successor;
       const mod = current();
-      if (!next || !mod || record.restored.length || record.status !== "removed" ||
-          mod.state !== "installed" || mod.id !== old.mod.id ||
-          mod.installationPath !== old.mod.installationPath || mod.archiveId !== next.archive ||
-          mod.attributes?.version !== next.version ||
-          installedAt(mod) !== next.installed) {
+      if (
+        !next ||
+        !mod ||
+        record.restored.length ||
+        record.status !== "removed" ||
+        mod.state !== "installed" ||
+        mod.id !== old.mod.id ||
+        mod.installationPath !== old.mod.installationPath ||
+        mod.archiveId !== next.archive ||
+        mod.attributes?.version !== next.version ||
+        installedAt(mod) !== next.installed
+      ) {
         throw new Error("This backup does not match the currently installed version.");
       }
       await stagingFolder(staging);
       const payload = child(child(root, id), "0");
-      if ((await tree(payload)).digest !== old.digest) throw new Error("Backup verification failed");
-      if ((await tree(child(staging, mod.installationPath))).digest !== next.digest ||
-          current() !== mod) throw new Error("The updated mod changed. No files replaced.");
+      if ((await tree(payload)).digest !== old.digest)
+        throw new Error("Backup verification failed");
+      if (
+        (await tree(child(staging, mod.installationPath))).digest !== next.digest ||
+        current() !== mod
+      )
+        throw new Error("The updated mod changed. No files replaced.");
       return next.digest;
     });
     // The normal removal path first verifies a second backup, then undeploys.
@@ -471,7 +534,8 @@ export async function rollbackUpdate(root: string, id: string, staging: string,
 export function expireBackups(root: string, ids: string[]) {
   return exclusive(async () => {
     for (const id of ids) {
-      if (!key.test(id) || pinned.has(id) || active.has(id) || !(await stat(child(root, id)))) continue;
+      if (!key.test(id) || pinned.has(id) || active.has(id) || !(await stat(child(root, id))))
+        continue;
       const record = await read(root, id).catch(() => undefined);
       if (record?.status === "removed") await discard(root, id);
     }

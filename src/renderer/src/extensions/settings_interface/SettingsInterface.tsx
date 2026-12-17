@@ -25,11 +25,7 @@ import Toggle from "../../controls/Toggle";
 import getVortexPath from "../../util/getVortexPath";
 import getTextModManagement from "../mod_management/texts";
 import getTextProfiles from "../profile_management/texts";
-import {
-  setAutoDeployment,
-  setAutoEnable,
-  setAutoInstall,
-} from "./actions/automation";
+import { setAutoDeployment, setAutoEnable, setAutoInstall } from "./actions/automation";
 import {
   setAlwaysCompactHeaders,
   setShowGameArt,
