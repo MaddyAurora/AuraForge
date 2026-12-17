@@ -1,5 +1,5 @@
 from pathlib import Path
-import sys, os, subprocess, time, ctypes as c
+import sys, os, json, subprocess, time, ctypes as c
 from ctypes import wintypes as w
 root=Path(__file__).resolve().parents[2]
 tools=root/'AuraForgeData/DevTools'
@@ -33,7 +33,9 @@ except OSError:
     sys.exit('Another build or desktop test is active. Close it before continuing.')
 stage=sys.argv[1]
 if (tools/'STOP').exists():raise RuntimeError('Stage stopped')
-assert stage in ('guard','main','preload','renderer','desktop','smoke','history')
+# Project checks. These spawn a compiler or test workers, so they get a larger job and a longer limit.
+checks=('types-main','types-renderer','lint-main','lint-renderer','test-main','test-renderer')
+assert stage in ('guard','main','preload','renderer','desktop','smoke','history')+checks
 pdh=c.WinDLL('pdh')
 query=w.HANDLE()
 def call(rc):
@@ -65,12 +67,13 @@ if stage=='guard':sys.exit()
 
 desktop=stage=='desktop'
 electron=desktop or stage=='smoke'
+checking=stage in checks
 job = api('CreateJobObjectW',w.HANDLE,c.c_void_p,w.LPCWSTR)(None,None)
 check(job)
 set_limit = api('SetInformationJobObject',w.BOOL,w.HANDLE,c.c_int,c.c_void_p,w.DWORD)
 limit = Limits()
 # Job memory, kill on close, active process limit. Only the desktop needs children.
-limit.flags,limit.job,limit.count = 0x2000|0x200|8,(3 if electron or stage=="renderer" else 1)*1024**3,(16 if electron else 1)
+limit.flags,limit.job,limit.count = 0x2000|0x200|8,(6 if checking else 3 if electron or stage=="renderer" else 1)*1024**3,(16 if electron or checking else 1)
 check(set_limit(job,9,c.byref(limit),c.sizeof(limit)))
 rate = (w.DWORD*2)(5,1000)
 check(set_limit(job,15,c.byref(rate),c.sizeof(rate)))
@@ -79,7 +82,8 @@ temp.mkdir(exist_ok=True)
 env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), RAYON_NUM_THREADS='1',
            UV_THREADPOOL_SIZE='1', GOMAXPROCS='1', NX_DAEMON='false', NODE_OPTIONS='')
 node = tools / 'node_modules/node/bin/node.exe'
-env.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',NODE_ENV='development',AURAFORGE_STEP=stage)
+env.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',NODE_ENV='development',AURAFORGE_STEP=stage,AURAFORGE_ARGS=json.dumps(sys.argv[2:]))
+if checking:env.update(UV_THREADPOOL_SIZE='4')
 for name in ['ELECTRON_RUN_AS_NODE','VORTEX_E2E','VORTEX_E2E_HEADLESS','START_DEVTOOLS']:
     env.pop(name,None)
 start=time.monotonic()
@@ -88,7 +92,7 @@ try:
     check(api('AssignProcessToJobObject',w.BOOL,w.HANDLE,w.HANDLE)(job,int(p._handle)))
     p.stdin.write(b"require('./dev/windows/stages.cjs')")
     p.stdin.close()
-    deadline=start+(125 if stage=='renderer' else 55 if electron else 25)
+    deadline=start+(900 if checking else 125 if stage=='renderer' else 55 if electron else 25)
     while p.poll() is None:
         time.sleep(.65)
         # Never kill an interactive session mid-save due to a transient I/O spike.
