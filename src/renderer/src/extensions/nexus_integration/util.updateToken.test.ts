@@ -7,7 +7,8 @@ import type { IHarnessFixtures } from "@/test-utils/harnessTest";
 import { test } from "@/test-utils/harnessTest";
 import { ProcessCanceled } from "@/util/CustomErrors";
 
-import { MEMBERSHIP_ROLE, updateToken } from "./util";
+import { clearOAuthCredentials, setOAuthCredentials } from "./actions/account";
+import { ensureLoggedIn, MEMBERSHIP_ROLE, updateToken } from "./util";
 
 /**
  * An access token as the site issues it. Only the payload matters here: nothing verifies the
@@ -146,6 +147,52 @@ describe("updateToken", () => {
         isPremium: true,
       });
       expect(harness.errorNotifications).toEqual([]);
+    });
+  });
+
+  describe("when the site accepts the login", () => {
+    /** A nexus connection that reads the account back, as the site answers a valid session. */
+    const accepting = () =>
+      ({
+        setTokenProvider: vi.fn().mockResolvedValue(undefined),
+        getUserInfo: vi.fn().mockResolvedValue({
+          sub: "7",
+          name: "Ada",
+          email: "",
+          avatar: "",
+          membership_roles: [],
+          preferences: {},
+        }),
+      }) as never;
+
+    /** What the login dialog does: store the new session, which hands it to updateToken. */
+    const storeSession = (harness: ReturnType<IHarnessFixtures["makeApi"]>) => {
+      const session = credentials();
+      harness.api.store.dispatch(
+        setOAuthCredentials(session.token, session.refreshToken, session.fingerprint),
+      );
+      return session;
+    };
+
+    test("announces the login", async ({ makeApi }) => {
+      const harness = makeApi({ userInfo: undefined });
+      const logins: unknown[] = [];
+      harness.api.events.on("did-login", (err: unknown) => logins.push(err));
+
+      expect(await updateToken(harness.api, accepting(), storeSession(harness))).toBe(true);
+
+      expect(logins).toEqual([null]);
+    });
+
+    // managing a game whose support is a stub signs in first, then downloads the extension
+    test("lets a caller waiting on the login carry on", async ({ makeApi }) => {
+      const harness = makeApi({ userInfo: undefined });
+      harness.api.store.dispatch(clearOAuthCredentials(null));
+      const waiting = ensureLoggedIn(harness.api);
+
+      await updateToken(harness.api, accepting(), storeSession(harness));
+
+      await expect(waiting).resolves.toBeUndefined();
     });
   });
 });
