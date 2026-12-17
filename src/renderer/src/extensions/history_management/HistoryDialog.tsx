@@ -102,7 +102,7 @@ export function HistoryItem(props: IHistoryItemProps) {
             size="sm"
             onClick={onClick}
           >
-            {busy ? "Workingâ€¦" : confirm ? "Confirm " + revertDescription : revertDescription}
+            {busy ? "Working…" : confirm ? "Confirm " + revertDescription : revertDescription}
           </Button>
           {confirm && !busy && <button type="button" onClick={() => setConfirm(false)}>Cancel</button>}
           </>

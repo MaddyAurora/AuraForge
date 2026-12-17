@@ -15,7 +15,7 @@ import type { IDialogResult } from "../../types/IDialog";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IModTable, IProfile, IState } from "../../types/IState";
 import getVortexPath from "../../util/getVortexPath";
-import { capture, finish, linkOperation, unlinkOperation, verifyRemoval, type RecoveryBatch } from "../history_management/recoveryStore";
+import { abandon, capture, finish, linkOperation, unlinkOperation, verifyRemoval, type RecoveryBatch } from "../history_management/recoveryStore";
 import { getApplication } from "../../util/application";
 import {
   DataInvalid,
@@ -790,6 +790,27 @@ function undeployMods(
   });
 }
 
+/** Asks before removing mods that can't be restored afterwards. */
+async function confirmWithoutBackup(
+  api: IExtensionApi,
+  failed: Array<{ id: string; reason: string }>,
+) {
+  const result = await api.showDialog(
+    "question",
+    "Remove without a backup?",
+    {
+      text:
+        "These mods could not be backed up. If you continue you will not be able to restore " +
+        "them from History and may have to download them again.",
+      message: failed.map(({ id, reason }) => `${id}: ${reason}`).join("\n"),
+    },
+    [{ label: "Cancel" }, { label: "Remove without backup" }],
+  );
+  if (result.action !== "Remove without backup") {
+    throw new UserCanceled();
+  }
+}
+
 export function onRemoveMods(
   api: IExtensionApi,
   activators: IDeploymentMethod[],
@@ -843,18 +864,28 @@ export function onRemoveMods(
   store.dispatch(startActivity("mods", `removing_${modIds[0]}`));
 
   let backup: RecoveryBatch | undefined;
+  // set once mods are being disabled, undeployed or deleted
+  let changing = false;
   const recoveryRoot = path.join(getVortexPath("userData"), "Recovery");
   const prepare = async () => {
     const installed = removeMods.filter(mod => mod.state === "installed" && mod.installationPath);
-    if (!options?.incomplete && installed.length > 0) {
+    // Vortex has already told the user that this can't be undone. It removes every mod of the
+    // game at once, which would first copy all of them.
+    const permanent = options?.incomplete || options?.reason === "stop_managing_game";
+    if (!permanent && installed.length > 0) {
       const profiles = Object.values(state.persistent.profiles ?? {}).filter(p => p.gameId === gameId);
-      backup = await capture(recoveryRoot, installationPath, VortexGameId(gameId),
+      const { batch, failed } = await capture(recoveryRoot, installationPath, VortexGameId(gameId),
         installed.map(mod => ({
           mod,
           enabledIn: profiles.filter(p => p.modState?.[mod.id]?.enabled).map(p => p.id),
         })), !!options?.willBeReplaced);
-      if (options?.expectedRecoveryDigest && backup.items[0]?.digest !== options.expectedRecoveryDigest) {
-        throw new Error("The current files changed before rollback. Nothing was removed.");
+      backup = batch;
+      if (options?.expectedRecoveryDigest) {
+        if (backup?.items[0]?.digest !== options.expectedRecoveryDigest) {
+          throw new Error("The current files changed before rollback. Nothing was removed.");
+        }
+      } else if (failed.length > 0) {
+        await confirmWithoutBackup(api, failed);
       }
       const current = api.getState();
       if (installPathForGame(current, gameId) !== installationPath ||
@@ -862,6 +893,7 @@ export function onRemoveMods(
         throw new Error("Mod or staging settings changed during backup. Try again.");
       }
     }
+    changing = true;
     if (backup) linkOperation(gameId, backup.items.map(item => item.mod.id), backup.id);
     // is it even a plausible scenario that there is no profile active?
     if (profileId !== undefined) {
@@ -902,7 +934,13 @@ export function onRemoveMods(
     .then(async () => {
       if (backup) {
         unlinkOperation(backup.id);
-        await finish(recoveryRoot, backup.id, true);
+        // The mods are gone at this point, so trouble with the cache must not report a failed removal.
+        await finish(recoveryRoot, backup.id, true).catch((error: unknown) => {
+          log("warn", "failed to complete recovery backup", {
+            id: backup.id,
+            error: getErrorMessageOrDefault(error),
+          });
+        });
         options?.recoveryReady?.(backup.id);
         api.ext.addToHistory?.("mods", {
           type: "recovery-batch", gameId,
@@ -913,7 +951,16 @@ export function onRemoveMods(
     }, async (error: unknown) => {
       if (backup) {
         unlinkOperation(backup.id);
-        await finish(recoveryRoot, backup.id, false);
+        // Keep the original error: it says why the removal failed.
+        await (changing
+          ? finish(recoveryRoot, backup.id, false)
+          : abandon(recoveryRoot, backup.id)
+        ).catch((cacheError: unknown) => {
+          log("warn", "failed to update recovery backup", {
+            id: backup.id,
+            error: getErrorMessageOrDefault(cacheError),
+          });
+        });
       }
       throw error;
     })
