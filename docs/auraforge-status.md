@@ -1,12 +1,12 @@
 # AuraForge development status
 
-This is the Windows fork's implementation and verification record as of 16 December 2026. Use it to decide what can be tested today and what still needs evidence before relying on recovery.
+This is the Windows fork's implementation and verification record as of 18 December 2026. Use it to decide what can be tested today and what still needs evidence before relying on recovery.
 
 | Phase | Current decision | Evidence still needed |
 | --- | --- | --- |
-| 0 · Fork and inventory | Complete for development. The GitHub fork preserves [Vortex](https://github.com/Nexus-Mods/Vortex) ancestry. Current work is local on `auraforge`. | Importing an inventory into a clean installation is later work. |
+| 0 · Fork and inventory | Complete for development. The GitHub fork preserves [Vortex](https://github.com/Nexus-Mods/Vortex) ancestry and was merged with Vortex `master` on 18 December 2026. Current work is on `auraforge`. | Importing an inventory into a clean installation is later work. |
 | 1 · Portable isolation | Passed targeted development checks. | Standalone packaged move across volumes, exhaustive write audit and broader type and regression checks. |
-| 2 · History and recovery | Implemented for the flows below. Desktop navigation and disposable checks passed. Live-game acceptance is open. | Real installer and deployment integration, interruption and recovery between file and database writes, external conflicts and controlled Cyberpunk validation. |
+| 2 · History and recovery | Implemented for the flows below and covered by the renderer test suite, including an interruption at each step. Live-game acceptance is open. | A real installer and deployment run in the desktop app, then the controlled Cyberpunk test. |
 | 3 · Interface | [Detailed plan](auraforge-phase-3.md) ready. No redesign delivered yet. | Visual review and workflow checks at each milestone. |
 
 ## Running this checkout
@@ -21,6 +21,20 @@ The earlier unrestricted verification coincided with two freezes and a Windows r
 - The guard checks memory headroom and samples average disk latency on the project and system volumes. Timed stages stop on a sample above 100 ms. Interactive desktop sessions retain job limits but skip the repeated latency check and short timeout to avoid termination during saves. Keep games outside the guarded job.
 - The successful checks do not prove the cause of the freezes is fixed. A clean renderer build does not establish type correctness.
 
+### Typecheck, lint and tests
+
+Run one project at a time through the same guard. Each check gets a 6 GiB job, 10% CPU and a 15-minute limit. Extra arguments are passed on, so a test run can name files or folders relative to the project.
+
+```powershell
+python -B dev\windows\guard.py types-renderer
+```
+
+```powershell
+python -B dev\windows\guard.py test-renderer src/extensions/history_management
+```
+
+The stages are `types-main`, `types-renderer`, `lint-main`, `lint-renderer`, `test-main` and `test-renderer`. On 18 December 2026 all of them passed, including every renderer extension test. One renderer typecheck stopped once on a 126 ms latency sample on C (a Kingston SA400). It passed when run again, and drive health and event logs showed no fault. These stages do not replace `pnpm run verify`, which still runs everything at once.
+
 ## Phase 1 evidence
 
 The portable entry runs before application imports. The normal profile is `AuraForgeData/Profile/`. Main and renderer share its startup settings. The fork uses its own app identity, blocks upstream self-update and does not claim Windows download links or login startup. Optional development extension downloads and the default debug port require opt-in.
@@ -34,8 +48,8 @@ Real Electron resolved seven app paths inside a disposable tree. First launch, r
 | History | Search by game, mod, profile or event. Filter mods, plugins, load orders and deployments. Undo is marked complete after its handler resolves. | A recorded event may be informational, expired or no longer safe to reverse. |
 | Retention | Mod and plugin activity across games shares 20 recent operation slots. Linked steps with one recovery ID share a slot. Each game/profile separately retains 10 observed plugin reorder checkpoints. | Grouping depends on the events emitted. Multiple independent transitions may occupy separate slots. Expired rows remain visible. |
 | Enable and disable | A group in one profile transition can be reviewed and reversed together. Version, installation identity and current state are checked. | A 250-mod test used simulated dispatch. Live bulk changes still need validation. |
-| Recovery cache | Installed staging folders are copied and verified with SHA-256 before supported removals. The cache reports recorded file bytes. Clear lists affected restores and asks for confirmation. Prepared and partial records remain available for review. | Reported bytes exclude metadata and filesystem overhead. Clearing leaves activity records but removes the selected backup files. Restoring a missing mod is per item and leaves deployment pending. |
-| Revert update | A same-ID replacement using the same staging folder can bind the successor to its backup. Rollback checks identity and file digests, preserves the current version through removal and restores the previous one. | Requires a linked successor and intact files. Older unlinked backups cannot automatically reverse an update. Removal and restore are separate steps. |
+| Recovery cache | Installed staging folders are copied and verified with SHA-256 before supported removals. Completed backups are kept up to 20 and 20 GiB, oldest dropped first, and a copy that would leave less than 1 GiB free is not started. A mod whose folder is gone has nothing to back up and is removed normally. A mod that can't be copied, for example because it contains a link, is removed only after the user confirms. A damaged record is listed apart and never blocks the others. Each backup can be deleted on its own. | Reported bytes exclude metadata and filesystem overhead. "Stop managing" a game removes its mods without backups, as Vortex warns. Restoring is per item and leaves deployment pending. |
+| Revert update | A same-ID replacement using the same staging folder can bind the successor to its backup. Rollback checks identity and file digests, preserves the current version through removal and restores the previous one. | Also works after a restart. Requires a linked successor and intact files. Older unlinked backups cannot automatically reverse an update. Removal and restore are separate steps. |
 | Restore deployment | The first successful checkpoint establishes a baseline. The newest eligible checkpoint can restore its predecessor through the deployment or purge service. The preview lists selection changes. The resulting ownership mapping is checked and a mismatch leaves pending changes. | The digest describes file paths and owners. It cannot restore arbitrary file contents, saves, unrelated settings or external changes. Service callbacks were simulated. |
 | Plugin order | Same-list reorders record the prior and resulting order. Restore checks the game, profile and current sequence. | Changes to membership, manual LOOT-only policy, ordering locks and imported order files require separate work. |
 
@@ -43,14 +57,30 @@ Real Electron resolved seven app paths inside a disposable tree. First launch, r
 
 History previously stayed visible when another page became active. Opening Design System made the overlap easy to reproduce. History now forwards `active` and `pageId` to the shared `Page`. The hidden desktop replay showed exactly one visible destination at each step from History to Design System, Downloads, Games, Design System and back to History. The owner confirmed the fix. Keep this sequence when changing the shell.
 
+### Interrupted operations
+
+A removal writes its backup before anything changes, so a backup that is not marked complete means the app closed midway. At the next start AuraForge removes copies it was still writing and notifies you of the backups that need a look, with a link to History. Restore works from any point in the sequence:
+
+| Closed | On disk | Restore |
+| --- | --- | --- |
+| Before removal | Mod files intact | Re-registers the mod and its enabled state. |
+| During deletion | Part of the mod left | Completes the folder from the backup, only if everything left matches it. |
+| After deletion | Mod gone | Copies the mod back. |
+| After restoring files | Files back, mod not registered | Registers the mod without copying again. |
+| During a restore | Temporary folder in staging | Removes it. Vortex already ignores it. |
+
+A mod is only re-registered over an existing entry when it is the same installation, or the bare entry Vortex's staging scan adds for unknown folders. Restore never overwrites files that don't match the backup.
+
 ### Verification record
 
-- Disposable files covered modified sources, tampered copies, existing destinations, recovery after reopen, clearing, expiry and same-ID rollback with a simulated removal callback.
-- Simulated state and service tests covered stale versions, repeated undo, grouped history, deploy/purge and a mismatched ownership mapping.
-- Hidden desktop checks verified History navigation, the deployment filter, sample cache size, the impact warning and Cancel. Some inherited game and tool discovery errors remain. Investigate the relevant game entry before enabling live writes.
-- No real mod installation, update, removal, deployment, purge or rollback was performed for these checks.
+- `history_management/*.test.ts(x)` and `mod_management/eventHandlers.removalBackup.test.ts` cover the recovery store, retention, the space and size limits, damaged records, links, a junctioned staging folder, every interruption above, update rollback across a restart, 250-mod group undo, deployment and purge restore, and the History recovery panel. Removal tests use real hardlink deployments in temporary folders.
+- Vortex's own removal tests pass again. They had failed since Phase 2 because removal tried to back up mods that had no files.
+- Earlier hidden desktop checks verified History navigation, the deployment filter, the impact warning and Cancel. They have not been repeated in the desktop app since these changes.
+- No real mod installation, update, removal, deployment, purge or rollback has been performed in the desktop app.
 
 ## Next acceptance work
+
+Before the first live test, point the Cyberpunk staging folder at a new folder on drive G, beside the game. Hardlink deployment needs staging on the game's drive, so this is the documented exception to portable storage. Don't reuse Vortex's staging folder.
 
 1. Exercise the real installer and deployment services on a disposable game tree. Include a same-ID update, an edited file, a missing archive, a partial batch and a failed deployment. Compare content, profile flags, pending state and ownership before and after each rollback.
 2. Interrupt a disposable exchange after backup, after removal and after file restore before registration. Reopen, inspect both versions and verify a recovery path without overwriting unknown files. Record any manual recovery still needed.
@@ -64,4 +94,4 @@ History previously stayed visible when another page became active. Opening Desig
 - `src/renderer/src/extensions/history_management/HistoryPage.tsx` and `src/renderer/src/extensions/history_management/HistoryDialog.tsx` render the timeline and confirmations.
 - `src/renderer/src/extensions/history_management/timeline.ts` and `src/renderer/src/extensions/history_management/recoveryStore.ts` implement retention and file protection.
 - `src/renderer/src/extensions/history_management/deploymentActions.ts` and `src/renderer/src/extensions/history_management/deploymentCheckpoint.ts` handle checkpoint eligibility and restoration.
-- `dev/windows/history-check.cjs` and `dev/windows/recovery-check.cjs` contain the focused regression cases.
+- `src/renderer/src/extensions/history_management/*.test.ts(x)` and `src/renderer/src/extensions/mod_management/eventHandlers.removalBackup.test.ts` contain the regression cases.
