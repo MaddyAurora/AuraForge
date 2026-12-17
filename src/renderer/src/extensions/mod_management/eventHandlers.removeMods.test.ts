@@ -1,7 +1,11 @@
 import { expect, vi } from "vitest";
 
-// util/Steam reads paths at import time and there is no ApplicationData here
-vi.mock("../../util/getVortexPath", () => ({ default: vi.fn(() => "/tmp") }));
+// util/Steam reads paths at import time and there is no ApplicationData here. Removal also keeps
+// its backups below this path, so it has to be a real temp folder.
+vi.mock("../../util/getVortexPath", async () => {
+  const os = await import("node:os");
+  return { default: vi.fn(() => os.tmpdir()) };
+});
 
 import { mkdir } from "node:fs/promises";
 import * as path from "node:path";

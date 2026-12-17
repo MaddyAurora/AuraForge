@@ -1,7 +1,7 @@
 import * as path from "path";
 import type { Action } from "redux";
 import getVortexPath from "../../util/getVortexPath";
-import { expireBackups } from "./recoveryStore";
+import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
 import { generate as shortid } from "shortid";
 
 import type { IExtensionApi, IExtensionContext } from "../../types/IExtensionContext";
@@ -65,11 +65,35 @@ function onErrorImpl(api: IExtensionApi, err: Error, evt: IHistoryEvent, stackId
   api.store.dispatch(showHistory(undefined));
 }
 
+/** Points out backups that an interrupted removal or restore left behind. */
+export async function reportInterrupted(api: IExtensionApi, root: string) {
+  await tidyRecovery(root);
+  const { records, damaged } = await listRecovery(root);
+  const count = interrupted(records).length + damaged.length;
+  if (count === 0) return;
+  api.sendNotification({
+    id: "auraforge-interrupted-recovery",
+    type: "warning",
+    title: "A mod change did not finish",
+    message: `${count} backups need a look before you deploy`,
+    actions: [{
+      title: "Review",
+      action: (dismiss) => {
+        api.events.emit("show-main-page", "auraforge-history");
+        dismiss();
+      },
+    }],
+  });
+}
+
 function init(context: IExtensionContext): boolean {
   context.registerReducer(["persistent", "history"], persistentReducer);
   context.registerReducer(["session", "history"], sessionReducer);
 
   context.once(() => {
+    const root = path.join(getVortexPath("userData"), "Recovery");
+    void reportInterrupted(context.api, root).catch((error: unknown) =>
+      context.api.showErrorNotification("Recovery cache unavailable", error, { allowReport: false }));
     context.api.onStateChange<IHistoryEvent[]>(["persistent", "history", "historyStacks", "mods"],
       (before, after) => {
         if (!before || !after) return;
@@ -77,7 +101,7 @@ function init(context: IExtensionContext): boolean {
         const expired = after.filter(e => e.expired && live.has(e.id) && e.type === "recovery-batch")
           .map(e => e.data.recoveryId);
         if (!expired.length) return;
-        void expireBackups(path.join(getVortexPath("userData"), "Recovery"), expired)
+        void expireBackups(root, expired)
           .then(() => window.dispatchEvent(new Event("auraforge-recovery")))
           .catch(error => context.api.showErrorNotification("Recovery cache cleanup failed", error, { allowReport: false }));
       });

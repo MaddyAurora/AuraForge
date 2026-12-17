@@ -5,24 +5,28 @@ import { useStore } from "react-redux";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
 import getVortexPath from "../../util/getVortexPath";
+import { getErrorMessageOrDefault } from "@vortex/shared";
 import { batch } from "redux-act";
 import { setDeploymentNecessary } from "../mod_management/actions/deployment";
 import { addMod } from "../mod_management/actions/mods";
 import { installPathForGame } from "../mod_management/selectors";
 import { setModEnabled } from "../profile_management/actions/profiles";
 import { activeGameId } from "../profile_management/selectors";
-import { clearRecovery, listRecovery, recover, rollbackUpdate, type RecoveryBatch } from "./recoveryStore";
+import { clearRecovery, interrupted, isSameInstall, listRecovery, MAX_BACKUP_BYTES, MAX_BACKUPS, recover,
+  rollbackUpdate, type RecoveryBatch } from "./recoveryStore";
 
 function size(bytes: number) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1048576) return (bytes / 1024).toFixed(1) + " KiB";
-  return (bytes / 1048576).toFixed(1) + " MiB";
+  if (bytes < 1073741824) return (bytes / 1048576).toFixed(1) + " MiB";
+  return (bytes / 1073741824).toFixed(1) + " GiB";
 }
 
 export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
   const store = useStore<IState>();
   const root = path.join(getVortexPath("userData"), "Recovery");
   const [records, setRecords] = useState<RecoveryBatch[]>([]);
+  const [damaged, setDamaged] = useState<string[]>([]);
   const [pending, setPending] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -31,8 +35,8 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
     let current = true;
     const load = () => {
       void listRecovery(root).then((value) => {
-        if (current) { setPending(""); setRecords(value); }
-      }).catch((error: unknown) => { if (current) setMessage(String(error)); });
+        if (current) { setPending(""); setRecords(value.records); setDamaged(value.damaged); }
+      }).catch((error: unknown) => { if (current) setMessage(getErrorMessageOrDefault(error)); });
     };
     load();
     window.addEventListener("auraforge-recovery", load);
@@ -40,6 +44,7 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
   }, [root, revision]);
   const entries = records.flatMap(record => record.items);
   const bytes = entries.reduce((sum, item) => sum + item.bytes, 0);
+  const unfinished = new Set(interrupted(records).map(record => record.id));
   const available = records.flatMap(record => record.items.filter(item => !record.restored.includes(item.mod.id)));
 
   async function run(action: () => Promise<void>, success: string) {
@@ -49,7 +54,7 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
       await action();
       setMessage(success);
     } catch (error) {
-      setMessage(String(error));
+      setMessage(getErrorMessageOrDefault(error));
     } finally {
       setPending("");
       setBusy(false);
@@ -60,10 +65,11 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
   async function restore(record: RecoveryBatch, index: number, rollback = false): Promise<void> {
     const modId = record.items[index].mod.id;
     const current = () => store.getState().persistent.mods[record.game]?.[modId];
+    const { activity, toolsRunning } = store.getState().session.base;
+    if (activity?.mods?.length || Object.keys(toolsRunning ?? {}).length) {
+      throw new Error("Close running tools and wait for mod operations to finish.");
+    }
     if (rollback) {
-      if (store.getState().session.base.activity?.mods?.length || Object.keys(store.getState().session.base.toolsRunning ?? {}).length) {
-        throw new Error("Close running tools and wait for mod operations to finish.");
-      }
       if (activeGameId(store.getState()) !== record.game) throw new Error("Switch to the original game first.");
       const folder = installPathForGame(store.getState(), record.game);
       await rollbackUpdate(root, record.id, folder, current, digest => new Promise<void>((resolve, reject) => {
@@ -86,8 +92,8 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
         throw new Error("Switch to the original game and confirm its staging location first.");
       }
       const mods = state.persistent.mods[batch.game] ?? {};
-      if (mods[mod.id] || Object.values(mods).some(other =>
-        other.installationPath?.toLowerCase() === mod.installationPath.toLowerCase())) {
+      if ((mods[mod.id] && !isSameInstall(mods[mod.id], mod)) || Object.values(mods).some(other =>
+        other.id !== mod.id && other.installationPath?.toLowerCase() === mod.installationPath.toLowerCase())) {
         throw new Error("A mod already occupies this ID or folder. No files replaced.");
       }
     }, ({ mod, enabledIn }) => {
@@ -107,10 +113,21 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
   return (
     <details className="rounded-xl border border-neutral-700 p-4" data-testid="recovery-cache">
       <summary className="cursor-pointer">Recovery cache · {size(bytes)} of mod files · {records.length} batches</summary>
-      <p className="my-3">Backups share the latest 20 operations with mod, plugin and deployment history. Interrupted batches stay until reviewed.</p>
+      <p className="my-3">The last {MAX_BACKUPS} removals are kept, up to {size(MAX_BACKUP_BYTES)}. Older ones are dropped first. Interrupted ones stay until you restore or delete them.</p>
+      {unfinished.size > 0 && (
+        <p className="my-3 rounded-lg border border-amber-500 p-3" role="alert" data-testid="recovery-interrupted">
+          {unfinished.size} operations did not finish. Restore puts the files and enabled state back as they were.
+          Delete the backup if you meant to remove the mod.
+        </p>
+      )}
+      {damaged.length > 0 && (
+        <p className="my-3 rounded-lg border border-amber-500 p-3" role="alert" data-testid="recovery-damaged">
+          {damaged.length} backups can&apos;t be read and can&apos;t be restored here. Their files are still in {root}.
+        </p>
+      )}
       <div className="flex gap-4">
         <button type="button" disabled={busy} onClick={() => {setPending(""); refresh(v => v + 1);}}>Refresh</button>
-        <button type="button" disabled={busy || !records.length} onClick={() => setPending("clear")}>Clear cache</button>
+        <button type="button" disabled={busy || !(records.length + damaged.length)} onClick={() => setPending("clear")}>Clear cache</button>
       </div>
       {pending === "clear" && (
         <div className="my-3 rounded-lg border border-amber-500 p-3" role="alert">
@@ -118,14 +135,25 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
           You may need to download the mods again. History and installed files stay in place.
           <div className="my-2 max-h-32 overflow-auto">{available.map(item => item.mod.id).join(", ")}</div>
           <button type="button" className="mr-4" disabled={busy}
-            onClick={() => run(() => clearRecovery(root, records.map(r => r.id)), "Cache cleared.")}>Delete backups</button>
+            onClick={() => run(() => clearRecovery(root, [...records.map(r => r.id), ...damaged]), "Cache cleared.")}>Delete backups</button>
           <button type="button" disabled={busy} onClick={() => setPending("")}>Cancel</button>
         </div>
       )}
       <p role="status">{busy ? "Verifying recovery files…" : message}</p>
       {records.map(record => (
         <details key={record.id} className="mt-3 border-t border-neutral-700 pt-2">
-          <summary className="cursor-pointer">{new Date(record.created).toLocaleString()} · {record.game} · {record.replacement ? "Replacement" : "Removal"} · {record.items.length} mods {record.status !== "removed" && "· Check incomplete operation"}</summary>
+          <summary className="cursor-pointer">{new Date(record.created).toLocaleString()} · {record.game} · {record.replacement ? "Replacement" : "Removal"} · {record.items.length} mods {unfinished.has(record.id) && "· Did not finish"}</summary>
+          {pending === record.id ? (
+            <div className="my-2 flex gap-4">
+              <span>Delete this backup? Installed files stay in place.</span>
+              <button type="button" disabled={busy}
+                onClick={() => run(() => clearRecovery(root, [record.id]), "Backup deleted.")}>Delete backup</button>
+              <button type="button" disabled={busy} onClick={() => setPending("")}>Cancel</button>
+            </div>
+          ) : (
+            <button type="button" className="my-2" disabled={busy} data-testid="recovery-delete"
+              onClick={() => setPending(record.id)}>Delete backup</button>
+          )}
           {record.items.map((item, index) => {
             const id = record.id + "/" + index;
             const rollback = !!record.successor && !!store.getState().persistent.mods[record.game]?.[item.mod.id];
