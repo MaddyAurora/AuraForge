@@ -93,7 +93,7 @@ Game 2.51 with Phantom Liberty, Steam, on drive G. Staging in `G:\AuraForge Cybe
 Found during the test:
 
 - Managing a game whose support is a stub waited forever after a fresh Nexus login, because a successful login never announced itself. Fixed in `nexus_integration/util.ts`, with tests. The code is the same as upstream Vortex.
-- Play from AuraForge crashed the game (`c0000005`) about five seconds in. `AuraForge.bat` runs the app in a job capped at 3 GiB and about 10% CPU, and the game inherited it. The desktop job now allows breakaway, and under the guard every game or tool starts through `dev/windows/breakaway.py`, outside the job; AuraForge still waits for it and sees its exit code. Outside the guard nothing changes. Not yet retried with the game.
+- Play from AuraForge crashed the game (`c0000005`) about five seconds in. `AuraForge.bat` runs the app in a job capped at 3 GiB and about 10% CPU, and the game inherited it. The desktop job now allows breakaway, and under the guard every game or tool starts through `dev/windows/breakaway.py`, outside the job; AuraForge still waits for it and sees its exit code. Outside the guard nothing changes. Retried the same night: the game launched from Play with all eight mods and exited normally, and removing them again left the folder as clean as the first time.
 - History's Restore deployment and per-mod buttons stay disabled once the mods they name are removed. Removed mods come back through Restore files in the recovery panel at the top of the page. The disabled buttons don't say why, which is Phase 3 work.
 
 ## Next acceptance work
