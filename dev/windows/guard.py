@@ -73,7 +73,8 @@ check(job)
 set_limit = api('SetInformationJobObject',w.BOOL,w.HANDLE,c.c_int,c.c_void_p,w.DWORD)
 limit = Limits()
 # Job memory, kill on close, active process limit. Only the desktop needs children.
-limit.flags,limit.job,limit.count = 0x2000|0x200|8,(6 if checking else 3 if electron or stage=="renderer" else 1)*1024**3,(16 if electron or checking else 1)
+# The desktop may let a game break away: breakaway.py asks for it, so games run outside these caps.
+limit.flags,limit.job,limit.count = 0x2000|0x200|8|(0x800 if desktop else 0),(6 if checking else 3 if electron or stage=="renderer" else 1)*1024**3,(16 if electron or checking else 1)
 check(set_limit(job,9,c.byref(limit),c.sizeof(limit)))
 rate = (w.DWORD*2)(5,1000)
 check(set_limit(job,15,c.byref(rate),c.sizeof(rate)))
@@ -84,6 +85,7 @@ env = dict(os.environ, TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), RAYON_NU
 node = tools / 'node_modules/node/bin/node.exe'
 env.update(OPENBLAS_NUM_THREADS='1',OMP_NUM_THREADS='1',NODE_ENV='development',AURAFORGE_STEP=stage,AURAFORGE_ARGS=json.dumps(sys.argv[2:]))
 if checking:env.update(UV_THREADPOOL_SIZE='4')
+if desktop:env.update(AURAFORGE_BREAKAWAY=json.dumps([sys.executable,'-I',str(root/'dev/windows/breakaway.py')]))
 for name in ['ELECTRON_RUN_AS_NODE','VORTEX_E2E','VORTEX_E2E_HEADLESS','START_DEVTOOLS']:
     env.pop(name,None)
 start=time.monotonic()

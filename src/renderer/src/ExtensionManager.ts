@@ -93,6 +93,7 @@ import type {
 } from "./types/IState";
 import { getApplication } from "./util/application";
 import { Archive } from "./util/archives";
+import { outsideGuard } from "./util/breakaway";
 import { fileMD5 } from "./util/checksum";
 import { COMPANY_ID } from "./util/constants";
 import {
@@ -2408,11 +2409,14 @@ class ExtensionManager {
 
                 args = args.map((arg) => applyVariables(arg, vars));
 
-                const child = spawn(
-                  runExe,
-                  options.shell ? args : args.map((arg) => arg.replace(/"/g, "")),
-                  spawnOptions,
-                );
+                // under the development guard, games and tools start outside its caps
+                const launch = options.shell
+                  ? { executable: runExe, args }
+                  : outsideGuard(
+                      runExe,
+                      args.map((arg) => arg.replace(/"/g, "")),
+                    );
+                const child = spawn(launch.executable, launch.args, spawnOptions);
                 if (truthy(child["exitCode"])) {
                   // brilliant, apparently there is no way for me to get at the stdout/stderr when running
                   // through a shell if starting the application fails immediately
