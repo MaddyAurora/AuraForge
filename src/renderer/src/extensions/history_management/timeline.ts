@@ -77,6 +77,42 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
   return result;
 }
 
+/** Rows of History that belong to one user action, newest event first. */
+export interface HistoryGroup {
+  key: string;
+  // the backup shared by the group's events; restoring the group restores this backup
+  recoveryId?: string;
+  events: IHistoryEvent[];
+}
+
+/**
+ * Collects events into the actions the user took, newest first. Events that share a backup, such
+ * as the change, the removals and the backup of one removal of several mods, form one group. Every
+ * other event is a group of its own.
+ */
+export function groupTimeline(events: IHistoryEvent[]): HistoryGroup[] {
+  const groups: HistoryGroup[] = [];
+  const byBackup = new Map<string, HistoryGroup>();
+  const newest = events
+    .map((event, index) => ({ event, index }))
+    .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0) || b.index - a.index);
+  for (const { event, index } of newest) {
+    const recoveryId: string | undefined = event.data?.recoveryId;
+    let group = recoveryId !== undefined ? byBackup.get(recoveryId) : undefined;
+    if (group === undefined) {
+      group = {
+        key: recoveryId !== undefined ? "backup:" + recoveryId : "event:" + (event.id ?? index),
+        recoveryId,
+        events: [],
+      };
+      groups.push(group);
+      if (recoveryId !== undefined) byBackup.set(recoveryId, group);
+    }
+    group.events.push(event);
+  }
+  return groups;
+}
+
 export function sameOrder(left: string[] | undefined, right: string[]) {
   return left?.length === right.length && left.every((name, idx) => name === right[idx]);
 }

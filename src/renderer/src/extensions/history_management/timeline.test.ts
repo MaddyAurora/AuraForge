@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addOperation, appendEvent, reorderOnly, sameOrder } from "./timeline";
+import { addOperation, appendEvent, groupTimeline, reorderOnly, sameOrder } from "./timeline";
 import type { IHistoryEvent } from "./types";
 
 type Stacks = Record<string, IHistoryEvent[]>;
@@ -76,5 +76,31 @@ describe("order helpers", () => {
 
   it("does not match an unknown order", () => {
     expect(sameOrder(undefined, [])).toBe(false);
+  });
+});
+
+describe("groupTimeline", () => {
+  it("collects one removal of several mods into one group, newest first", () => {
+    const toggled = event("mods-toggled", { recoveryId: "backup-1" });
+    const first = event("mod-uninstalled", { id: "First", recoveryId: "backup-1" });
+    const second = event("mod-uninstalled", { id: "Second", recoveryId: "backup-1" });
+    const batch = event("recovery-batch", { recoveryId: "backup-1" });
+    const deployed = event("deployment-checkpoint");
+
+    const groups = groupTimeline([toggled, first, second, batch, deployed]);
+
+    expect(groups.map((group) => group.key)).toEqual(["event:" + deployed.id, "backup:backup-1"]);
+    expect(groups[1].recoveryId).toBe("backup-1");
+    expect(groups[1].events).toEqual([batch, second, first, toggled]);
+  });
+
+  it("keeps unrelated events apart, and separate removals apart", () => {
+    const groups = groupTimeline([
+      event("mod-uninstalled", { recoveryId: "backup-1" }),
+      event("mod-installed"),
+      event("mod-uninstalled", { recoveryId: "backup-2" }),
+    ]);
+
+    expect(groups.map((group) => group.recoveryId)).toEqual(["backup-2", undefined, "backup-1"]);
   });
 });
