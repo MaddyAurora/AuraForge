@@ -297,6 +297,126 @@ describe("recover", () => {
   });
 });
 
+/** Backs up several mods in one removal, as removing a selection does, then deletes them. */
+async function removeTogether(ids: string[]) {
+  for (const id of ids) await install(id, { [id + ".txt"]: id + " content" });
+  const batch = await backup(ids.map((id) => mod(id)));
+  for (const id of ids) await rm(path.join(staging, id), { recursive: true });
+  await store.finish(root, batch.id, true);
+  return batch;
+}
+
+describe("recoverAll", () => {
+  it("restores every mod of a removal in one operation", async () => {
+    const batch = await removeTogether(["First", "Second", "Third"]);
+    await restart();
+    const register = vi.fn();
+
+    const result = await store.recoverAll(root, batch.id, staging, noCheck, register);
+
+    expect(result).toEqual({ restored: ["First", "Second", "Third"], failed: [] });
+    expect(await inMod("Second", "Second.txt")).toBe("Second content");
+    expect(register).toHaveBeenCalledTimes(3);
+    const [record] = (await store.listRecovery(root)).records;
+    expect(record.restored).toEqual(["First", "Second", "Third"]);
+    expect(record.status).toBe("removed");
+  });
+
+  it("skips mods restored one at a time already", async () => {
+    const batch = await removeTogether(["First", "Second"]);
+    await store.recover(root, batch.id, 0, staging, noCheck, vi.fn());
+    const register = vi.fn();
+
+    const result = await store.recoverAll(root, batch.id, staging, noCheck, register);
+
+    expect(result.restored).toEqual(["Second"]);
+    expect(register).toHaveBeenCalledTimes(1);
+    await expect(store.recoverAll(root, batch.id, staging, noCheck, vi.fn())).rejects.toThrow(
+      /already restored/,
+    );
+  });
+
+  it("checks every mod first, restores the rest and names what it left", async () => {
+    const batch = await removeTogether(["First", "Second", "Third"]);
+    await install("Second", { "mine.txt": "not from the backup" });
+    const refuseThird = (_: unknown, item: { mod: IMod }) => {
+      if (item.mod.id === "Third") throw new Error("A mod already occupies this ID or folder.");
+    };
+
+    const result = await store.recoverAll(root, batch.id, staging, refuseThird, vi.fn());
+
+    expect(result.restored).toEqual(["First"]);
+    expect(result.failed).toEqual([
+      { id: "Second", reason: expect.stringMatching(/overwritten/) },
+      { id: "Third", reason: expect.stringMatching(/occupies/) },
+    ]);
+    expect(await readdir(path.join(staging, "Second"))).toEqual(["mine.txt"]);
+    const [record] = (await store.listRecovery(root)).records;
+    expect(record.restored).toEqual(["First"]);
+  });
+
+  it("changes nothing when the drive can't hold them all", async () => {
+    const batch = await removeTogether(["First", "Second"]);
+    statfs.bavail = 0;
+
+    await expect(store.recoverAll(root, batch.id, staging, noCheck, vi.fn())).rejects.toThrow(
+      /free space/,
+    );
+    expect(await readdir(staging)).toEqual([]);
+  });
+
+  it("keeps what it restored when a later mod fails", async () => {
+    const batch = await removeTogether(["First", "Second"]);
+    await writeFile(path.join(root, batch.id, "1", "Second.txt"), "tampered");
+
+    const result = await store.recoverAll(root, batch.id, staging, noCheck, vi.fn());
+
+    expect(result.restored).toEqual(["First"]);
+    expect(result.failed).toEqual([{ id: "Second", reason: expect.stringMatching(/changed/) }]);
+    expect(await readdir(staging)).toEqual(["First"]);
+    await restart();
+    expect((await store.listRecovery(root)).records[0].restored).toEqual(["First"]);
+  });
+});
+
+describe("progress", () => {
+  it("reports each mod of a backup and ends at the total", async () => {
+    await install("First", { "a.txt": "a".repeat(300) });
+    await install("Second", { "b.txt": "b".repeat(100) });
+    const reports: StoreModule.RecoveryProgress[] = [];
+
+    await store.capture(
+      root,
+      staging,
+      GAME,
+      [mod("First"), mod("Second")].map((entry) => ({ mod: entry, enabledIn: [] })),
+      false,
+      (progress) => reports.push(progress),
+    );
+
+    expect(reports[0]).toMatchObject({ step: "backup", mod: "First", item: 0, items: 2, bytes: 0 });
+    expect(reports.some((report) => report.mod === "Second" && report.item === 1)).toBe(true);
+    // copied once and read back once
+    expect(reports.at(-1)).toMatchObject({ bytes: 800, total: 800 });
+  });
+
+  it("reports a restore until every byte is copied and checked", async () => {
+    const batch = await removeTogether(["First", "Second"]);
+    const reports: StoreModule.RecoveryProgress[] = [];
+
+    await store.recoverAll(root, batch.id, staging, noCheck, vi.fn(), (progress) =>
+      reports.push(progress),
+    );
+
+    const total = 2 * batch.items.reduce((sum, item) => sum + item.bytes, 0);
+    expect(reports.every((report) => report.step === "restore" && report.total === total)).toBe(
+      true,
+    );
+    expect(reports.map((report) => report.mod)).toContain("Second");
+    expect(reports.at(-1)?.bytes).toBe(total);
+  });
+});
+
 describe("after the app closed midway", () => {
   it("drops a copy that was still being written", async () => {
     await install("First", { "a.txt": "a" });

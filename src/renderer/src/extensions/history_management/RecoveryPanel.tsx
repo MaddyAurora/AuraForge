@@ -11,8 +11,10 @@ import getVortexPath from "../../util/getVortexPath";
 import { setDeploymentNecessary } from "../mod_management/actions/deployment";
 import { addMod } from "../mod_management/actions/mods";
 import { installPathForGame } from "../mod_management/selectors";
+import modName from "../mod_management/util/modName";
 import { setModEnabled } from "../profile_management/actions/profiles";
 import { activeGameId } from "../profile_management/selectors";
+import { offerDeploy, progressNotice } from "./progressNotice";
 import {
   clearRecovery,
   interrupted,
@@ -21,6 +23,7 @@ import {
   MAX_BACKUP_BYTES,
   MAX_BACKUPS,
   recover,
+  recoverAll,
   rollbackUpdate,
   type RecoveryBatch,
 } from "./recoveryStore";
@@ -70,12 +73,11 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
     record.items.filter((item) => !record.restored.includes(item.mod.id)),
   );
 
-  async function run(action: () => Promise<void>, success: string) {
+  async function run(action: () => Promise<string | void>, success: string) {
     setBusy(true);
     setMessage("");
     try {
-      await action();
-      setMessage(success);
+      setMessage((await action()) || success);
     } catch (error) {
       setMessage(getErrorMessageOrDefault(error));
     } finally {
@@ -124,12 +126,49 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
       return;
     }
     const staging = installPathForGame(store.getState(), record.game);
-    await recover(
+    const { validate, register } = checks(record, staging);
+    const notice = progressNotice(api, names(record));
+    await recover(root, record.id, index, staging, validate, register, notice.report).finally(
+      notice.done,
+    );
+  }
+
+  /** Restores every mod of a backup that isn't back yet. Returns the message to show. */
+  async function restoreAll(record: RecoveryBatch): Promise<string> {
+    const { activity, toolsRunning } = store.getState().session.base;
+    if (activity?.mods?.length || Object.keys(toolsRunning ?? {}).length) {
+      throw new Error("Close running tools and wait for mod operations to finish.");
+    }
+    const staging = installPathForGame(store.getState(), record.game);
+    const { validate, register } = checks(record, staging);
+    const notice = progressNotice(api, names(record));
+    const result = await recoverAll(
       root,
       record.id,
-      index,
       staging,
-      (batch, { mod }) => {
+      validate,
+      register,
+      notice.report,
+    ).finally(notice.done);
+    if (result.restored.length > 0) offerDeploy(api, result.restored.length);
+    const label = names(record);
+    const left = result.failed.map((entry) => `${label[entry.id] ?? entry.id}: ${entry.reason}`);
+    return (
+      `Restored ${result.restored.length} of ${result.restored.length + result.failed.length}.` +
+      (left.length > 0
+        ? " Not restored: " + left.join("; ")
+        : " Review pending deployment changes.")
+    );
+  }
+
+  function names(record: RecoveryBatch): Record<string, string> {
+    return Object.fromEntries(record.items.map((item) => [item.mod.id, modName(item.mod)]));
+  }
+
+  // The checks a restore repeats just before it changes staging, and how it registers the mod.
+  function checks(record: RecoveryBatch, staging: string) {
+    return {
+      validate: (batch: RecoveryBatch, { mod }: RecoveryBatch["items"][number]) => {
         const state = store.getState();
         if (
           record.game !== batch.game ||
@@ -150,7 +189,7 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
           throw new Error("A mod already occupies this ID or folder. No files replaced.");
         }
       },
-      ({ mod, enabledIn }) => {
+      register: ({ mod, enabledIn }: RecoveryBatch["items"][number]) => {
         const profiles = Object.values(store.getState().persistent.profiles).filter(
           (profile) => profile.gameId === record.game,
         );
@@ -167,7 +206,7 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
           throw new Error("Files restored, but registration failed. Inspect the staging folder.");
         }
       },
-    );
+    };
   }
 
   return (
@@ -277,6 +316,36 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
               Delete backup
             </button>
           )}
+          {record.items.length - record.restored.length > 1 &&
+            (pending === record.id + "/all" ? (
+              <div className="my-2 flex gap-4">
+                <span>
+                  Restore {record.items.length - record.restored.length} mods and their enabled
+                  state? Every mod is checked first. Review deployment afterward.
+                </span>
+                <button
+                  type="button"
+                  disabled={busy}
+                  data-testid="recovery-confirm-restore-all"
+                  onClick={() => run(() => restoreAll(record), "")}
+                >
+                  Confirm restore all
+                </button>
+                <button type="button" disabled={busy} onClick={() => setPending("")}>
+                  Cancel
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="my-2 ml-4"
+                disabled={busy || !!record.successor}
+                data-testid="recovery-restore-all"
+                onClick={() => setPending(record.id + "/all")}
+              >
+                Restore all
+              </button>
+            ))}
           {record.items.map((item, index) => {
             const id = record.id + "/" + index;
             const rollback =
@@ -308,10 +377,10 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
                       disabled={busy}
                       data-testid="recovery-confirm-restore"
                       onClick={() =>
-                        run(
-                          () => restore(record, index, rollback),
-                          "Restored. Review pending deployment changes.",
-                        )
+                        run(async () => {
+                          await restore(record, index, rollback);
+                          offerDeploy(api, 1);
+                        }, "Restored. Review pending deployment changes.")
                       }
                     >
                       Confirm restore

@@ -12,6 +12,7 @@ import { makeDeployedGame } from "../../test-utils/deployedGame";
 import { test } from "../../test-utils/harnessTest";
 import type { IDeployedGameHarness } from "../../test-utils/harnessTypes";
 import { makeTempDir } from "../../test-utils/tempDir";
+import type { INotification } from "../../types/INotification";
 import { UserCanceled } from "../../util/CustomErrors";
 import hardlinkInit from "../hardlink_activator";
 import { listRecovery, recover } from "../history_management/recoveryStore";
@@ -137,4 +138,23 @@ test("a rollback stops before removing anything if the files are not the expecte
 
   expect(modIds(game)).toEqual(["First", "Second"]);
   expect((await listRecovery(recovery)).records).toEqual([]);
+});
+
+test("removing several mods reports the backup's progress, then clears it", async () => {
+  const { game } = await makeGame();
+  const sent: INotification[] = [];
+  game.api.sendNotification = (notification: INotification) => {
+    sent.push(notification);
+    return notification.id ?? "";
+  };
+  const dismissed: string[] = [];
+  game.api.dismissNotification = (id: string) => void dismissed.push(id);
+
+  await remove(game, ["First", "Second"]);
+
+  const progress = sent.filter((entry) => entry.type === "activity");
+  expect(progress[0]).toMatchObject({ title: "Backing up before removal", progress: 0 });
+  expect(progress.map((entry) => entry.message)).toContain("Second (2 of 2)");
+  expect(progress.at(-1)?.progress).toBe(100);
+  expect(dismissed).toContain(progress[0].id);
 });
