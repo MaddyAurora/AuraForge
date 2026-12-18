@@ -7,12 +7,30 @@ import { settleTransitions } from "@/test-utils/transitions";
 
 import { HistoryDialog } from "./HistoryDialog";
 import type { IHistoryEvent, IHistoryStack, Revertability } from "./types";
+import type * as RecoveryModule from "./useRecovery";
 
 // Reads the game for each row; unknown games just leave that cell empty.
 vi.mock("../gamemode_management/util/getGame", () => ({ getGame: () => undefined }));
 
-// The info panel is its own connected control with its own state.
-vi.mock("../../controls/Usage", () => ({ default: () => null }));
+// The backups behind grouped rows: none, already read, so no row waits on the disk.
+vi.mock("./useRecovery", async (original) => ({
+  ...(await original<typeof RecoveryModule>()),
+  useRecovery: () => ({
+    root: "",
+    loaded: true,
+    records: [],
+    damaged: [],
+    working: "",
+    pending: "",
+    setPending: () => undefined,
+    message: "",
+    refresh: () => undefined,
+    run: () => Promise.resolve(),
+    restore: () => Promise.resolve(),
+    restoreAll: () => Promise.resolve(""),
+    isRollback: () => false,
+  }),
+}));
 
 const events: IHistoryEvent[] = [
   { id: "old", type: "t", data: {}, gameId: "g", timestamp: 1 },
@@ -33,6 +51,7 @@ const renderDialog = (overrides: Partial<React.ComponentProps<typeof HistoryDial
     events,
     stacks: { main: makeStack() },
     stackToShow: "main",
+    api: {} as never,
     onClose: vi.fn(),
     onReverted: vi.fn(),
     onError: vi.fn(),
@@ -90,6 +109,23 @@ describe("HistoryDialog", () => {
     for (const button of screen.getAllByTestId("history-revert")) {
       expect(button).toBeDisabled();
     }
+
+    await settleTransitions();
+  });
+
+  it("shows a removal of several mods as one row, as the History page does", async () => {
+    const removal = (id: string, timestamp: number): IHistoryEvent => ({
+      id,
+      type: "mod-uninstalled",
+      data: { id, name: id, recoveryId: "backup" },
+      gameId: "g",
+      timestamp,
+    });
+    renderDialog({ events: [...events, removal("A", 3), removal("B", 4)] });
+
+    expect(screen.getByTestId("history-group")).toHaveTextContent("Removed 2 mods: A and B");
+    expect(screen.getAllByTestId("history-event")).toHaveLength(2);
+    expect(screen.queryByText(/not "Undo"/)).not.toBeInTheDocument();
 
     await settleTransitions();
   });

@@ -6,8 +6,9 @@ import type { IExtensionApi } from "../../types/IExtensionContext";
 import { getGame } from "../gamemode_management/util/getGame";
 import modName from "../mod_management/util/modName";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
-import type { HistoryGroup as Group } from "./timeline";
-import type { IHistoryEvent } from "./types";
+import { HistoryItem } from "./HistoryItem";
+import { groupTimeline, type HistoryGroup as Group } from "./timeline";
+import type { IHistoryEvent, IHistoryStack } from "./types";
 import type { IRecovery } from "./useRecovery";
 
 /** "TweakXL", "A and B", or "A, B and 6 more". */
@@ -114,6 +115,68 @@ export function HistoryGroup(props: {
           {group.events.map(renderEvent)}
         </>
       )}
+    </>
+  );
+}
+
+/** A History event and the stack it belongs to. */
+export interface IHistoryEntry {
+  key: string;
+  event: IHistoryEvent;
+}
+
+/** Collects entries into one group per action, newest first, as History shows them. */
+export function groupEntries(entries: IHistoryEntry[]) {
+  const stackOf = new Map(entries.map(({ key, event }) => [event, key]));
+  return { stackOf, groups: groupTimeline(entries.map(({ event }) => event)) };
+}
+
+/**
+ * The rows of History, shared by the History page and the Mods page's history window: one row
+ * per action, a backed-up removal or update as a group with its restore beside it.
+ */
+export function HistoryRows(props: {
+  api: IExtensionApi;
+  entries: IHistoryEntry[];
+  stacks: Record<string, IHistoryStack>;
+  recovery: IRecovery;
+  limit?: number;
+  onReverted: (stack: string, event: IHistoryEvent) => void;
+  onError: (error: Error, stack: string, event: IHistoryEvent) => void;
+}) {
+  const { api, entries, stacks, recovery, limit, onReverted, onError } = props;
+  const { stackOf, groups } = groupEntries(entries);
+  const renderEvent = (event: IHistoryEvent) => {
+    const key = stackOf.get(event) ?? "mods";
+    return (
+      <HistoryItem
+        key={key + event.id}
+        evt={event}
+        stackId={key}
+        stack={stacks[key]}
+        onError={onError}
+        onReverted={onReverted}
+      />
+    );
+  };
+
+  return (
+    <>
+      {groups
+        .slice(0, limit)
+        .map((group) =>
+          group.recoveryId !== undefined ? (
+            <HistoryGroup
+              key={group.key}
+              api={api}
+              group={group}
+              recovery={recovery}
+              renderEvent={renderEvent}
+            />
+          ) : (
+            renderEvent(group.events[0])
+          ),
+        )}
     </>
   );
 }

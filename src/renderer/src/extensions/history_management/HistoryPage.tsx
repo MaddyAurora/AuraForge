@@ -5,10 +5,8 @@ import { Page } from "@/views/components/Page/Page";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
-import { HistoryItem } from "./HistoryDialog";
-import { HistoryGroup } from "./HistoryGroup";
+import { groupEntries, HistoryRows } from "./HistoryGroup";
 import RecoveryPanel from "./RecoveryPanel";
-import { groupTimeline } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import { useRecovery } from "./useRecovery";
 
@@ -44,22 +42,7 @@ export default function HistoryPage(props: {
         .includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0));
-  // one row per action: the events of one backed-up removal or update become one group
-  const stackOf = new Map(rows.map(({ key, event }) => [event, key]));
-  const groups = groupTimeline(rows.map(({ event }) => event));
-  const renderEvent = (event: IHistoryEvent) => {
-    const key = stackOf.get(event) ?? "mods";
-    return (
-      <HistoryItem
-        key={key + event.id}
-        evt={event}
-        stackId={key}
-        stack={props.stacks[key]}
-        onError={props.onError}
-        onReverted={props.onReverted}
-      />
-    );
-  };
+  const { groups } = groupEntries(rows);
 
   return (
     <Page
@@ -120,21 +103,15 @@ export default function HistoryPage(props: {
             </tr>
           </thead>
           <tbody>
-            {groups
-              .slice(0, count)
-              .map((group) =>
-                group.recoveryId !== undefined ? (
-                  <HistoryGroup
-                    key={group.key}
-                    api={props.api}
-                    group={group}
-                    recovery={recovery}
-                    renderEvent={renderEvent}
-                  />
-                ) : (
-                  renderEvent(group.events[0])
-                ),
-              )}
+            <HistoryRows
+              api={props.api}
+              entries={rows}
+              limit={count}
+              recovery={recovery}
+              stacks={props.stacks}
+              onError={props.onError}
+              onReverted={props.onReverted}
+            />
           </tbody>
         </table>
       )}
