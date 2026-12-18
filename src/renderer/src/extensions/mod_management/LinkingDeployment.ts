@@ -206,6 +206,11 @@ abstract class LinkingActivator implements IDeploymentMethod {
       context.previousDeployment,
       context.newDeployment,
     ));
+    // where the removed files are, read now: removing a file forgets its entry
+    const emptiedFolders = removed
+      .map((key) => context.previousDeployment[key])
+      .filter((file) => file !== undefined)
+      .map((file) => path.dirname(path.join(dataPath, file.target || "", file.relPath)));
     log("debug", "deployment", {
       added: added.length,
       removed: removed.length,
@@ -333,6 +338,15 @@ abstract class LinkingActivator implements IDeploymentMethod {
               }
               this.mApi.showErrorNotification("Failed to clean up", err, {
                 message: dataPath,
+              });
+            });
+          }
+          if (removed.length > 0 && dirTags) {
+            // Without the full cleanup, every folder a removed mod brought would stay behind,
+            // empty apart from its tag. Remove just those, where the removed files were.
+            return this.removeEmptyTagged(dataPath, emptiedFolders).catch((err: unknown) => {
+              log("warn", "failed to remove emptied folders", {
+                error: getErrorMessageOrDefault(err),
               });
             });
           }
@@ -852,6 +866,32 @@ abstract class LinkingActivator implements IDeploymentMethod {
           before[key]?.time !== after[key]?.time && before[key]?.source === after[key]?.source,
       ),
     };
+  }
+
+  /**
+   * Removes each folder that holds nothing but the tag deployment wrote when it created it, then
+   * its parent the same way, never leaving `dataPath`. A folder without the tag, or with anything
+   * else in it, is the user's or the game's and stays.
+   */
+  private async removeEmptyTagged(dataPath: string, folders: string[]): Promise<void> {
+    const root = path.resolve(dataPath);
+    const deepestFirst = [...new Set(folders.map((dir) => path.resolve(dir)))].sort(
+      (left, right) => right.length - left.length,
+    );
+    for (let dir of deepestFirst) {
+      while (dir.startsWith(root + path.sep)) {
+        let names: string[];
+        try {
+          names = await fs.readdirAsync(dir);
+        } catch {
+          break;
+        }
+        if (names.length === 0 || !names.every((name) => LinkingActivator.isTagName(name))) break;
+        for (const name of names) await fs.unlinkAsync(path.join(dir, name));
+        await fs.rmdirAsync(dir);
+        dir = path.dirname(dir);
+      }
+    }
   }
 
   private postLinkPurge(

@@ -379,6 +379,31 @@ describe("recoverAll", () => {
   });
 });
 
+describe("Restore all after the app closed midway", () => {
+  it("finishes on the next try without copying again what was already back", async () => {
+    const batch = await removeTogether(["First", "Second", "Third"]);
+    let closing = true;
+    const register = vi.fn((item: { mod: IMod }) => {
+      // the app closes once Second's files are in place, before Second is registered
+      if (closing && item.mod.id === "Second") throw new Error("app closed");
+    });
+    const first = await store.recoverAll(root, batch.id, staging, noCheck, register);
+    expect(first.restored).toEqual(["First", "Third"]);
+    expect(await inMod("Second", "Second.txt")).toBe("Second content");
+
+    await restart();
+    closing = false;
+    const reports: StoreModule.RecoveryProgress[] = [];
+    const second = await store.recoverAll(root, batch.id, staging, noCheck, register, (progress) =>
+      reports.push(progress),
+    );
+
+    expect(second).toEqual({ restored: ["Second"], failed: [] });
+    expect(reports.at(-1)?.bytes).toBe(reports.at(-1)?.total);
+    expect((await store.listRecovery(root)).records[0].status).toBe("removed");
+  });
+});
+
 describe("progress", () => {
   it("reports each mod of a backup and ends at the total", async () => {
     await install("First", { "a.txt": "a".repeat(300) });
