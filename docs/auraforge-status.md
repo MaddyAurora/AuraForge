@@ -97,12 +97,17 @@ Game 2.51 with Phantom Liberty, Steam, on drive G. Staging in `G:\AuraForge Cybe
 
 | Restore from History | All 8 mods restored one at a time from the second removal's backup: 107 staged files, each identical to the backup. Manual apply then deployed the same 107 links as the first deployment, and the game launched from Play with all eight. |
 
+| Revert update (TweakXL) | Installed 1.12.2 from Nexus over a removed 1.13.0, then installed 1.13.0 again. With one profile, Vortex replaces the older version without asking, and the replacement was bound to its backup. Revert update backed up and removed 1.13.0, then restored 1.12.2: the staged `TweakXL.dll` is 1.12.2.2611131015. Deployment stayed pending, as intended. 1.12.2 doesn't support game 2.51 and stops it at start with an address error, which was expected of the old version. |
+
 Found during the test:
 
 - Managing a game whose support is a stub waited forever after a fresh Nexus login, because a successful login never announced itself. Fixed in `nexus_integration/util.ts`, with tests. The code is the same as upstream Vortex.
 - Play from AuraForge crashed the game (`c0000005`) about five seconds in. `AuraForge.bat` runs the app in a job capped at 3 GiB and about 10% CPU, and the game inherited it. The desktop job now allows breakaway, and under the guard every game or tool starts through `dev/windows/breakaway.py`, outside the job; AuraForge still waits for it and sees its exit code. Outside the guard nothing changes. Retried the same night: the game launched from Play with all eight mods and exited normally, and removing them again left the folder as clean as the first time.
 - History's Restore deployment and per-mod buttons stay disabled once the mods they name are removed. Removed mods come back through Restore files in the recovery panel at the top of the page. The disabled buttons don't say why, which is Phase 3 work.
 - Fixed 18 December 2026: removal left `red4ext\plugins\ImmersiveThirdPerson` behind, holding only Vortex's folder tag. Games that skip the full cleanup on deploy now still remove the folders a removed mod's deployment created, once they hold only the tag (`LinkingDeployment.emptyFolders.test.ts`). The folder already in the game stays until the next removal of a mod that deployed there, or can be deleted by hand.
+- Installing the update deployed it at once, because upstream's automatic deployment is on. Phase 3 makes changes wait for Deploy, with automatic deployment as a setting that is off by default.
+- Revert update is hidden until its backup row is expanded, and the confirmation says "in 1 profiles". Phase 3 work, with the rest of the panel.
+- The removal tests kept their backups in the shared temp folder, which under the guard is `AuraForgeData/DevTools/Scratch`. Fixed: `eventHandlers.removeMods.test.ts` now uses a folder of its own and removes it.
 - The recovery panel needs Phase 3 work, now in the [Phase 3 plan](auraforge-phase-3.md#history-grouping-restore-and-progress): it is a collapsed box nothing points to, restores one mod at a time with no Restore all, shows progress only at the top of the panel (a 1.2 GB restore looked stuck), runs its confirm and cancel buttons together as plain text, and doesn't deploy afterwards (use Manual apply). The Mods page's history window leaves backups out and still carries Vortex's "not Undo" text.
 
 ## Next acceptance work
