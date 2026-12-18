@@ -26,6 +26,14 @@ Settings        3 visible   0 selected                 | View history
 
 With no game selected, open the game library. With an unavailable game drive, keep the saved selection and explain how to reconnect it. Do not initialize a replacement folder. Show Load order only for supported games. Keep extension-provided pages and actions reachable even if they do not have a dedicated navigation item.
 
+## Progress
+
+The owner chose to deliver the live-test fixes first, ahead of 3.0, on 18 December 2026. Built in the current layout, and carried into the redesign:
+
+- **Deploy button (3.5).** Always on the Mods page header, outside the overflow menu: yellow "Deploy changes" while changes wait or after a purge, green "Deployed" once the game folder matches, and busy with progress while deploying or purging. Automatic deployment is off by default. Vortex keeps only a yes/no flag for pending changes, so the button shows no count yet.
+- **History grouping.** A backed-up removal or update is one History row with Restore all or Revert update on its right, expanding to each mod with its own restore. The Mods page's history window shows the same rows, and its "not Undo" note says what each action puts back. The recovery panel uses real buttons, keeps confirmations beside what they affect and shows Revert update without expanding.
+- **Not yet.** Enable, disable and install of several mods at once are not grouped, because they don't share a backup. The busy state shows on the button, not the whole row.
+
 ## 3.0 · Capture current behavior and prepare test data
 
 - Inventory both existing layouts, built-in routes, extension pages, keyboard shortcuts, persisted page IDs and actions. Map each current destination to its new location before moving it. Record the rough edges in game and tool discovery separately.
