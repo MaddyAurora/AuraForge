@@ -370,6 +370,8 @@ class ModHistory implements IHistoryStack {
                   data: {
                     id: modId,
                     name: modName(prev[gameId][modId]),
+                    // the removal's backup, which groups this row with the others it removed
+                    recoveryId: linkedOperation(gameId, [modId]),
                   },
                 });
               }
