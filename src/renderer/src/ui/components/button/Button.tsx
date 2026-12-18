@@ -14,7 +14,14 @@ import { Icon, type IIconProp } from "@/ui/components/icon/Icon";
 import { getIconProps, isIconSource } from "@/ui/components/icon/utils/icon_props/iconProps.util";
 import { joinClasses } from "@/ui/utils/joinClasses";
 
-export type IButtonBrand = "primary" | "info" | "neutral" | "success" | "danger" | "premium";
+export type IButtonBrand =
+  | "primary"
+  | "info"
+  | "neutral"
+  | "success"
+  | "warning"
+  | "danger"
+  | "premium";
 export type IButtonAppearance = "weak" | "subdued" | "moderate" | "strong";
 
 /** `scrim` paints a scrim, which only reads on the achromatic brand, so it is neutral-only. */

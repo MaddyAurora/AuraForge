@@ -6,6 +6,7 @@ import { useToolbarAnalytics } from "@/ui/components/toolbar/useToolbarAnalytics
 import type { TFunction } from "@/util/i18n";
 
 import { useModToolbarActions } from "../../hooks/useModToolbarActions.hook";
+import { DeployButton } from "../deploy_button/DeployButton";
 
 /**
  * The mods page toolbar. See {@link useModToolbarActions} for how the page's own
@@ -21,7 +22,8 @@ export const ModsToolbar = ({ t }: { t: TFunction }) => {
   return (
     // without `flex-1` the toolbar keeps every action and runs over the page title
     <Toolbar className="flex-1 justify-end" pinningId="mods" tracking={tracking}>
-      <ToolbarGroup actions={actions} />
+      {/* AuraForge: Deploy stays on the bar however narrow it gets */}
+      <ToolbarGroup actions={actions} beforeOverflow={<DeployButton t={t} />} />
     </Toolbar>
   );
 };
