@@ -32,6 +32,9 @@ vi.mock("react-redux", async () => ({
   useSelector: (selector: (state: unknown) => unknown) => selector({ settings: { toolbars: {} } }),
 }));
 
+// The Deploy button reads deployment state this store doesn't have; DeployButton.test covers it.
+vi.mock("../deploy_button/DeployButton", () => ({ DeployButton: () => null }));
+
 vi.mock("../../hooks/useModToolbarActions.hook", () => ({
   useModToolbarActions: () => actions.current,
 }));
