@@ -1,13 +1,16 @@
-import { expect, vi } from "vitest";
+import { afterAll, expect, vi } from "vitest";
 
 // util/Steam reads paths at import time and there is no ApplicationData here. Removal also keeps
-// its backups below this path, so it has to be a real temp folder.
+// its backups below this path, so it has to be a real folder of this file's own, removed after.
 vi.mock("../../util/getVortexPath", async () => {
+  const { mkdtempSync } = await import("node:fs");
   const os = await import("node:os");
-  return { default: vi.fn(() => os.tmpdir()) };
+  const nodePath = await import("node:path");
+  const userData = mkdtempSync(nodePath.join(os.tmpdir(), "vortex-user-data-"));
+  return { default: vi.fn(() => userData) };
 });
 
-import { mkdir } from "node:fs/promises";
+import { mkdir, rm } from "node:fs/promises";
 import * as path from "node:path";
 
 import { settle } from "../../test-utils/async";
@@ -21,11 +24,14 @@ import {
 import { makeDeployedGame } from "../../test-utils/deployedGame";
 import { test } from "../../test-utils/harnessTest";
 import type { IDeployedGameHarness } from "../../test-utils/harnessTypes";
+import getVortexPath from "../../util/getVortexPath";
 import hardlinkInit from "../hardlink_activator";
 import { onRemoveMods } from "./eventHandlers";
 import type InstallManager from "./InstallManager";
 import { sessionReducer } from "./reducers/session";
 import { getAllActivators } from "./util/deploymentMethods";
+
+afterAll(() => rm(getVortexPath("userData"), { recursive: true, force: true }));
 
 const installManager = { markRecentRemoval: vi.fn() } as unknown as InstallManager;
 
