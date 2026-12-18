@@ -417,8 +417,10 @@ async function discard(root: string, id: string) {
   await fs.rm(child(root, id), { recursive: true });
 }
 
+/** Marks a backup done, then deletes the oldest past the limits and returns those. */
 export function finish(root: string, id: string, success: boolean) {
   return exclusive(async () => {
+    const dropped: RecoveryBatch[] = [];
     try {
       const record = await read(root, id);
       record.status = success ? "removed" : "partial";
@@ -434,8 +436,10 @@ export function finish(root: string, id: string, success: boolean) {
       bytes += old.items.reduce((sum, item) => sum + item.bytes, 0);
       if (index > 0 && (index >= MAX_BACKUPS || bytes > MAX_BACKUP_BYTES) && !pinned.has(old.id)) {
         await discard(root, old.id);
+        dropped.push(old);
       }
     }
+    return dropped;
   });
 }
 
@@ -686,13 +690,19 @@ export async function rollbackUpdate(
   }
 }
 
+/** Deletes the completed backups among `ids` and returns them, so the user can be told. */
 export function expireBackups(root: string, ids: string[]) {
   return exclusive(async () => {
+    const expired: RecoveryBatch[] = [];
     for (const id of ids) {
       if (!key.test(id) || pinned.has(id) || active.has(id) || !(await stat(child(root, id))))
         continue;
       const record = await read(root, id).catch(() => undefined);
-      if (record?.status === "removed") await discard(root, id);
+      if (record?.status === "removed") {
+        await discard(root, id);
+        expired.push(record);
+      }
     }
+    return expired;
   });
 }

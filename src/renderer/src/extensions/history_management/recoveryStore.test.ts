@@ -171,9 +171,11 @@ describe("retention", () => {
     await install("First", { "a.txt": "a" });
     const unfinished = await backup([mod("First")]);
     await store.finish(root, unfinished.id, false);
+    const dropped: StoreModule.RecoveryBatch[] = [];
     for (let i = 0; i < 21; i++) {
-      await store.finish(root, (await backup([mod("First")])).id, true);
+      dropped.push(...(await store.finish(root, (await backup([mod("First")])).id, true)));
     }
+    expect(dropped).toHaveLength(1);
 
     const { records } = await store.listRecovery(root);
     expect(records.filter((record) => record.status === "removed")).toHaveLength(20);
@@ -211,8 +213,9 @@ describe("retention", () => {
     const done = await backupAndRemove(mod("First"));
     const partial = await backup([mod("Second")]);
     await store.finish(root, partial.id, false);
-    await store.expireBackups(root, [done.id, partial.id]);
+    const expired = await store.expireBackups(root, [done.id, partial.id]);
 
+    expect(expired.map((record) => record.id)).toEqual([done.id]);
     expect((await store.listRecovery(root)).records.map((record) => record.id)).toEqual([
       partial.id,
     ]);

@@ -37,12 +37,14 @@ import type { IDownload } from "../download_management/types/IDownload";
 import getDownloadGames from "../download_management/util/getDownloadGames";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
-import { progressNotice } from "../history_management/progressNotice";
+import { expiredNotice, progressNotice } from "../history_management/progressNotice";
 import {
   abandon,
   capture,
   finish,
   linkOperation,
+  MAX_BACKUP_BYTES,
+  MAX_BACKUPS,
   unlinkOperation,
   verifyRemoval,
   type RecoveryBatch,
@@ -755,6 +757,19 @@ async function undeploy(
 // undeploys rewrite the manifest they load, so they run one at a time
 const undeployQueue = makeQueue<void>();
 
+/** Completes a backup and tells the user about older ones the cache limits made it delete. */
+async function finishBackup(api: IExtensionApi, root: string, id: string, success: boolean) {
+  const dropped = await finish(root, id, success);
+  if (dropped.length > 0) {
+    api.sendNotification?.(
+      expiredNotice(
+        dropped,
+        `At most ${MAX_BACKUPS} backups and ${MAX_BACKUP_BYTES / 1024 ** 3} GiB are kept.`,
+      ),
+    );
+  }
+}
+
 function undeployMods(
   api: IExtensionApi,
   activators: IDeploymentMethod[],
@@ -974,7 +989,7 @@ export function onRemoveMods(
         if (backup) {
           unlinkOperation(backup.id);
           // The mods are gone at this point, so trouble with the cache must not report a failed removal.
-          await finish(recoveryRoot, backup.id, true).catch((error: unknown) => {
+          await finishBackup(api, recoveryRoot, backup.id, true).catch((error: unknown) => {
             log("warn", "failed to complete recovery backup", {
               id: backup.id,
               error: getErrorMessageOrDefault(error),
@@ -997,7 +1012,9 @@ export function onRemoveMods(
           unlinkOperation(backup.id);
           // Keep the original error: it says why the removal failed.
           await (
-            changing ? finish(recoveryRoot, backup.id, false) : abandon(recoveryRoot, backup.id)
+            changing
+              ? finishBackup(api, recoveryRoot, backup.id, false)
+              : abandon(recoveryRoot, backup.id)
           ).catch((cacheError: unknown) => {
             log("warn", "failed to update recovery backup", {
               id: backup.id,

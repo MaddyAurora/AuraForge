@@ -1,7 +1,10 @@
 import { getErrorMessageOrDefault } from "@vortex/shared";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
-import type { RecoveryProgress } from "./recoveryStore";
+import type { INotification } from "../../types/INotification";
+import modName from "../mod_management/util/modName";
+import type { RecoveryBatch, RecoveryProgress } from "./recoveryStore";
+import { MAX_OPERATIONS } from "./timeline";
 
 export const PROGRESS_NOTIFICATION = "auraforge-recovery-progress";
 
@@ -54,4 +57,36 @@ export function offerDeploy(api: IExtensionApi, count: number) {
       },
     ],
   });
+}
+
+/**
+ * Tells the user which backups were deleted, by default because their removal left History's
+ * recent changes.
+ * Without it a large backup would vanish unseen after a run of unrelated changes.
+ */
+export function expiredNotice(
+  batches: RecoveryBatch[],
+  reason = `History keeps backups for its last ${MAX_OPERATIONS} changes.`,
+): INotification {
+  const mods = batches.flatMap((batch) => batch.items.map((item) => item.mod));
+  const bytes = batches.reduce(
+    (sum, batch) => sum + batch.items.reduce((total, item) => total + item.bytes, 0),
+    0,
+  );
+  const shown = mods.slice(0, 3).map((mod) => modName(mod));
+  const rest = mods.length - shown.length;
+  return {
+    id: "auraforge-backup-expired",
+    type: "info",
+    title: batches.length === 1 ? "Backup deleted" : `${batches.length} backups deleted`,
+    message:
+      `${shown.join(", ")}${rest > 0 ? ` and ${rest} more` : ""} (${readableSize(bytes)}). ` +
+      reason,
+  };
+}
+
+function readableSize(bytes: number) {
+  return bytes >= 1024 ** 3
+    ? (bytes / 1024 ** 3).toFixed(1) + " GiB"
+    : Math.max(0.1, bytes / 1024 ** 2).toFixed(1) + " MiB";
 }
