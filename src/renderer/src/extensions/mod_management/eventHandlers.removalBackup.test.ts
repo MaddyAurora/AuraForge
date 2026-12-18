@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdir, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import * as path from "node:path";
 
 import { expect, vi } from "vitest";
@@ -15,7 +15,7 @@ import { makeTempDir } from "../../test-utils/tempDir";
 import type { INotification } from "../../types/INotification";
 import { UserCanceled } from "../../util/CustomErrors";
 import hardlinkInit from "../hardlink_activator";
-import { listRecovery, recover } from "../history_management/recoveryStore";
+import { interrupted, listRecovery, recover } from "../history_management/recoveryStore";
 import { onRemoveMods } from "./eventHandlers";
 import type InstallManager from "./InstallManager";
 import { sessionReducer } from "./reducers/session";
@@ -157,4 +157,40 @@ test("removing several mods reports the backup's progress, then clears it", asyn
   expect(progress.map((entry) => entry.message)).toContain("Second (2 of 2)");
   expect(progress.at(-1)?.progress).toBe(100);
   expect(dismissed).toContain(progress[0].id);
+});
+
+test("a file edited in the game folder is backed up as edited and comes back that way", async () => {
+  const { game, staging, recovery } = await makeGame();
+  // the deployed file is a hardlink, so editing it in the game edits the staged copy too
+  await writeFile(path.join(game.dataPath, "First.esp"), "edited in game");
+  await remove(game, ["First"]);
+
+  const { records } = await listRecovery(recovery);
+  await recover(
+    recovery,
+    records[0].id,
+    0,
+    staging,
+    () => undefined,
+    () => undefined,
+  );
+  expect(await readFile(path.join(staging, "First", "First.esp"), "utf8")).toBe("edited in game");
+});
+
+test("a removal that fails partway keeps the mods and marks the backup unfinished", async () => {
+  const { game, staging, recovery } = await makeGame();
+  // undeployed already, then a handler refuses before any staged folder is deleted
+  const emitAndAwait = game.api.emitAndAwait;
+  game.api.emitAndAwait = ((event: string, ...args: unknown[]) =>
+    event === "will-remove-mod"
+      ? Promise.reject(new Error("game folder is busy"))
+      : emitAndAwait(event, ...args)) as typeof game.api.emitAndAwait;
+
+  await expect(remove(game, ["First", "Second"])).rejects.toThrow(/busy/);
+
+  expect(modIds(game)).toEqual(["First", "Second"]);
+  expect(await readdir(path.join(staging, "First"))).toEqual(["First.esp"]);
+  const { records } = await listRecovery(recovery);
+  expect(records.map((record) => record.status)).toEqual(["partial"]);
+  expect(interrupted(records).map((record) => record.id)).toEqual([records[0].id]);
 });
