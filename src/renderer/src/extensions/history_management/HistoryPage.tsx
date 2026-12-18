@@ -6,8 +6,11 @@ import { Page } from "@/views/components/Page/Page";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
 import { HistoryItem } from "./HistoryDialog";
+import { HistoryGroup } from "./HistoryGroup";
 import RecoveryPanel from "./RecoveryPanel";
+import { groupTimeline } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
+import { useRecovery } from "./useRecovery";
 
 export default function HistoryPage(props: {
   active?: boolean;
@@ -21,6 +24,7 @@ export default function HistoryPage(props: {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [count, setCount] = useState(50);
+  const recovery = useRecovery(props.api);
   const rows = Object.entries(events ?? {})
     .filter(([key]) => (key === "mods" || key === "plugins") && props.stacks[key])
     .flatMap(([key, entries]) => entries.map((event) => ({ key, event })))
@@ -40,6 +44,22 @@ export default function HistoryPage(props: {
         .includes(query.trim().toLowerCase());
     })
     .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0));
+  // one row per action: the events of one backed-up removal or update become one group
+  const stackOf = new Map(rows.map(({ key, event }) => [event, key]));
+  const groups = groupTimeline(rows.map(({ event }) => event));
+  const renderEvent = (event: IHistoryEvent) => {
+    const key = stackOf.get(event) ?? "mods";
+    return (
+      <HistoryItem
+        key={key + event.id}
+        evt={event}
+        stackId={key}
+        stack={props.stacks[key]}
+        onError={props.onError}
+        onReverted={props.onReverted}
+      />
+    );
+  };
 
   return (
     <Page
@@ -51,6 +71,11 @@ export default function HistoryPage(props: {
     >
       <h1 className="text-2xl font-semibold">History</h1>
       <RecoveryPanel api={props.api} />
+      {recovery.message && (
+        <p className="rounded-lg border border-neutral-700 p-3" role="status">
+          {recovery.message}
+        </p>
+      )}
       <p>
         The latest 20 operations share one undo history. Each profile also keeps 10 load orders.
       </p>
@@ -74,7 +99,9 @@ export default function HistoryPage(props: {
           <option value="deployments">Deployments</option>
           <option value="orders">Load orders</option>
         </select>
-        <span>{rows.length} entries</span>
+        <span>
+          {groups.length} {groups.length === 1 ? "change" : "changes"}
+        </span>
       </div>
       {rows.length === 0 ? (
         <div className="rounded-xl border border-neutral-700 p-6">
@@ -93,20 +120,25 @@ export default function HistoryPage(props: {
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, count).map(({ key, event }) => (
-              <HistoryItem
-                key={key + event.id}
-                evt={event}
-                stackId={key}
-                stack={props.stacks[key]}
-                onError={props.onError}
-                onReverted={props.onReverted}
-              />
-            ))}
+            {groups
+              .slice(0, count)
+              .map((group) =>
+                group.recoveryId !== undefined ? (
+                  <HistoryGroup
+                    key={group.key}
+                    api={props.api}
+                    group={group}
+                    recovery={recovery}
+                    renderEvent={renderEvent}
+                  />
+                ) : (
+                  renderEvent(group.events[0])
+                ),
+              )}
           </tbody>
         </table>
       )}
-      {rows.length > count && (
+      {groups.length > count && (
         <button type="button" onClick={() => setCount(count + 50)}>
           Show more
         </button>
