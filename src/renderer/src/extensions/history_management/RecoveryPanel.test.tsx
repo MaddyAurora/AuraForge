@@ -129,3 +129,47 @@ it("stays quiet at startup when nothing was interrupted", async () => {
   await reportInterrupted(harness.api, root);
   expect(harness.notifications).toEqual([]);
 });
+
+it("restores a whole removal at once, showing progress and offering to deploy", async () => {
+  const second = makeMod({
+    id: "Second",
+    installationPath: "Second",
+    archiveId: "archive-2",
+    attributes: { version: "1", installTime: new Date(2000) },
+  });
+  for (const id of ["First", "Second"]) {
+    await mkdir(path.join(staging, id), { recursive: true });
+    await writeFile(path.join(staging, id, id + ".txt"), id);
+  }
+  const { batch } = await capture(
+    root,
+    staging,
+    GAME,
+    [mod, second].map((entry) => ({ mod: entry, enabledIn: ["profile-1"] })),
+    false,
+  );
+  await finish(root, batch!.id, true);
+  for (const id of ["First", "Second"]) await rm(path.join(staging, id), { recursive: true });
+  harness.setState((draft) => {
+    delete draft.persistent.mods[GAME].First;
+  });
+  const deploys = vi.fn();
+  harness.api.events.on("deploy-mods", deploys);
+
+  const user = renderPanel();
+  await user.click(await screen.findByTestId("recovery-restore-all"));
+  await user.click(screen.getByTestId("recovery-confirm-restore-all"));
+  await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/Restored 2 of 2/));
+
+  expect(await readFile(path.join(staging, "Second", "Second.txt"), "utf8")).toBe("Second");
+  const modState = harness.getState().persistent.profiles["profile-1"].modState;
+  expect(modState.First.enabled && modState.Second.enabled).toBe(true);
+  const progress = harness.notifications.filter((entry) => entry.type === "activity");
+  expect(progress.at(-1)).toMatchObject({ title: "Restoring mods", progress: 100 });
+  expect(harness.dismissedNotifications).toContain(progress[0].id);
+
+  const restored = harness.notifications.find((entry) => entry.type === "success");
+  expect(restored?.title).toBe("2 mods restored");
+  restored?.actions?.[0].action(() => undefined);
+  expect(deploys).toHaveBeenCalledTimes(1);
+});

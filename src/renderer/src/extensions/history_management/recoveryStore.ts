@@ -30,6 +30,28 @@ export interface CaptureResult {
   failed: Array<{ id: string; reason: string }>;
 }
 
+/**
+ * How far a backup or restore has got. Bytes count every pass over the files, the copy and the
+ * check that follows it, so a mod is done when bytes reach total.
+ */
+export interface RecoveryProgress {
+  step: "backup" | "restore";
+  // ID of the mod being copied or checked, and its place among the mods in this operation
+  mod: string;
+  item: number;
+  items: number;
+  bytes: number;
+  total: number;
+}
+export type ProgressCallback = (progress: RecoveryProgress) => void;
+export interface RestoreResult {
+  restored: string[];
+  // mods that were left as they were, with the reason to show the user
+  failed: Array<{ id: string; reason: string }>;
+}
+type Validate = (batch: RecoveryBatch, item: Entry) => void;
+type Register = (item: Entry) => void;
+
 // Completed backups are dropped oldest first beyond either limit. The newest is always kept.
 export const MAX_BACKUPS = 20;
 export const MAX_BACKUP_BYTES = 20 * 1024 ** 3;
@@ -156,9 +178,41 @@ export function isSameInstall(registered: IMod, saved: IMod) {
   );
 }
 
+// Reports at most once per percent, and whenever the mod changes, so a large mod can't flood the caller.
+function meter(
+  step: RecoveryProgress["step"],
+  items: number,
+  total: number,
+  report?: ProgressCallback,
+) {
+  let bytes = 0;
+  let mod = "";
+  let item = 0;
+  let last = -1;
+  const send = (force: boolean) => {
+    if (!report) return;
+    const percent = total > 0 ? Math.floor((Math.min(bytes, total) * 100) / total) : 100;
+    if (!force && percent === last) return;
+    last = percent;
+    report({ step, mod, item, items, bytes: Math.min(bytes, total), total });
+  };
+  return {
+    start(next: string, index: number) {
+      mod = next;
+      item = index;
+      send(true);
+    },
+    add(count: number) {
+      bytes += count;
+      send(false);
+    },
+  };
+}
+type Meter = ReturnType<typeof meter>;
+
 // Walk one file at a time. Include names, folder structure and sizes in the digest.
 // Never hardlink to staging: deployed files may still be edited through another link.
-async function tree(source: string, destination?: string) {
+async function tree(source: string, destination?: string, onRead?: (bytes: number) => void) {
   const hash = createHash("sha256");
   let bytes = 0;
   async function visit(dir: string, target?: string) {
@@ -175,7 +229,10 @@ async function tree(source: string, destination?: string) {
       } else {
         if (!info.isFile()) throw new Error("Unsupported recovery file: " + file);
         if (output) await fs.copyFile(file, output, constants.COPYFILE_EXCL);
-        for await (const chunk of createReadStream(file)) hash.update(chunk);
+        for await (const chunk of createReadStream(file)) {
+          hash.update(chunk);
+          onRead?.((chunk as Buffer).length);
+        }
         bytes += info.size;
       }
     }
@@ -245,6 +302,7 @@ export function capture(
   game: VortexGameId,
   items: Array<Pick<Entry, "mod" | "enabledIn">>,
   replacement: boolean,
+  report?: ProgressCallback,
 ) {
   return exclusive(async (): Promise<CaptureResult> => {
     const drive = path.parse(staging).root;
@@ -272,8 +330,20 @@ export function capture(
       restored: [],
       status: "prepared",
     };
+    // A folder that can't be measured fails again below, with its reason.
+    const sizes: number[] = [];
+    for (const item of present) {
+      sizes.push(await measure(child(staging, item.mod.installationPath)).catch(() => 0));
+    }
+    const progress = meter(
+      "backup",
+      present.length,
+      2 * sizes.reduce((sum, bytes) => sum + bytes, 0),
+      report,
+    );
     try {
-      for (const item of present) {
+      for (const [index, item] of present.entries()) {
+        progress.start(item.mod.id, index);
         const source = child(staging, item.mod.installationPath);
         const relative = path.relative(await fs.realpath(source), await fs.realpath(root));
         if (!relative || (!relative.startsWith("..") && !path.isAbsolute(relative))) {
@@ -281,9 +351,9 @@ export function capture(
         }
         const target = child(temp, String(batch.items.length));
         try {
-          await requireSpace(root, await measure(source));
-          const snapshot = await tree(source, target);
-          if ((await tree(target)).digest !== snapshot.digest)
+          await requireSpace(root, sizes[index]);
+          const snapshot = await tree(source, target, progress.add);
+          if ((await tree(target, undefined, progress.add)).digest !== snapshot.digest)
             throw new Error("Backup verification failed");
           batch.items.push({ ...item, ...snapshot });
         } catch (error) {
@@ -378,13 +448,76 @@ export function clearRecovery(root: string, ids: string[]) {
   });
 }
 
+// Interrupted restores leave copies under TEMP_PREFIX. Nothing refers to them.
+async function clearTemporary(staging: string) {
+  for (const name of await fs.readdir(staging)) {
+    if (name.startsWith(TEMP_PREFIX))
+      await fs.rm(child(staging, name), { recursive: true, force: true });
+  }
+}
+
+// What is at the mod's place in staging. Anything that isn't from this backup stops the restore.
+async function targetState(target: string, payload: string, digest: string) {
+  if (!(await stat(target))) return "missing";
+  await directory(target);
+  // An earlier restore was cut short after the files were back.
+  if ((await tree(target)).digest === digest) return "complete";
+  // A removal was cut short. What is left is also in the backup.
+  if (await isRemnant(target, payload)) return "remnant";
+  throw new Error("Existing files would be overwritten. Restore cancelled.");
+}
+
+// Puts one mod back. The caller holds the queue, has read the batch and saves it afterwards.
+async function restoreItem(
+  root: string,
+  batch: RecoveryBatch,
+  index: number,
+  staging: string,
+  validate: Validate,
+  register: Register,
+  progress: Meter,
+) {
+  const item = batch.items[index];
+  validate(batch, item);
+  const target = child(staging, item.mod.installationPath);
+  const payload = child(child(root, batch.id), String(index));
+  const temp = child(staging, TEMP_PREFIX + randomUUID());
+  const remains = child(staging, TEMP_PREFIX + randomUUID());
+  if ((await targetState(target, payload, item.digest)) === "complete") {
+    progress.add(2 * item.bytes);
+  } else {
+    try {
+      await requireSpace(staging, item.bytes);
+      const copy = await tree(payload, temp, progress.add);
+      if (
+        copy.digest !== item.digest ||
+        (await tree(temp, undefined, progress.add)).digest !== item.digest
+      ) {
+        throw new Error("Recovery files have changed. Restore cancelled.");
+      }
+      validate(batch, item);
+      if ((await targetState(target, payload, item.digest)) === "remnant")
+        await fs.rename(target, remains);
+      await fs.rename(temp, target);
+      await fs.rm(remains, { recursive: true, force: true });
+    } catch (error) {
+      await fs.rm(temp, { recursive: true, force: true });
+      throw error;
+    }
+  }
+  register(item);
+  batch.restored.push(item.mod.id);
+  if (batch.items.every((entry) => batch.restored.includes(entry.mod.id))) batch.status = "removed";
+}
+
 export function recover(
   root: string,
   id: string,
   index: number,
   staging: string,
-  validate: (batch: RecoveryBatch, item: Entry) => void,
-  register: (item: Entry) => void,
+  validate: Validate,
+  register: Register,
+  report?: ProgressCallback,
 ) {
   return exclusive(async () => {
     if (active.has(id)) throw new Error("Removal is still in progress");
@@ -395,45 +528,67 @@ export function recover(
     }
     validate(batch, item);
     await stagingFolder(staging);
-    for (const name of await fs.readdir(staging)) {
-      if (name.startsWith(TEMP_PREFIX))
-        await fs.rm(child(staging, name), { recursive: true, force: true });
-    }
-    const target = child(staging, item.mod.installationPath);
-    const payload = child(child(root, id), String(index));
-    const temp = child(staging, TEMP_PREFIX + randomUUID());
-    const remains = child(staging, TEMP_PREFIX + randomUUID());
-    const dir = child(root, id);
-    const occupied = async () => {
-      if (!(await stat(target))) return "missing";
-      await directory(target);
-      // An earlier restore was cut short after the files were back.
-      if ((await tree(target)).digest === item.digest) return "complete";
-      // A removal was cut short. What is left is also in the backup.
-      if (await isRemnant(target, payload)) return "remnant";
-      throw new Error("Existing files would be overwritten. Restore cancelled.");
-    };
-    if ((await occupied()) !== "complete") {
+    await clearTemporary(staging);
+    const progress = meter("restore", 1, 2 * item.bytes, report);
+    progress.start(item.mod.id, 0);
+    await restoreItem(root, batch, index, staging, validate, register, progress);
+    await save(child(root, id), batch);
+  });
+}
+
+/**
+ * Restores every mod of a backup that isn't back yet, as one operation. Each mod is checked before
+ * any is changed. A mod that fails a check, or fails while restoring, is left as it was and
+ * reported; the others are restored. The record is saved after each mod, so an interruption
+ * leaves it matching what is in staging.
+ */
+export function recoverAll(
+  root: string,
+  id: string,
+  staging: string,
+  validate: Validate,
+  register: Register,
+  report?: ProgressCallback,
+) {
+  return exclusive(async (): Promise<RestoreResult> => {
+    if (active.has(id)) throw new Error("Removal is still in progress");
+    const batch = await read(root, id);
+    const pending = batch.items
+      .map((item, index) => ({ item, index }))
+      .filter(({ item }) => !batch.restored.includes(item.mod.id));
+    if (pending.length === 0) throw new Error("Everything in this backup is already restored");
+    await stagingFolder(staging);
+    await clearTemporary(staging);
+    const failed: RestoreResult["failed"] = [];
+    const ready: typeof pending = [];
+    for (const entry of pending) {
       try {
-        await requireSpace(staging, item.bytes);
-        const copy = await tree(payload, temp);
-        if (copy.digest !== item.digest || (await tree(temp)).digest !== item.digest) {
-          throw new Error("Recovery files have changed. Restore cancelled.");
-        }
-        validate(batch, item);
-        if ((await occupied()) === "remnant") await fs.rename(target, remains);
-        await fs.rename(temp, target);
-        await fs.rm(remains, { recursive: true, force: true });
+        validate(batch, entry.item);
+        await targetState(
+          child(staging, entry.item.mod.installationPath),
+          child(child(root, id), String(entry.index)),
+          entry.item.digest,
+        );
+        ready.push(entry);
       } catch (error) {
-        await fs.rm(temp, { recursive: true, force: true });
-        throw error;
+        failed.push({ id: entry.item.mod.id, reason: getReason(error) });
       }
     }
-    register(item);
-    batch.restored.push(item.mod.id);
-    if (batch.items.every((entry) => batch.restored.includes(entry.mod.id)))
-      batch.status = "removed";
-    await save(dir, batch);
+    const bytes = ready.reduce((sum, { item }) => sum + item.bytes, 0);
+    if (ready.length > 0) await requireSpace(staging, bytes);
+    const progress = meter("restore", ready.length, 2 * bytes, report);
+    const restored: string[] = [];
+    for (const [position, { item, index }] of ready.entries()) {
+      progress.start(item.mod.id, position);
+      try {
+        await restoreItem(root, batch, index, staging, validate, register, progress);
+        restored.push(item.mod.id);
+        await save(child(root, id), batch);
+      } catch (error) {
+        failed.push({ id: item.mod.id, reason: getReason(error) });
+      }
+    }
+    return { restored, failed };
   });
 }
 

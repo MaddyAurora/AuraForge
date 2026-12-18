@@ -37,6 +37,7 @@ import type { IDownload } from "../download_management/types/IDownload";
 import getDownloadGames from "../download_management/util/getDownloadGames";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
+import { progressNotice } from "../history_management/progressNotice";
 import {
   abandon,
   capture,
@@ -884,6 +885,10 @@ export function onRemoveMods(
       const profiles = Object.values(state.persistent.profiles ?? {}).filter(
         (p) => p.gameId === gameId,
       );
+      const notice = progressNotice(
+        api,
+        Object.fromEntries(installed.map((mod) => [mod.id, modName(mod)])),
+      );
       const { batch, failed } = await capture(
         recoveryRoot,
         installationPath,
@@ -893,7 +898,8 @@ export function onRemoveMods(
           enabledIn: profiles.filter((p) => p.modState?.[mod.id]?.enabled).map((p) => p.id),
         })),
         !!options?.willBeReplaced,
-      );
+        notice.report,
+      ).finally(notice.done);
       backup = batch;
       if (options?.expectedRecoveryDigest) {
         if (backup?.items[0]?.digest !== options.expectedRecoveryDigest) {
