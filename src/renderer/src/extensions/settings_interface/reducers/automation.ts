@@ -8,7 +8,8 @@ import * as actions from "../actions/automation";
  */
 const automationReducer = actionsToReducerSpec<ISettingsAutomation, typeof actions>(
   {
-    deploy: true,
+    // AuraForge: changes wait for the Deploy button unless the user turns this on
+    deploy: false,
     install: true,
     enable: true,
     start: false,

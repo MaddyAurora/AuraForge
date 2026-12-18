@@ -225,6 +225,39 @@
         }
     }
 
+    /* AuraForge: changes waiting to be deployed. Dark text, since white doesn't read on yellow. */
+    .nxm-button-warning {
+        &.nxm-button-strong {
+            background-color: var(--color-warning-moderate);
+
+            &:is(a, :enabled, span[role="button"]):not(.nxm-button-disabled) {
+                &:hover,
+                &[aria-expanded="true"]:not(.nxm-button-no-expanded-style) {
+                    background-color: var(--color-warning-strong);
+                }
+
+                &:active {
+                    background-color: var(--color-warning-subdued);
+                }
+            }
+        }
+
+        &:is(.nxm-button-moderate, .nxm-button-subdued, .nxm-button-weak) {
+            color: var(--color-warning-moderate);
+
+            &:is(a, :enabled, span[role="button"]):not(.nxm-button-disabled) {
+                &:hover,
+                &[aria-expanded="true"]:not(.nxm-button-no-expanded-style) {
+                    color: var(--color-warning-strong);
+                }
+
+                &:active {
+                    color: var(--color-warning-subdued);
+                }
+            }
+        }
+    }
+
     .nxm-button-danger {
         /* A step brighter than the other brands, as the design has it: strong at rest, lighter
            still on hover, which no token is, and moderate pressed. */
