@@ -57,14 +57,14 @@ With no game selected, open the game library. With an unavailable game drive, ke
 
 Use the current mod table and download data as inputs. Join records by game and stable local identity, using source file IDs or verified hashes when available. Do not merge unrelated archives by title. Show variants and collection membership explicitly.
 
-| Filter | Inclusion rule |
-| --- | --- |
-| All | Known mod entries for the game, including tracked archives without an installation. |
-| Installed | Extracted installation exists, regardless of enabled state. Flag missing staged files separately. |
-| Enabled / Disabled | Installed entries according to the active profile. An absent archive does not disable a staged mod. |
-| Uninstalled | Known mod without a current installation. Distinguish an available local archive from a required download. |
-| Updates | A confirmed newer candidate for the relevant mod or variant. A failed or pending check stays unknown. |
-| Issues | Missing requirements, unresolved conflicts, missing staged files or other actionable problems. |
+| Filter             | Inclusion rule                                                                                             |
+| ------------------ | ---------------------------------------------------------------------------------------------------------- |
+| All                | Known mod entries for the game, including tracked archives without an installation.                        |
+| Installed          | Extracted installation exists, regardless of enabled state. Flag missing staged files separately.          |
+| Enabled / Disabled | Installed entries according to the active profile. An absent archive does not disable a staged mod.        |
+| Uninstalled        | Known mod without a current installation. Distinguish an available local archive from a required download. |
+| Updates            | A confirmed newer candidate for the relevant mod or variant. A failed or pending check stays unknown.      |
+| Issues             | Missing requirements, unresolved conflicts, missing staged files or other actionable problems.             |
 
 - Keep Installed visible alongside the quick filters, either as a chip or in the state selector on narrow windows. Show counts after search and game scope. Combine text, category and status filters predictably. Provide Clear filters and an empty-result explanation.
 - Default columns are selection, mod name, installed version, state, category and actions. Additional columns include source, priority and update status. Distinguish current and available versions without a version dropdown.
@@ -87,13 +87,15 @@ Use the current mod table and download data as inputs. Join records by game and 
 
 Use a single status area with an icon, text and optional count. Show the most urgent actionable state. Keep safe actions accessible when deployment is blocked.
 
-| State | Presentation | Click behavior |
-| --- | --- | --- |
-| Synchronized | Green check, Deployed | Inspect the last successful deployment. |
-| Pending | Yellow, Deploy changes (N) | Preview additions, replacements and removals, then explicitly confirm. |
-| Blocked | Red, Resolve issues (N) | Show blockers and affected mods before allowing deployment. |
-| Busy | Progress and current operation | Show details and prevent duplicate submissions. |
-| Purged or unknown | Neutral label and reason | Explain what is present and how to verify or redeploy. |
+| State             | Presentation                   | Click behavior                                                         |
+| ----------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| Synchronized      | Green check, Deployed          | Inspect the last successful deployment.                                |
+| Pending           | Yellow, Deploy changes (N)     | Preview additions, replacements and removals, then explicitly confirm. |
+| Blocked           | Red, Resolve issues (N)        | Show blockers and affected mods before allowing deployment.            |
+| Busy              | Progress and current operation | Show details and prevent duplicate submissions.                        |
+| Purged or unknown | Neutral label and reason       | Explain what is present and how to verify or redeploy.                 |
+
+Keep this status area as a Deploy button in the Mods page header at all times, never only inside the ⋯ menu. Today it is the "Manual apply (Deploy)" menu item, which the owner found only by searching. After any change that leaves files to deploy, including a restore from History, it turns yellow with the count. It turns green once that deployment succeeds.
 
 - Give Deploy and Purge distinct tooltips explaining their effect on game files, staging and archives. Explain any collection phase that requires an intermediate deployment.
 - Keep file overwrite priority separate from plugin order. In priority view, label the first row as earliest and explain when a later row wins. Disable drag reordering during unrelated sorts and ambiguous filtered views. Show the specific conflicting files and only allow acknowledgement for safe, ignorable conflicts.
@@ -109,15 +111,27 @@ Use a single status area with an icon, text and optional count. Show the most ur
 - Keep download pause/resume, errors and retries visible where supported. Show account state without exposing credentials. Archive moves, cleanup journals, automatic Premium updates and import comparisons require their later service work.
 - Give each icon action a text alternative, hover and keyboard-focus explanation. Review focus order, Escape, disabled reasons, high contrast, long translations and keyboard-only operation. Reuse existing progress areas.
 
+### History grouping, restore and progress
+
+Owner requirements from the live Cyberpunk test on 18 December 2026. Restoring eight removed mods took eight separate restores from a collapsed panel, with no progress shown beside the mod and no prompt to deploy afterwards.
+
+- **One row per action.** An action on several mods at once (enable, disable, install, update or remove) appears as one collapsed group, such as "Removed 5 mods". Today a removal of eight mods writes nine rows. Restore all, or the matching undo, sits on the group's right. Expanding the group lists each mod with its own action.
+- **Restore all is one operation.** Check every item before changing anything, then restore them in turn. If some can't be restored, name each one and its reason, and keep the rest restored. End with one deployment prompt, not one per mod.
+- **Backups belong to their action.** Show a removal's restore on its History row. The recovery panel remains for cache size, deleting backups and anything that didn't finish. It must not be the only way to restore.
+- **Progress where the owner looks.** Backup, verification, restore and deployment report through the notification area, the same way installs and enables do. The report shows the mod, the step, and the bytes or percent done. The row being worked on also shows that it is busy. A 1.2 GB restore must never look stuck.
+- **After a restore.** The success notification offers Deploy now, and the Deploy button turns yellow.
+- **Controls look like controls.** Restore, Confirm and Cancel are distinct buttons, with confirmation next to the item it affects.
+- **The same History everywhere.** The Mods page's history window shows the same groups and backups as the History page. Replace the inherited "this is not Undo" note with what the specific action will and won't put back.
+
 **Exit check** — Review at 1280×720 and 1920×1080 with representative 100%, 125% and 150% scaling. Confirm usable dialogs, readable status labels, no clipped controls, no double scrollbars and no selection leaking between profiles.
 
 ## Delivery and handoff
 
-| Review | Demonstration | Evidence to keep |
-| --- | --- | --- |
-| A · 3.0–3.2 | Navigate Games, Mods and History, switch profiles and reset artwork. | Screenshots at two sizes, route matrix and navigation replay. |
-| B · 3.3–3.4 | Find a mod, inspect its details, select a filtered group and cancel an action. | Search and selection results, keyboard checks and large-list comparison. |
-| C · 3.5–3.6 | Inspect pending changes, resolve a simulated blocker, revisit recovery and restart. | State matrix, accessibility review, unresolved service gaps and owner feedback. |
+| Review      | Demonstration                                                                                                                                                                        | Evidence to keep                                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- |
+| A · 3.0–3.2 | Navigate Games, Mods and History, switch profiles and reset artwork.                                                                                                                 | Screenshots at two sizes, route matrix and navigation replay.                   |
+| B · 3.3–3.4 | Find a mod, inspect its details, select a filtered group and cancel an action.                                                                                                       | Search and selection results, keyboard checks and large-list comparison.        |
+| C · 3.5–3.6 | Inspect pending changes, resolve a simulated blocker, remove five mods and restore them as a group and then one alone, watch progress for a large mod, revisit recovery and restart. | State matrix, accessibility review, unresolved service gaps and owner feedback. |
 
 Use the [guarded development workflow](auraforge-status.md#running-this-checkout) one stage at a time. Keep a working route to the inherited screens until their replacements pass review. Revert a failed UI change independently of the profile database. Do not use a profile reset as a navigation fix. Mark Phase 3 complete after the three reviews and regression checks, with any remaining engine work explicitly assigned.
 
