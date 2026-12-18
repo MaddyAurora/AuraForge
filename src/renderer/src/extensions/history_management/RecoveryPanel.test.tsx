@@ -160,6 +160,12 @@ it("restores a whole removal at once, showing progress and offering to deploy", 
   await user.click(await screen.findByTestId("recovery-restore-all"));
   await user.click(screen.getByTestId("recovery-confirm-restore-all"));
   await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/Restored 2 of 2/));
+  // the panel reloads the cache afterwards; until then Restore all comes back in place of its
+  // confirmation, and once nothing is left to restore both are gone
+  await waitFor(() => {
+    expect(screen.queryByTestId("recovery-confirm-restore-all")).toBeNull();
+    expect(screen.queryByTestId("recovery-restore-all")).toBeNull();
+  });
 
   expect(await readFile(path.join(staging, "Second", "Second.txt"), "utf8")).toBe("Second");
   const modState = harness.getState().persistent.profiles["profile-1"].modState;

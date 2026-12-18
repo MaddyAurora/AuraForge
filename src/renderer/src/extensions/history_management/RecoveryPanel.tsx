@@ -27,6 +27,7 @@ import {
   rollbackUpdate,
   type RecoveryBatch,
 } from "./recoveryStore";
+import { MAX_OPERATIONS } from "./timeline";
 
 function size(bytes: number) {
   if (bytes < 1024) return bytes + " B";
@@ -215,8 +216,10 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
         Recovery cache · {size(bytes)} of mod files · {records.length} batches
       </summary>
       <p className="my-3">
-        The last {MAX_BACKUPS} removals are kept, up to {size(MAX_BACKUP_BYTES)}. Older ones are
-        dropped first. Interrupted ones stay until you restore or delete them.
+        A backup is kept while its removal is one of History&apos;s last {MAX_OPERATIONS} changes.
+        Enabling, disabling, installing and deploying count as changes. At most {MAX_BACKUPS}{" "}
+        backups and {size(MAX_BACKUP_BYTES)} are kept; older ones are deleted first, and you are
+        notified. Interrupted ones stay until you restore or delete them.
       </p>
       {unfinished.size > 0 && (
         <p

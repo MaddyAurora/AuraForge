@@ -1,5 +1,8 @@
 import type { IHistoryEvent } from "./types";
 
+/** How many recent mod and plugin changes History keeps reversible; a backup lasts as long. */
+export const MAX_OPERATIONS = 20;
+
 export function appendEvent(events: IHistoryEvent[], event: IHistoryEvent, limit: number) {
   const all = [...events, event];
   return all.slice(-Math.max(1, limit));
@@ -67,7 +70,7 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
   for (const { kind, i, row } of recent) {
     const operation = row.data?.recoveryId ?? row;
     if (slots.has(operation)) continue;
-    if (slots.size < 20) {
+    if (slots.size < MAX_OPERATIONS) {
       slots.add(operation);
       continue;
     }

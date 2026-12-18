@@ -12,6 +12,7 @@ import { batchDispatch } from "../../util/util";
 import { addHistoryEvent, markHistoryReverted, setHistoryEvent, showHistory } from "./actions";
 import HistoryDialog from "./HistoryDialog";
 import HistoryPage from "./HistoryPage";
+import { expiredNotice } from "./progressNotice";
 import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
 import { persistentReducer, sessionReducer } from "./reducers";
 import type { IHistoryEvent, IHistoryStack } from "./types";
@@ -112,7 +113,10 @@ function init(context: IExtensionContext): boolean {
           .map((e) => e.data.recoveryId);
         if (!expired.length) return;
         void expireBackups(root, expired)
-          .then(() => window.dispatchEvent(new Event("auraforge-recovery")))
+          .then((removed) => {
+            if (removed.length > 0) context.api.sendNotification?.(expiredNotice(removed));
+            window.dispatchEvent(new Event("auraforge-recovery"));
+          })
           .catch((error) =>
             context.api.showErrorNotification("Recovery cache cleanup failed", error, {
               allowReport: false,
