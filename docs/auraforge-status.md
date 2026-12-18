@@ -6,7 +6,7 @@ This is the Windows fork's implementation and verification record as of 18 Decem
 | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | 0 · Fork and inventory   | Complete for development. The GitHub fork preserves [Vortex](https://github.com/Nexus-Mods/Vortex) ancestry and was merged with Vortex `master` on 18 December 2026. Current work is on `auraforge`.   | Importing an inventory into a clean installation is later work.                                                         |
 | 1 · Portable isolation   | Passed targeted development checks.                                                                                                                                                                    | Standalone packaged move across volumes, exhaustive write audit and broader type and regression checks.                 |
-| 2 · History and recovery | Implemented for the flows below and covered by the renderer test suite, including an interruption at each step. The first live Cyberpunk install, deploy, play and removal passed on 18 December 2026. | Restoring that removal from History, undo of a deployment in the live app, and the disposable-tree failure cases below. |
+| 2 · History and recovery | Implemented for the flows below and covered by the renderer test suite, including an interruption at each step. The first live Cyberpunk install, deploy, play, removal and restore passed on 18 December 2026. | Rolling back an update in the live app, and the disposable-tree failure and interruption cases below. |
 | 3 · Interface            | [Detailed plan](auraforge-phase-3.md) ready. No redesign delivered yet.                                                                                                                                | Visual review and workflow checks at each milestone.                                                                    |
 
 ## Running this checkout
@@ -90,11 +90,14 @@ Game 2.51 with Phantom Liberty, Steam, on drive G. Staging in `G:\AuraForge Cybe
 | Remove all 8                       | All 107 links and `vortex.deployment.json` removed. A 1.3 GB recovery backup was kept, status "removed".                                                                                                                                       |
 | Compare with the pre-test snapshot | Only logs, caches and settings the game and frameworks wrote while running, plus the 23 old logs they rotated away. One leftover: an empty `red4ext/plugins/ImmersiveThirdPerson` folder holding only its `__folder_managed_by_vortex` marker. |
 
+| Restore from History | All 8 mods restored one at a time from the second removal's backup: 107 staged files, each identical to the backup. Manual apply then deployed the same 107 links as the first deployment, and the game launched from Play with all eight. |
+
 Found during the test:
 
 - Managing a game whose support is a stub waited forever after a fresh Nexus login, because a successful login never announced itself. Fixed in `nexus_integration/util.ts`, with tests. The code is the same as upstream Vortex.
 - Play from AuraForge crashed the game (`c0000005`) about five seconds in. `AuraForge.bat` runs the app in a job capped at 3 GiB and about 10% CPU, and the game inherited it. The desktop job now allows breakaway, and under the guard every game or tool starts through `dev/windows/breakaway.py`, outside the job; AuraForge still waits for it and sees its exit code. Outside the guard nothing changes. Retried the same night: the game launched from Play with all eight mods and exited normally, and removing them again left the folder as clean as the first time.
 - History's Restore deployment and per-mod buttons stay disabled once the mods they name are removed. Removed mods come back through Restore files in the recovery panel at the top of the page. The disabled buttons don't say why, which is Phase 3 work.
+- The recovery panel needs Phase 3 work: it is a collapsed box nothing points to, restores one mod at a time with no Restore all, shows progress only at the top of the panel (a 1.2 GB restore looked stuck), runs its confirm and cancel buttons together as plain text, and doesn't deploy afterwards (use Manual apply). The Mods page's history window leaves backups out and still carries Vortex's "not Undo" text.
 
 ## Next acceptance work
 
