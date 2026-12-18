@@ -154,6 +154,7 @@ function init(context: IExtensionContext): boolean {
 
   context.registerDialog("history-dialog", HistoryDialog, () => {
     return {
+      api: context.api,
       onClose,
       onReverted,
       onError,
