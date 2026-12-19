@@ -66,15 +66,11 @@ function init(context: IExtensionContext): boolean {
     });
 
     // Check for user login
+    // AuraForge never asks for consent: analytics stays off unless turned on in Settings.
     context.api.onStateChange(["persistent", "nexus", "userInfo"], (_, current) => {
-      //showConsentDialog();
-
       if (enabled() && current) {
         // If the setting is set to true, and I just logged in, skip the Dialog and just turn on Analytics
         startAnalytics();
-      } else if (enabled() === undefined && !!current) {
-        // If I was not logged it, and the tracking is undefined ask me for the tracking
-        showConsentDialog();
       } else if (!current) {
         // If logging out, disable tracking
         stopAnalytics();
@@ -211,67 +207,10 @@ function init(context: IExtensionContext): boolean {
       analyticsLog("info", "Analytics stopped");
     }
 
-    function showConsentDialog() {
-      context.api.sendNotification({
-        id: "vortex-analytics-consent",
-        type: "info",
-        title: "Help us improve your modding experience",
-        message: "Find out more about how your data helps us improve",
-        actions: [
-          {
-            title: "More",
-            action: (dismiss) => {
-              context.api
-                .showDialog(
-                  "question",
-                  "Help us improve your modding experience",
-                  {
-                    bbcode:
-                      "With your permission, we will collect analytics information and send it to our team to help us improve quality and performance. This information is sent anonymously and will never be shared with a 3rd party." +
-                      "[br][/br][br][/br][url={{help-article}}]More about the data we track[/url] | [url={{privacy-policy}}]Privacy Policy[/url]",
-                    parameters: {
-                      "help-article": HELP_ARTICLE,
-                      "privacy-policy": PRIVACY_POLICY,
-                    },
-                  },
-                  [
-                    {
-                      label: "No, don’t share data",
-                      action: () => {
-                        context.api.store.dispatch(setAnalytics(false));
-                      },
-                    },
-                    {
-                      label: "Yes, share anonymous data",
-                      action: () => {
-                        // Save consent before starting, or the tracker drops app_launched.
-                        ignoreNextAnalyticsStateChange = true;
-                        context.api.store.dispatch(setAnalytics(true));
-                        startAnalytics();
-                      },
-                      default: true,
-                    },
-                  ],
-                )
-                .then(() => {
-                  dismiss();
-                  return Promise.resolve();
-                });
-            },
-          },
-        ],
-      });
-    }
-
     if (!isLoggedIn(context.api.getState())) {
       // Launched logged out: there's no login to restore, so close the startup
       // queue rather than hold events for whoever logs in next.
       AnalyticsMixpanel.stop();
-    }
-
-    if (enabled() === undefined && !!getUserInfo()) {
-      // Is logged in, show consent dialog
-      showConsentDialog();
     }
 
     if (enabled()) {

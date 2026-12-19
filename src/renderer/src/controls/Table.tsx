@@ -48,7 +48,6 @@ import { scrollContainerOf } from "./table/scrollContainer";
 import TableDetail from "./table/TableDetail";
 import TableRow from "./table/TableRow";
 import ToolbarIcon from "./toolbar_icon/ToolbarIcon";
-import { UsageAlert } from "./UsageAlert";
 import type VisibilityProxy from "./VisibilityProxy";
 
 export type ChangeDataHandler = (rowId: string, attributeId: string, newValue: any) => void;
@@ -529,14 +528,7 @@ class SuperTable extends ComponentEx<IProps, IComponentState> {
     }
 
     if (selected.length < 2) {
-      return (
-        <UsageAlert infoId="table-multiselect">
-          {t(
-            "Did you know? You can select multiple items using ctrl+click or shift+click or " +
-              "select everything using ctrl+a and then do things with all selected items at once.",
-          )}
-        </UsageAlert>
-      );
+      return null;
     }
 
     return (

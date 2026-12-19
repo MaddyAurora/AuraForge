@@ -184,10 +184,11 @@
     --color-stroke-moderate: --alpha(var(--color-white) / 30%);
     --color-stroke-strong: --alpha(var(--color-white) / 60%);
 
-    --color-surface-base: var(--color-zinc-950);
-    --color-surface-low: var(--color-zinc-900);
-    --color-surface-mid: var(--color-zinc-800);
-    --color-surface-high: var(--color-zinc-700);
+    /* AuraForge surfaces: AuraCore's near-black, faintly violet. */
+    --color-surface-base: #0a0a0c;
+    --color-surface-low: #131318;
+    --color-surface-mid: #1c1c24;
+    --color-surface-high: #2a2a35;
     --color-surface-inverted: var(--color-zinc-50);
     --color-surface-translucent-low: --alpha(var(--color-white) / 5%);
     --color-surface-translucent-mid: --alpha(var(--color-white) / 10%);

@@ -10,5 +10,5 @@ ipcRenderer.on("fade-out", () => {
 
 const url = new URL(window.location.href);
 if (url.searchParams.get("disableGPU") === "1") {
-  document.getElementById("bg").style.backgroundColor = "#d78f46";
+  document.getElementById("bg").style.backgroundColor = "#0a0a0c";
 }

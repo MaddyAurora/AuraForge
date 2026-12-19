@@ -4,7 +4,7 @@ import { getErrorMessageOrDefault, type VortexGameId } from "@vortex/shared";
 import type { TFunction } from "i18next";
 import * as _ from "lodash";
 import * as React from "react";
-import { Button as BSButton, ButtonGroup, MenuItem, Panel } from "react-bootstrap";
+import { ButtonGroup, MenuItem, Panel } from "react-bootstrap";
 import { useSelector } from "react-redux";
 import type * as Redux from "redux";
 import type { ThunkDispatch } from "redux-thunk";
@@ -483,9 +483,7 @@ class ModList extends ComponentEx<IProps, IComponentState> {
               footerContainer={this.state.tableFooter}
               staticElements={this.mAttributes}
               tableId="mods"
-            >
-              <div id="more-mods-container">{this.renderMoreMods(modSources)}</div>
-            </SuperTable>
+            />
           }
           mods={this.primaryMods}
           alternatives={this.groupedMods}
@@ -558,9 +556,7 @@ class ModList extends ComponentEx<IProps, IComponentState> {
               detailsTitle={t("Mod Attributes")}
               staticElements={this.mAttributes}
               tableId="mods"
-            >
-              <div id="more-mods-container">{this.renderMoreMods(modSources)}</div>
-            </SuperTable>
+            />
           </Panel.Body>
         </Panel>
       );
@@ -637,40 +633,6 @@ class ModList extends ComponentEx<IProps, IComponentState> {
     return (
       <DropdownButton bsStyle="link" container={this.mRef} id="btn-more-mods" title={text}>
         {browsable.map(this.renderModSource)}
-      </DropdownButton>
-    );
-  }
-
-  private renderMoreMods(sources: IModSource[]): JSX.Element {
-    const { t } = this.props;
-
-    const filtered = this.browsableSources(sources);
-
-    const onGetMoreMods = () => {
-      this.context.api.events.emit("analytics-track-click-event", "Mods", "Get more mods");
-      if (filtered.length === 1) {
-        filtered[0].onBrowse();
-      }
-    };
-
-    if (filtered.length === 1) {
-      return (
-        <BSButton id="btn-more-mods" onClick={onGetMoreMods}>
-          {this.sourceIcon(filtered[0])}
-
-          {t("Get more mods")}
-        </BSButton>
-      );
-    }
-
-    return (
-      <DropdownButton
-        container={this.mRef}
-        id="btn-more-mods"
-        title={t("Get more mods")}
-        onClick={onGetMoreMods}
-      >
-        {filtered.map(this.renderModSource)}
       </DropdownButton>
     );
   }

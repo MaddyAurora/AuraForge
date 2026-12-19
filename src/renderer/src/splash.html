@@ -2,25 +2,106 @@
 <html>
     <head>
         <meta charset="UTF-8" />
-        <title>Vortex</title>
+        <title>AuraForge</title>
         <style>
-            .fade-out {
+            html,
+            body {
+                margin: 0;
+                height: 100%;
+                overflow: hidden;
+                background: transparent;
+                -webkit-user-select: none;
+                font-family: "Inter", "Segoe UI Variable Text", "Segoe UI", sans-serif;
+            }
+            #splash {
+                box-sizing: border-box;
+                height: 100%;
+                border-radius: 18px;
+                border: 1px solid rgba(255, 255, 255, 0.08);
+                background:
+                    radial-gradient(circle at 50% 36%, rgba(124, 58, 237, 0.32), transparent 48%),
+                    #0a0a0c;
+                color: #f0f0f5;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+                gap: 14px;
                 opacity: 1;
-                -webkit-user-drag: none;
+            }
+            .mark {
+                width: 76px;
+                height: 76px;
+                border-radius: 22px;
+                background: #1d1033;
+                border: 1px solid #7c3aed;
+                display: grid;
+                place-items: center;
+                box-shadow: 0 0 50px rgba(124, 58, 237, 0.45);
+            }
+            .name {
+                font-size: 28px;
+                font-weight: 700;
+                letter-spacing: -0.6px;
+            }
+            .track {
+                width: 200px;
+                height: 4px;
+                border-radius: 2px;
+                background: rgba(255, 255, 255, 0.08);
+                overflow: hidden;
+                margin-top: 6px;
+            }
+            .bar {
+                width: 40%;
+                height: 100%;
+                border-radius: 2px;
+                background: #a78bfa;
+                animation: load 1.6s ease-in-out infinite;
+            }
+            .note {
+                font-size: 12px;
+                color: #8a8a9a;
+            }
+            @keyframes load {
+                from {
+                    transform: translateX(-100%);
+                }
+                to {
+                    transform: translateX(250%);
+                }
+            }
+            @media (prefers-reduced-motion: reduce) {
+                .bar {
+                    animation: none;
+                }
             }
         </style>
     </head>
 
-    <body
-        id="bg"
-        style="
-            background-color: transparent;
-            overflow: visible;
-            display: table-cell;
-            overflow: hidden;
-        "
-    >
-        <img id="splash" class="fade-out" src="assets/images/splash.png" />
+    <body id="bg">
+        <div id="splash">
+            <div class="mark">
+                <svg
+                    width="40"
+                    height="40"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="#d8b4fe"
+                    stroke-width="1.6"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 2 4 7v10l8 5 8-5V7z" />
+                    <path d="m12 7-4 2.5v5L12 17l4-2.5v-5z" />
+                    <path d="M12 12v10" />
+                </svg>
+            </div>
+            <div class="name">AuraForge</div>
+            <div class="track"><div class="bar"></div></div>
+            <div class="note">Loading your games</div>
+        </div>
 
         <script>
             require("./splash.js");

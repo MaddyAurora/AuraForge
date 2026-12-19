@@ -60,11 +60,6 @@ vi.mock("./mixpanel/MixpanelAnalytics", async (importOriginal) => {
 import init from "./index";
 import AnalyticsMixpanel, { MixpanelAnalytics } from "./mixpanel/MixpanelAnalytics";
 
-interface FakeDialogAction {
-  label: string;
-  action: () => void;
-}
-
 const savedUser = {
   userId: 42,
   isPremium: false,
@@ -91,21 +86,14 @@ function makeContext(enabled: boolean | undefined, { loggedIn = true, restored =
       state.settings.analytics.enabled = action.payload;
     }
   });
-  let notification: { actions: Array<{ action: (dismiss: () => void) => void }> };
-  let dialogActions: FakeDialogAction[] = [];
   const api = {
     getState: () => state,
     store: { getState: () => state, dispatch },
     onStateChange: vi.fn(),
     onAsync: vi.fn(),
     events: new EventEmitter(),
-    sendNotification: vi.fn((n: typeof notification) => {
-      notification = n;
-    }),
-    showDialog: vi.fn((_type, _title, _content, actions: FakeDialogAction[]) => {
-      dialogActions = actions;
-      return Promise.resolve();
-    }),
+    sendNotification: vi.fn(),
+    showDialog: vi.fn(() => Promise.resolve()),
   };
   const context = {
     registerReducer: vi.fn(),
@@ -117,10 +105,6 @@ function makeContext(enabled: boolean | undefined, { loggedIn = true, restored =
     context,
     api,
     runOnce: () => onceCallbacks.forEach((cb) => cb()),
-    clickConsent: (label: string) => {
-      notification.actions[0].action(() => undefined);
-      dialogActions.find((entry) => entry.label === label).action();
-    },
   };
 }
 
@@ -133,15 +117,15 @@ describe("analytics extension consent wiring", () => {
     tracker.current = new MixpanelAnalytics();
   });
 
-  it("sends app_launched when the user clicks Yes in the consent dialog", () => {
+  it("never asks for consent and sends nothing while no choice is saved", () => {
     const harness = makeContext(undefined);
     init(harness.context);
     harness.runOnce();
+
+    expect(harness.api.sendNotification).not.toHaveBeenCalled();
+    expect(harness.api.showDialog).not.toHaveBeenCalled();
     expect(AnalyticsMixpanel.isUserSet()).toBe(false);
-
-    harness.clickConsent("Yes, share anonymous data");
-
-    expect(sent()).toEqual(["app_launched"]);
+    expect(sent()).toEqual([]);
   });
 
   it("reads consent from the store before any once callback has run", () => {

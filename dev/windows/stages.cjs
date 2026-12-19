@@ -47,6 +47,9 @@ if (stage === "main") {
         }
     };
     copySass(sheets, path.join(main, "build/assets/css"));
+    // The window pages, which copy-assets.mjs also copies and the guarded build otherwise skips.
+    for (const page of ["index.html", "splash.html"])
+        fs.copyFileSync(path.join(root, "src/renderer/src", page), path.join(main, "build", page));
     process.chdir(sheets);
     process.argv = [
         process.argv[0],

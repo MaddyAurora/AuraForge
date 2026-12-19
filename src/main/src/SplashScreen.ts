@@ -60,8 +60,8 @@ class SplashScreen {
 
       this.mWindow = new BrowserWindow({
         frame: false,
-        width: 475,
-        height: 166,
+        width: 440,
+        height: 280,
         transparent: !disableGPU,
         show: false,
         resizable: false,
