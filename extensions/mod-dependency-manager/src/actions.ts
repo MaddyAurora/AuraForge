@@ -58,6 +58,15 @@ export const setModTypeConflictsSetting = createAction(
 );
 
 /** How many conflicts between two mods have neither a rule nor a resolution. */
+/**
+ * AuraForge: the active game's mods with a problem of this kind, so the Mods page can list them
+ * under Issues: unresolved file conflicts (both sides) or unfulfilled rules.
+ */
+export const setModIssues = createAction(
+  "AURAFORGE_SET_MOD_ISSUES",
+  (kind: "conflicts" | "requirements", modIds: string[]) => ({ kind, modIds }),
+);
+
 export const setUnsolvedConflictsCount = createAction(
   "SET_UNSOLVED_CONFLICTS_COUNT",
   (count: number) => ({ count }),

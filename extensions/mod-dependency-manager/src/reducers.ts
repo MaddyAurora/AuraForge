@@ -37,6 +37,7 @@ const sessionActions = {
   highlightConflictIcon: actions.highlightConflictIcon,
   setEditCycle: actions.setEditCycle,
   setUnsolvedConflictsCount: actions.setUnsolvedConflictsCount,
+  setModIssues: actions.setModIssues,
 };
 
 /**
@@ -56,6 +57,7 @@ export const sessionReducer = util.actionsToReducerSpec<
     editCycle: undefined,
     unsolvedConflictsCount: 0,
     hasUnsolvedConflicts: false,
+    issueMods: { conflicts: [], requirements: [] },
   },
   sessionActions,
   {
@@ -103,6 +105,10 @@ export const sessionReducer = util.actionsToReducerSpec<
       ...state,
       unsolvedConflictsCount: payload.count,
       hasUnsolvedConflicts: payload.count > 0,
+    }),
+    setModIssues: (state, payload) => ({
+      ...state,
+      issueMods: { ...state.issueMods, [payload.kind]: payload.modIds },
     }),
   },
 );

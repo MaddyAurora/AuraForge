@@ -63,6 +63,10 @@ interface IModsTableToolbarProps {
   onFiltersChange: (change: Partial<IModsTableFilters>) => void;
   /** AuraForge: how many mods each quick filter chip would show; unset, there are no chips. */
   quickFilterCounts?: Record<IModsQuickFilter["id"], number>;
+  /** AuraForge: whether only the mods with a problem show, as the Issues chip does. */
+  issuesOnly?: boolean;
+  /** AuraForge: turns showing only the mods with a problem on or off. */
+  onIssuesOnlyChange?: (issuesOnly: boolean) => void;
   /** Saves the filters showing to the open view, one of the user's own; `source` says how. */
   onUpdateView: (source: ModsTableViewSource) => void;
   /** Puts the given filters, or all of them, back as the open view has them; `source` says how. */
@@ -102,6 +106,8 @@ export const ModsTableToolbar = ({
   onResetFilters,
   onUpdateView,
   quickFilterCounts,
+  issuesOnly = false,
+  onIssuesOnlyChange,
   displayOptions,
   search,
   onSearchChange,
@@ -118,7 +124,7 @@ export const ModsTableToolbar = ({
 
   const open = views.find((view) => view.id === selectedView);
   const changedCount = changedFilters.length;
-  const quickFilter = activeQuickFilter(filters);
+  const quickFilter = issuesOnly ? "issues" : activeQuickFilter(filters);
   const {
     menuItems: filterMenuItems,
     chips: allFilterChips,
@@ -282,7 +288,10 @@ export const ModsTableToolbar = ({
             <ModsQuickFilters
               active={quickFilter}
               counts={quickFilterCounts}
-              onPick={({ status, update }) => onFiltersChange({ status, update })}
+              onPick={({ issues, status, update }) => {
+                onIssuesOnlyChange?.(!!issues);
+                onFiltersChange({ status, update });
+              }}
             />
           )}
 

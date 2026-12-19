@@ -31,6 +31,7 @@ import {
   setConflictInfo,
   setEditCycle,
   setFileOverrideDialog,
+  setModIssues,
   setUnsolvedConflictsCount,
   setModTypeConflictsSetting,
 } from "./actions";
@@ -360,6 +361,7 @@ async function updateConflictInfo(
   if (mods === undefined) {
     // normal before the first mod for a game is installed
     store.dispatch(actions.dismissNotification(CONFLICT_NOTIFICATION_ID));
+    store.dispatch(setModIssues("conflicts", []));
     return;
   }
 
@@ -384,6 +386,17 @@ async function updateConflictInfo(
       unsolved[modId] = filtered;
     }
   });
+
+  store.dispatch(
+    setModIssues("conflicts", [
+      ...new Set(
+        Object.entries(unsolved).flatMap(([modId, modConflicts]) => [
+          modId,
+          ...modConflicts.map((conflict) => conflict.otherMod.id),
+        ]),
+      ),
+    ]),
+  );
 
   if (Object.keys(unsolved).length === 0) {
     store.dispatch(actions.dismissNotification(CONFLICT_NOTIFICATION_ID));
@@ -550,6 +563,12 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
     })
     .then((unfulfilled: Array<{ modId: string; rules: types.IModRule[] }>) => {
       const modsUnfulfilled = unfulfilled.filter((iter) => iter !== null);
+      store.dispatch(
+        setModIssues(
+          "requirements",
+          modsUnfulfilled.map((iter) => iter.modId),
+        ),
+      );
 
       if (modsUnfulfilled.length === 0) {
         store.dispatch(actions.dismissNotification(UNFULFILLED_NOTIFICATION_ID));

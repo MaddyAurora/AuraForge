@@ -50,6 +50,8 @@ export interface IDependenciesSessionState {
   editCycle: IEditCycle | undefined;
   unsolvedConflictsCount: number;
   hasUnsolvedConflicts: boolean;
+  /** AuraForge: the active game's mods with each kind of problem, for the Mods page's Issues. */
+  issueMods: { conflicts: string[]; requirements: string[] };
 }
 
 declare module "@nexusmods/vortex-api" {

@@ -153,7 +153,8 @@ interface IBuiltInModsTableView extends IModsTableView {
   isAvailable?: (mods: { [id: string]: IModWithState }) => boolean;
 }
 
-const BASE_COLUMNS = ["version", "installTime"];
+// AuraForge: Category shows too, as the plan's default columns list it.
+const BASE_COLUMNS = ["version", "category", "installTime"];
 
 /** By name, A to Z: how every view sorts until the user sorts it otherwise. */
 export const BY_NAME: ITableSort = { columnId: "name", direction: "ascending" };

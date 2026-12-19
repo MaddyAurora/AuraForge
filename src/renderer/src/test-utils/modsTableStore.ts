@@ -46,6 +46,7 @@ export const makeModsTableStore = ({
   views = modsTableViewsReducer.defaults,
   focusedModId,
   gameId = MODS_TABLE_TEST_GAME,
+  issueMods,
 }: {
   /** Each table's column choices and filters, as `settings.tables` keeps them. */
   tables?: IModsTableTestTables;
@@ -75,6 +76,8 @@ export const makeModsTableStore = ({
   focusedModId?: VortexModId;
   /** The active profile's game, which its mods and categories are kept under. */
   gameId?: VortexGameId;
+  /** The mods with a problem, as the dependency manager keeps them in `session.dependencies`. */
+  issueMods?: { conflicts?: string[]; requirements?: string[] };
 } = {}) => {
   const initial = {
     settings: {
@@ -91,6 +94,7 @@ export const makeModsTableStore = ({
       gameMode: { known: knownGames },
       mods: { ...sessionReducer.defaults, focusedModId },
       categories: { fetching: fetchingCategories ? { [gameId]: 1 } : {} },
+      dependencies: { issueMods },
     },
     persistent: {
       profiles: { profile: { gameId, modState } },

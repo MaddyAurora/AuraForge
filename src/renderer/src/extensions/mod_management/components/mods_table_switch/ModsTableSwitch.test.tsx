@@ -437,7 +437,7 @@ describe("ModsTableSwitch", () => {
       expect(screen.getByRole("textbox", { name: "Name view" })).toHaveValue("");
     });
 
-    it("starts ungrouped, with the version and installation time columns", async () => {
+    it("starts ungrouped, with the version, category and installation time columns", async () => {
       renderSwitch({ a: mod("a", "Alpha", true) });
 
       await createView("Mine");
@@ -446,6 +446,7 @@ describe("ModsTableSwitch", () => {
       expect(screen.getAllByRole("columnheader").map((header) => header.textContent)).toEqual([
         "modsTable::columns::name",
         "modsTable::columns::version",
+        "modsTable::columns::category",
         "modsTable::columns::installTime",
         "modsTable::columns::status",
       ]);
@@ -1209,12 +1210,13 @@ describe("ModsTableSwitch", () => {
   describe("display options", () => {
     const headers = () => screen.getAllByRole("columnheader").map((header) => header.textContent);
 
-    it("shows the version and installation time columns by default", () => {
+    it("shows the version, category and installation time columns by default", () => {
       renderSwitch({ a: mod("a", "Alpha", true) });
 
       expect(headers()).toEqual([
         "modsTable::columns::name",
         "modsTable::columns::version",
+        "modsTable::columns::category",
         "modsTable::columns::installTime",
         "modsTable::columns::status",
       ]);
@@ -1284,6 +1286,7 @@ describe("ModsTableSwitch", () => {
           "modsTable::columns::name",
           "modsTable::columns::version",
           "Endorsed",
+          "modsTable::columns::category",
           "modsTable::columns::installTime",
           "modsTable::columns::status",
         ]);
@@ -1857,6 +1860,36 @@ describe("ModsTableSwitch", () => {
 
       expect(screen.getByTestId("mods-table-search-input")).toHaveValue("");
       expect(shownIds()).toEqual(["a"]);
+    });
+
+    it("lists the mods with a conflict or a missing requirement under Issues", async () => {
+      renderSwitch(
+        {
+          a: mod("a", "Alpha", true),
+          b: mod("b", "Beta", true),
+          c: mod("c", "Gamma", false),
+        },
+        [],
+        { issueMods: { conflicts: ["a"], requirements: ["c"] } },
+      );
+
+      expect(screen.getByTestId("mods-quick-filter-issues")).toHaveTextContent("2");
+      await userEvent.click(screen.getByTestId("mods-quick-filter-issues"));
+
+      expect(shownIds()).toEqual(["a", "c"]);
+      expect(screen.getByTestId("mods-quick-filter-issues")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
+
+      await userEvent.click(screen.getByTestId("mods-quick-filter-all"));
+      expect(shownIds()).toEqual(["a", "b", "c"]);
+    });
+
+    it("leaves Issues out while no mod has one", () => {
+      renderSwitch({ a: mod("a", "Alpha", true) });
+
+      expect(screen.queryByTestId("mods-quick-filter-issues")).toBeNull();
     });
 
     it("counts what each quick filter shows, and shows it in one click", async () => {

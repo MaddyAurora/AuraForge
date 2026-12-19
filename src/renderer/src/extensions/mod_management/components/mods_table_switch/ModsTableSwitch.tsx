@@ -187,6 +187,18 @@ const NO_ALTERNATIVES: { [modId: string]: IModWithState[] } = {};
 const NO_MODS: { [id: string]: IModWithState } = {};
 const nop = () => undefined;
 
+/** AuraForge: the dependency manager's lists of the active game's mods with a problem. */
+const modIssues = (state: IState) =>
+  (
+    state.session as {
+      dependencies?: { issueMods?: { conflicts?: string[]; requirements?: string[] } };
+    }
+  ).dependencies?.issueMods;
+
+/** The mods among these with a problem. */
+const onlyIssues = (mods: { [id: string]: IModWithState }, issueIds: ReadonlySet<string>) =>
+  Object.fromEntries(Object.entries(mods).filter(([id]) => issueIds.has(id)));
+
 /**
  * The Mods page's table: the classic one, or the new one while the user has the beta view on.
  *
@@ -210,6 +222,13 @@ export const ModsTableSwitch = ({
   const newTable = useSelector(betaTable);
   const showProperties = useSelector(propertiesOpen);
   const categories = useSelector(knownCategories);
+  const issueMods = useSelector(modIssues);
+  const issueIds = useMemo(
+    () => new Set([...(issueMods?.conflicts ?? []), ...(issueMods?.requirements ?? [])]),
+    [issueMods],
+  );
+  // AuraForge: the Issues chip, a quick look that isn't saved to the view.
+  const [issuesOnly, setIssuesOnly] = useState(false);
   // Whether the panel's content is drawn: while it's open, and as it slides shut.
   const [panelMounted, setPanelMounted] = useState(showProperties);
   useEffect(() => {
@@ -566,10 +585,10 @@ export const ModsTableSwitch = ({
     .map(({ id }) => id);
   const valuesRevision = useRegisteredValuesRevision(registered.textChanges, orderedByRegistered);
 
-  const filteredMods = useMemo(
-    () => filterMods({ mods: tableMods, filters, isEnabled, categories, memberships }),
-    [categories, filters, isEnabled, memberships, tableMods],
-  );
+  const filteredMods = useMemo(() => {
+    const kept = filterMods({ mods: tableMods, filters, isEnabled, categories, memberships });
+    return issuesOnly ? onlyIssues(kept, issueIds) : kept;
+  }, [categories, filters, isEnabled, issueIds, issuesOnly, memberships, tableMods]);
   const [rowCache] = useState(makeModRowCache);
   // oxlint-disable react/exhaustive-deps -- anew as sorted or grouped-by values change
   const rowFor = useCallback(
@@ -585,7 +604,7 @@ export const ModsTableSwitch = ({
   const rowActionsLookup = useMemo(() => ({ actionsFor: rowActionsFor }), [rowActionsFor]);
   const allRows = useMemo(() => allModRows(tableMods, rowFor), [tableMods, rowFor]);
   useEffect(() => rowCache.forget(tableMods), [rowCache, tableMods]);
-  const isFiltering = isFilteringMods(filters);
+  const isFiltering = isFilteringMods(filters) || issuesOnly;
   const rows = useMemo(
     () => (isFiltering ? allModRows(filteredMods, rowFor) : allRows),
     [allRows, filteredMods, isFiltering, rowFor],
@@ -625,20 +644,19 @@ export const ModsTableSwitch = ({
   const quickFilterCounts = useMemo(
     () =>
       Object.fromEntries(
-        MODS_QUICK_FILTERS.map(({ id, status, update }) => {
-          const mods = Object.values(
-            filterMods({
-              mods: tableMods,
-              filters: { ...filters, status, update },
-              isEnabled,
-              categories,
-              memberships,
-            }),
-          );
+        MODS_QUICK_FILTERS.map(({ id, issues, status, update }) => {
+          const kept = filterMods({
+            mods: tableMods,
+            filters: { ...filters, status, update },
+            isEnabled,
+            categories,
+            memberships,
+          });
+          const mods = Object.values(issues ? onlyIssues(kept, issueIds) : kept);
           return [id, matches ? mods.filter((mod) => matches(rowFor(mod))).length : mods.length];
         }),
       ) as Record<IModsQuickFilter["id"], number>,
-    [categories, filters, isEnabled, matches, memberships, rowFor, tableMods],
+    [categories, filters, isEnabled, issueIds, matches, memberships, rowFor, tableMods],
   );
 
   const { focusModId, onModFocused } = useModsTableFocusRequest({
@@ -715,6 +733,7 @@ export const ModsTableSwitch = ({
         changeSearch("");
       }
       if (isFiltering && !searchHides) {
+        setIssuesOnly(false);
         showUnselected({ filters: {} });
       }
     };
@@ -767,7 +786,9 @@ export const ModsTableSwitch = ({
         views={views}
         onAddView={addView}
         onFiltersChange={setFilters}
+        issuesOnly={issuesOnly}
         quickFilterCounts={quickFilterCounts}
+        onIssuesOnlyChange={setIssuesOnly}
         onRemoveView={removeView}
         onRenameView={renameView}
         onResetFilters={resetFilters}
