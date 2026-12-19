@@ -1,12 +1,12 @@
 import React, { useState } from "react";
 
-import { Button } from "@/ui/components/button/Button";
+import { Icon } from "@/ui/components/icon/Icon";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
-import { getGame } from "../gamemode_management/util/getGame";
 import modName from "../mod_management/util/modName";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
 import { HistoryItem } from "./HistoryItem";
+import { HistoryRow } from "./HistoryRow";
 import { groupTimeline, type HistoryGroup as Group } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import type { IRecovery } from "./useRecovery";
@@ -32,7 +32,6 @@ export function HistoryGroup(props: {
   const [open, setOpen] = useState(false);
   const record = recovery.records.find((entry) => entry.id === group.recoveryId);
   const newest = group.events[0];
-  const game = getGame(newest.gameId);
   const removed = group.events.filter((event) => event.type === "mod-uninstalled");
 
   const names = record
@@ -71,51 +70,44 @@ export function HistoryGroup(props: {
   }
 
   return (
-    <>
-      <tr className="h-10 border-t border-neutral-700" data-testid="history-group">
-        <td className="min-w-40 pl-3">
-          {newest.timestamp ? new Date(newest.timestamp).toLocaleString() : "—"}
-        </td>
-        <td className="min-w-40">
-          {game !== undefined ? (game.shortName ?? game.name) : newest.gameId}
-        </td>
-        <td className="px-4">
-          <Button
-            appearance="weak"
-            aria-expanded={open}
-            brand="neutral"
-            data-testid="history-group-toggle"
-            leftIcon={open ? "keyboard_arrow_down" : "chevron_right"}
-            size="sm"
-            onClick={() => setOpen(!open)}
-          >
-            {title}
-          </Button>
-        </td>
-        <td className="pr-3">{action}</td>
-      </tr>
+    <HistoryRow
+      action={action}
+      event={newest}
+      testId="history-group"
+      title={
+        <button
+          aria-expanded={open}
+          className="flex items-center gap-1 text-left hover:text-primary-200"
+          data-testid="history-group-toggle"
+          type="button"
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name={open ? "keyboard_arrow_down" : "chevron_right"} size="sm" />
+          {title}
+        </button>
+      }
+    >
       {open && (
-        <>
+        <div className="ml-5 overflow-hidden rounded-lg border border-stroke-weak">
           {record && (
-            <tr>
-              <td />
-              <td colSpan={3} className="px-4 pb-2" data-testid="history-group-mods">
-                {record.items.map((item, index) => (
-                  <BackupItem
-                    key={item.mod.id}
-                    api={api}
-                    index={index}
-                    record={record}
-                    recovery={recovery}
-                  />
-                ))}
-              </td>
-            </tr>
+            <div className="px-4 py-2" data-testid="history-group-mods">
+              {record.items.map((item, index) => (
+                <BackupItem
+                  key={item.mod.id}
+                  api={api}
+                  index={index}
+                  record={record}
+                  recovery={recovery}
+                />
+              ))}
+            </div>
           )}
-          {group.events.map(renderEvent)}
-        </>
+          <div className="divide-y divide-stroke-weak border-t border-stroke-weak">
+            {group.events.map(renderEvent)}
+          </div>
+        </div>
       )}
-    </>
+    </HistoryRow>
   );
 }
 
@@ -132,6 +124,25 @@ export function groupEntries(entries: IHistoryEntry[]) {
 }
 
 /**
+ * AuraForge: the notes a deployment leaves as it starts and finishes, which say nothing the
+ * deployment's own row doesn't and can't be undone, so History leaves them out.
+ */
+export const DEPLOY_NOTES = new Set(["will-deploy", "did-deploy"]);
+
+const startOf = (date: Date) =>
+  new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+/** "Today", "Yesterday", or the date, as the heading over a day's changes. */
+export function dayLabel(timestamp: number | undefined, now = new Date()) {
+  if (!timestamp) return "Earlier";
+  const day = new Date(timestamp);
+  const daysAgo = Math.round((startOf(now) - startOf(day)) / 86_400_000);
+  if (daysAgo === 0) return "Today";
+  if (daysAgo === 1) return "Yesterday";
+  return day.toLocaleDateString(undefined, { dateStyle: "long" });
+}
+
+/**
  * The rows of History, shared by the History page and the Mods page's history window: one row
  * per action, a backed-up removal or update as a group with its restore beside it.
  */
@@ -145,7 +156,9 @@ export function HistoryRows(props: {
   onError: (error: Error, stack: string, event: IHistoryEvent) => void;
 }) {
   const { api, entries, stacks, recovery, limit, onReverted, onError } = props;
-  const { stackOf, groups } = groupEntries(entries);
+  const { stackOf, groups } = groupEntries(
+    entries.filter(({ event }) => !DEPLOY_NOTES.has(event.type)),
+  );
   const renderEvent = (event: IHistoryEvent) => {
     const key = stackOf.get(event) ?? "mods";
     return (
@@ -160,23 +173,37 @@ export function HistoryRows(props: {
     );
   };
 
+  const sections: Array<{ label: string; groups: Group[] }> = [];
+  for (const group of groups.slice(0, limit)) {
+    const label = dayLabel(group.events[0].timestamp);
+    if (sections.at(-1)?.label !== label) sections.push({ label, groups: [] });
+    sections.at(-1)!.groups.push(group);
+  }
+
   return (
-    <>
-      {groups
-        .slice(0, limit)
-        .map((group) =>
-          group.recoveryId !== undefined ? (
-            <HistoryGroup
-              key={group.key}
-              api={api}
-              group={group}
-              recovery={recovery}
-              renderEvent={renderEvent}
-            />
-          ) : (
-            renderEvent(group.events[0])
-          ),
-        )}
-    </>
+    <div className="flex flex-col gap-5">
+      {sections.map((section) => (
+        <section key={section.label} className="flex flex-col gap-2" data-testid="history-day">
+          <h2 className="text-xs font-semibold tracking-widest text-neutral-subdued uppercase">
+            {section.label}
+          </h2>
+          <div className="divide-y divide-stroke-weak overflow-hidden rounded-xl border border-stroke-weak bg-surface-mid/60">
+            {section.groups.map((group) =>
+              group.recoveryId !== undefined ? (
+                <HistoryGroup
+                  key={group.key}
+                  api={api}
+                  group={group}
+                  recovery={recovery}
+                  renderEvent={renderEvent}
+                />
+              ) : (
+                renderEvent(group.events[0])
+              ),
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

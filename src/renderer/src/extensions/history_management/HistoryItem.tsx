@@ -2,9 +2,8 @@ import { unknownToError } from "@vortex/shared";
 import React from "react";
 
 import { Button } from "@/ui/components/button/Button";
-import { joinClasses } from "@/ui/utils/joinClasses";
 
-import { getGame } from "../gamemode_management/util/getGame";
+import { HistoryRow } from "./HistoryRow";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
 interface IHistoryItemProps {
@@ -48,77 +47,72 @@ export function HistoryItem(props: IHistoryItemProps) {
     }
   };
 
-  const game = getGame(evt.gameId);
-
   const revertDescription = evt.data?.recoveryId ? undefined : stack.describeRevert(evt);
 
+  let action: React.ReactNode = null;
+  if (evt.reverted) {
+    action = <span className="text-sm text-neutral-subdued">Reverted</span>;
+  } else if (evt.expired) {
+    action = <span className="text-sm text-neutral-subdued">Expired</span>;
+  } else if (revertDescription) {
+    action = (
+      <>
+        {confirm && !busy && (
+          <Button appearance="weak" brand="neutral" size="sm" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+        )}
+        <Button
+          appearance={confirm ? "strong" : "moderate"}
+          brand={confirm ? "primary" : "neutral"}
+          data-testid="history-revert"
+          disabled={busy || canRevert !== "yes"}
+          size="sm"
+          onClick={onClick}
+        >
+          {busy ? "Working…" : confirm ? "Confirm " + revertDescription : revertDescription}
+        </Button>
+      </>
+    );
+  }
+
   return (
-    <tr
-      className={joinClasses(["h-10"], { "opacity-80": canRevert === "invalid" })}
-      data-testid="history-event"
+    <HistoryRow
+      action={action}
+      dimmed={canRevert === "invalid"}
+      event={evt}
       key={evt.id}
+      testId="history-event"
+      title={stack.describe(evt)}
     >
-      <td className="min-w-40 pl-3">
-        {evt.timestamp ? new Date(evt.timestamp).toLocaleString() : "—"}
-      </td>
-      <td className="min-w-40">
-        {game !== undefined ? (game.shortName ?? game.name) : evt.gameId}
-      </td>
-      <td className="px-4">
-        {stack.describe(evt)}
-        {confirm && evt.type === "deployment-checkpoint" && evt.data.before && (
-          <div className="my-2 rounded-lg border border-amber-500 p-3">
-            {evt.data.before.purged ? "Purge managed files" : "Deploy the previous selection"} in{" "}
-            {evt.data.profileName}?
-            <div>
-              Enable:{" "}
-              {evt.data.before.enabled
-                .filter((id: string) => !evt.data.after.enabled.includes(id))
-                .join(", ") || "None"}
-            </div>
-            <div>
-              Disable:{" "}
-              {evt.data.after.enabled
-                .filter((id: string) => !evt.data.before.enabled.includes(id))
-                .join(", ") || "None"}
-            </div>
+      {confirm && evt.type === "deployment-checkpoint" && evt.data.before && (
+        <div className="ml-5 rounded-lg border border-amber-500/60 bg-amber-500/5 p-3 text-sm">
+          {evt.data.before.purged ? "Purge managed files" : "Deploy the previous selection"} in{" "}
+          {evt.data.profileName}?
+          <div>
+            Enable:{" "}
+            {evt.data.before.enabled
+              .filter((id: string) => !evt.data.after.enabled.includes(id))
+              .join(", ") || "None"}
           </div>
-        )}
-        {evt.type === "mods-toggled" && (
-          <details open={confirm}>
-            <summary className="cursor-pointer">View changes</summary>
-            {evt.data.changes.map((change: { id: string; enabled: boolean; name: string }) => (
-              <div key={change.id}>
-                {change.enabled ? "Enabled" : "Disabled"} · {change.name}
-              </div>
-            ))}
-          </details>
-        )}
-      </td>
-      <td className="pr-3">
-        {evt.reverted ? (
-          "Reverted"
-        ) : evt.expired ? (
-          "Expired"
-        ) : revertDescription ? (
-          <>
-            <Button
-              className="w-full"
-              data-testid="history-revert"
-              disabled={busy || canRevert !== "yes"}
-              size="sm"
-              onClick={onClick}
-            >
-              {busy ? "Working…" : confirm ? "Confirm " + revertDescription : revertDescription}
-            </Button>
-            {confirm && !busy && (
-              <button type="button" onClick={() => setConfirm(false)}>
-                Cancel
-              </button>
-            )}
-          </>
-        ) : null}
-      </td>
-    </tr>
+          <div>
+            Disable:{" "}
+            {evt.data.after.enabled
+              .filter((id: string) => !evt.data.before.enabled.includes(id))
+              .join(", ") || "None"}
+          </div>
+        </div>
+      )}
+      {evt.type === "mods-toggled" && (
+        <details className="ml-5 text-sm" open={confirm}>
+          <summary className="cursor-pointer text-neutral-moderate">View changes</summary>
+          {evt.data.changes.map((change: { id: string; enabled: boolean; name: string }) => (
+            <div key={change.id} className="text-neutral-moderate">
+              {change.enabled ? "Enabled" : "Disabled"} · {change.name}
+            </div>
+          ))}
+        </details>
+      )}
+    </HistoryRow>
   );
 }

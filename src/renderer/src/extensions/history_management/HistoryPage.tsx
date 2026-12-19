@@ -1,11 +1,16 @@
 import React, { useState } from "react";
 import { useSelector } from "react-redux";
 
+import { Button } from "@/ui/components/button/Button";
+import { Search } from "@/ui/components/search/Search";
+import { joinClasses } from "@/ui/utils/joinClasses";
 import { Page } from "@/views/components/Page/Page";
+import { PageHeader } from "@/views/components/Page/PageHeader";
+import { PageScroll } from "@/views/components/Page/PageScroll";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
-import { groupEntries, HistoryRows } from "./HistoryGroup";
+import { DEPLOY_NOTES, groupEntries, HistoryRows } from "./HistoryGroup";
 import RecoveryPanel from "./RecoveryPanel";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import { useRecovery } from "./useRecovery";
@@ -26,7 +31,9 @@ export default function HistoryPage(props: {
   const rows = Object.entries(events ?? {})
     .filter(([key]) => (key === "mods" || key === "plugins") && props.stacks[key])
     .flatMap(([key, entries]) => entries.map((event) => ({ key, event })))
+    .filter(({ event }) => !DEPLOY_NOTES.has(event.type))
     .filter(({ key, event }) => {
+      if (filter === "backups" && event.data?.recoveryId === undefined) return false;
       if (filter === "deployments" && event.type !== "deployment-checkpoint") return false;
       if (filter === "orders" && event.type !== "plugins-sorted") return false;
       if (filter === "mods" && key !== "mods") return false;
@@ -44,65 +51,79 @@ export default function HistoryPage(props: {
     .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0));
   const { groups } = groupEntries(rows);
 
+  const filters = [
+    { id: "all", label: "All" },
+    { id: "mods", label: "Mods" },
+    { id: "deployments", label: "Deployments" },
+    { id: "backups", label: "Backups" },
+    // only for a game that has plugins to sort
+    ...(props.stacks.plugins && (events?.plugins?.length ?? 0) > 0
+      ? [
+          { id: "plugins", label: "Plugins" },
+          { id: "orders", label: "Load orders" },
+        ]
+      : []),
+  ];
+
   return (
     <Page
       active={props.active}
       pageId={props.pageId}
       isFullWidth
-      className="flex flex-col gap-4 p-6"
+      scrollable={false}
       data-testid="auraforge-history"
     >
-      <h1 className="text-2xl font-semibold">History</h1>
-      <RecoveryPanel api={props.api} />
-      {recovery.message && (
-        <p className="rounded-lg border border-neutral-700 p-3" role="status">
-          {recovery.message}
-        </p>
-      )}
-      <p>
-        The latest 20 operations share one undo history. Each profile also keeps 10 load orders.
-      </p>
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          aria-label="Search history"
-          className="grow rounded-lg border border-neutral-600 bg-neutral-900 px-3 py-2 text-white"
-          placeholder="Search mods, games, profiles or actions"
+      <PageHeader isFullWidth subtitle="Undo any of your last 20 changes." title="History">
+        <Search
+          label="Search history"
+          placeholder="Search history"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
         />
-        <select
-          aria-label="Filter history"
-          className="rounded-lg bg-neutral-900 px-3 py-2 text-white"
-          value={filter}
-          onChange={(e) => setFilter(e.target.value)}
-        >
-          <option value="all">All activity</option>
-          <option value="mods">Mods</option>
-          <option value="plugins">Plugins</option>
-          <option value="deployments">Deployments</option>
-          <option value="orders">Load orders</option>
-        </select>
-        <span>
-          {groups.length} {groups.length === 1 ? "change" : "changes"}
-        </span>
-      </div>
-      {rows.length === 0 ? (
-        <div className="rounded-xl border border-neutral-700 p-6">
-          {query || filter !== "all"
-            ? "No matching changes."
-            : "Your mod and plugin changes will appear here."}
-        </div>
-      ) : (
-        <table className="w-full text-left">
-          <thead>
-            <tr>
-              <th className="p-3">When</th>
-              <th>Game</th>
-              <th className="px-4">Change</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
+      </PageHeader>
+
+      <PageScroll isFullWidth>
+        <div className="flex flex-col gap-5 px-6 py-5">
+          <RecoveryPanel api={props.api} />
+          {recovery.message && (
+            <p className="rounded-lg border border-stroke-weak p-3" role="status">
+              {recovery.message}
+            </p>
+          )}
+
+          <div
+            className="flex flex-wrap items-center gap-2"
+            role="group"
+            aria-label="Filter history"
+          >
+            {filters.map(({ id, label }) => (
+              <button
+                key={id}
+                aria-pressed={filter === id}
+                className={joinClasses([
+                  "h-7 rounded-full border px-3 text-xs font-semibold transition-colors",
+                  filter === id
+                    ? "border-primary-500/60 bg-primary-500/20 text-primary-100"
+                    : "border-stroke-weak text-neutral-moderate hover:bg-surface-mid",
+                ])}
+                type="button"
+                onClick={() => setFilter(id)}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="ml-auto text-xs text-neutral-subdued">
+              {groups.length} {groups.length === 1 ? "change" : "changes"}
+            </span>
+          </div>
+
+          {rows.length === 0 ? (
+            <div className="rounded-xl border border-stroke-weak p-6 text-neutral-moderate">
+              {query || filter !== "all"
+                ? "No matching changes."
+                : "Your mod and plugin changes will appear here."}
+            </div>
+          ) : (
             <HistoryRows
               api={props.api}
               entries={rows}
@@ -112,14 +133,24 @@ export default function HistoryPage(props: {
               onError={props.onError}
               onReverted={props.onReverted}
             />
-          </tbody>
-        </table>
-      )}
-      {groups.length > count && (
-        <button type="button" onClick={() => setCount(count + 50)}>
-          Show more
-        </button>
-      )}
+          )}
+
+          {groups.length > count && (
+            <Button
+              appearance="moderate"
+              brand="neutral"
+              className="self-center"
+              onClick={() => setCount(count + 50)}
+            >
+              Show more
+            </Button>
+          )}
+
+          <p className="text-xs text-neutral-subdued">
+            Each profile also keeps its last 10 load orders.
+          </p>
+        </div>
+      </PageScroll>
     </Page>
   );
 }

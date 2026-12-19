@@ -1,6 +1,7 @@
 import React from "react";
 
 import { Button } from "@/ui/components/button/Button";
+import { Icon } from "@/ui/components/icon/Icon";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
@@ -22,9 +23,30 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
   );
 
   return (
-    <details className="rounded-xl border border-neutral-700 p-4" data-testid="recovery-cache">
-      <summary className="cursor-pointer">
-        Recovery cache · {size(bytes)} of mod files · {records.length} backups
+    <details
+      className="group/backups rounded-xl border border-stroke-weak bg-surface-mid/60 px-4 py-3"
+      data-testid="recovery-cache"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden">
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary-500/15 text-primary-200">
+          <Icon name="history" size="sm" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold text-neutral-strong">
+            {records.length} {records.length === 1 ? "backup" : "backups"} · {size(bytes)}
+          </span>
+          <span className="block text-xs text-neutral-subdued">
+            Removed and replaced mods are kept so you can bring them back.
+          </span>
+        </span>
+        <span className="flex items-center gap-1 text-xs font-semibold text-neutral-moderate">
+          Manage backups
+          <Icon
+            className="transition-transform group-open/backups:rotate-180"
+            name="keyboard_arrow_down"
+            size="sm"
+          />
+        </span>
       </summary>
       <p className="my-3">
         A backup is kept while its removal is one of History&apos;s last {MAX_OPERATIONS} changes.

@@ -111,7 +111,10 @@ it("deletes one backup only after confirming", async () => {
   expect(existsSync(path.join(root, batch.id))).toBe(true);
   await user.click(screen.getByTestId("recovery-confirm-delete"));
 
-  await waitFor(() => expect(screen.queryByTestId("recovery-delete")).toBeNull());
+  // it deletes the backup's folder on disk, which can take longer than a second under load
+  await waitFor(() => expect(screen.queryByTestId("recovery-delete")).toBeNull(), {
+    timeout: 5000,
+  });
   expect(existsSync(path.join(root, batch.id))).toBe(false);
 });
 

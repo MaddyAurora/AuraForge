@@ -38,18 +38,14 @@ export function HistoryDialog(props: IDialogProps & WithTranslation) {
     >
       <div className="space-y-4">
         <div className="max-h-[60vh] overflow-auto">
-          <table className="w-full">
-            <tbody>
-              <HistoryRows
-                api={api}
-                entries={(events ?? []).map((event) => ({ key: stackToShow, event }))}
-                recovery={recovery}
-                stacks={stacks}
-                onError={onError}
-                onReverted={onReverted}
-              />
-            </tbody>
-          </table>
+          <HistoryRows
+            api={api}
+            entries={(events ?? []).map((event) => ({ key: stackToShow, event }))}
+            recovery={recovery}
+            stacks={stacks}
+            onError={onError}
+            onReverted={onReverted}
+          />
         </div>
         {recovery.message && <p role="status">{recovery.message}</p>}
         <p className="p-2">

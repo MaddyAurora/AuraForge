@@ -155,3 +155,36 @@ it("says so when a removal's backup is gone, once the cache has been read", asyn
   const row = await screen.findByTestId("history-group");
   await waitFor(() => expect(row.textContent).toMatch(/Removed Old.*Backup deleted/));
 });
+
+it("leaves out the notes a deployment leaves as it starts and finishes", async () => {
+  harness.setState((draft) => {
+    const stacks = (draft.persistent as { history: { historyStacks: Record<string, unknown[]> } })
+      .history.historyStacks;
+    stacks.mods.push(event("start", "will-deploy", 6), event("end", "did-deploy", 7));
+  });
+  renderPage();
+  await screen.findByTestId("history-group");
+
+  expect(screen.queryByText(/will-deploy|did-deploy/)).toBeNull();
+  expect(screen.getAllByTestId("history-event")).toHaveLength(1);
+});
+
+it("shows only backed-up changes under Backups", async () => {
+  const user = renderPage();
+  await screen.findByTestId("history-group");
+
+  await user.click(screen.getByRole("button", { name: "Backups" }));
+
+  expect(screen.getByRole("button", { name: "Backups" })).toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByTestId("history-group")).toBeTruthy();
+  // the unrelated install isn't backed up
+  expect(screen.queryAllByTestId("history-event")).toHaveLength(0);
+});
+
+it("puts the changes under a heading for their day", async () => {
+  renderPage();
+  await screen.findByTestId("history-group");
+
+  // the fixtures' times are the first milliseconds of 1970
+  expect(screen.getAllByTestId("history-day")).toHaveLength(1);
+});
