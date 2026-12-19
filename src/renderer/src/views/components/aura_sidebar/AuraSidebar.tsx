@@ -82,7 +82,7 @@ const SectionLabel: FC<{ children: string }> = ({ children }) => {
     return <div className="mx-2 my-2 border-t border-stroke-weak" />;
   }
   return (
-    <div className="px-3 pt-4 pb-1.5 text-xs font-semibold tracking-widest text-neutral-weak uppercase">
+    <div className="px-3 pt-3 pb-1 text-xs font-semibold tracking-widest text-neutral-weak uppercase">
       {children}
     </div>
   );
@@ -305,7 +305,7 @@ export const AuraSidebar: FC = () => {
       >
         <div className="flex min-h-0 grow flex-col overflow-y-auto px-3 pt-3 pb-2">
           <div
-            className={joinClasses("flex items-center gap-x-2.5 pb-4", {
+            className={joinClasses("flex items-center gap-x-2.5 pb-3", {
               "justify-center": menuIsCollapsed,
               "px-1": !menuIsCollapsed,
             })}
@@ -353,10 +353,10 @@ export const AuraSidebar: FC = () => {
           </div>
 
           {developerPages.length > 0 && (
-            <div className="mt-2 flex flex-col gap-y-0.5">
+            <div className="mt-1 flex flex-col gap-y-0.5">
               <button
                 aria-expanded={developerOpen}
-                className="flex items-center gap-x-1 px-3 pt-3 pb-1 text-xs font-semibold tracking-widest text-neutral-weak uppercase hover:text-neutral-subdued"
+                className="flex items-center gap-x-1 px-3 pt-2 pb-1 text-xs font-semibold tracking-widest text-neutral-weak uppercase hover:text-neutral-subdued"
                 onClick={() => setDeveloperOpen(!developerOpen)}
               >
                 <Icon name={developerOpen ? "keyboard_arrow_down" : "chevron_right"} size="xs" />
@@ -367,13 +367,21 @@ export const AuraSidebar: FC = () => {
           )}
         </div>
 
-        <div className="flex flex-col gap-y-3 px-3 pt-2 pb-3">
-          <div
-            className={joinClasses(["flex", menuIsCollapsed ? "justify-center" : "justify-start"])}
-          >
+        {/* AuraForge: the bell shares Play's row while the sidebar is open, so the pages above
+            keep that room; folded, there's no room beside Play, so it sits above it. */}
+        <div
+          className={joinClasses([
+            "flex px-3 pt-2 pb-3",
+            menuIsCollapsed ? "flex-col items-center gap-y-3" : "items-end gap-x-2",
+          ])}
+          data-testid="aura-sidebar-footer"
+        >
+          <div className="flex shrink-0 justify-center">
             <Notifications />
           </div>
-          <GameActions />
+          <div className="flex min-w-0 grow justify-center">
+            <GameActions />
+          </div>
         </div>
       </TooltipDelayGroup>
     </ToolsProvider>

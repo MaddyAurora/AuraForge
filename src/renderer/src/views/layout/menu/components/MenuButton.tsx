@@ -29,7 +29,8 @@ export const MenuButton: FC<React.PropsWithChildren<MenuButtonProps>> = ({
         // AuraForge: says which page is showing, not only by colour
         aria-current={isActive ? "page" : undefined}
         className={joinClasses([
-          "relative flex h-10 items-center gap-x-3 rounded-lg px-3 text-left transition-colors",
+          // AuraForge: 36px rows, so the sidebar's pages and Settings fit an ordinary window
+          "relative flex h-9 items-center gap-x-3 rounded-lg px-3 text-left transition-colors",
           "hover:bg-surface-mid hover:text-neutral-moderate focus-visible:z-1",
           isActive ? "bg-primary-500/15 font-semibold text-primary-100" : "text-neutral-subdued",
         ])}
