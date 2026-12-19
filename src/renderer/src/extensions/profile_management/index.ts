@@ -1014,6 +1014,8 @@ function init(context: IExtensionContext): boolean {
     hotkey: "P",
     group: "per-game",
     isModernOnly: true,
+    // AuraForge: renders its own redesigned frame
+    newLayout: true,
     visible: () =>
       activeGameId(context.api.store.getState()) !== undefined &&
       context.api.store.getState().settings.interface.profilesVisible,

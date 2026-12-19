@@ -138,6 +138,13 @@ export async function download<T>(
   const isChunked = chunks.length > 1;
 
   const completedRanges = checkpoint?.completedRanges ?? [];
+  // AuraForge: how much of a chunk the checkpoint already holds, counted from its start, so a chunk
+  // paused partway resumes where it stopped.
+  const resumedBytes = (chunk: Chunk): number =>
+    completedRanges.reduce((most, r) => {
+      if (r.start > chunk.range.start || r.end < chunk.range.start) return most;
+      return Math.max(most, Math.min(r.end, chunk.range.end) - chunk.range.start + 1);
+    }, 0);
   const pendingChunks = chunks.filter(
     (chunk) =>
       !completedRanges.some((r) => r.start <= chunk.range.start && r.end >= chunk.range.end),
@@ -174,17 +181,14 @@ export async function download<T>(
       if (options?.progressReporter) {
         chunkProgress = options.progressReporter.initChunked(chunks, probe.size!);
 
-        // fast forward progress reporter to checkpoint
+        // fast forward progress reporter to checkpoint, partly done chunks included
         for (const chunk of chunks) {
-          const isComplete = completedRanges.some(
-            (r) => r.start <= chunk.range.start && r.end >= chunk.range.end,
-          );
-          if (isComplete) {
+          const done = resumedBytes(chunk);
+          if (done > 0) {
             const progress = chunkProgress.get(chunk.index);
             if (!progress) continue;
-            const size = chunk.range.end - chunk.range.start + 1;
-            progress.bytesReceived = size;
-            progress.bytesWritten = size;
+            progress.bytesReceived = done;
+            progress.bytesWritten = done;
           }
         }
       }
@@ -192,7 +196,10 @@ export async function download<T>(
       await chunkQueue.addAll(
         pendingChunks.map((chunk) => async () => {
           // Tracked even without a progress reporter: a retry resumes from what is on disk.
-          const progress = chunkProgress?.get(chunk.index) ?? { bytesReceived: 0, bytesWritten: 0 };
+          const progress = chunkProgress?.get(chunk.index) ?? {
+            bytesReceived: resumedBytes(chunk),
+            bytesWritten: resumedBytes(chunk),
+          };
 
           return withRetry(
             () => {

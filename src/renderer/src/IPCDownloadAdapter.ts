@@ -906,6 +906,9 @@ export class IPCDownloadAdapter {
       }
 
       log("debug", "resuming download", { downloadId });
+      // AuraForge: back to active, as a restore does, so the row and the progress poll see it
+      // downloading again rather than still paused.
+      this.#api.store.dispatch(pauseDownload(downloadId, false));
       await window.api.downloader.resume(checkpoint);
       callback?.(null, downloadId);
     } catch (err) {

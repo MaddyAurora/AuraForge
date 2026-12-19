@@ -147,6 +147,19 @@ class CollectionsMainPage extends ComponentEx<ICollectionsMainPageProps, ICompon
     if (collection === undefined) {
       content = (
         <>
+          {/* AuraForge: a heading like the redesigned pages' */}
+          <div
+            className="aura-page-heading aura-collections-heading"
+            data-testid="auraforge-collections-heading"
+          >
+            <h1>{t("Collections")}</h1>
+            <p>
+              {t(
+                "Collections you've added for this game, and the ones you're building in Workshop.",
+              )}
+            </p>
+          </div>
+
           <tooltip.IconButton
             className="collections-refresh-meta"
             icon="refresh"

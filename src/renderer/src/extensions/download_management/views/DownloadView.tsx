@@ -309,6 +309,11 @@ class DownloadView extends ComponentEx<IDownloadViewProps, IComponentState> {
       <MainPage>
         <MainPage.Header>
           {this.mHeaderRendered ? null : <MountTrigger cb={this.wasRendered} />}
+          {/* AuraForge: a heading like the redesigned pages', its actions on the right */}
+          <div className="aura-page-heading" data-testid="auraforge-downloads-heading">
+            <h1>{t("Downloads")}</h1>
+            <p>{this.subtitle()}</p>
+          </div>
           <IconBar
             group="download-actions"
             staticElements={this.mTableActions}
@@ -319,6 +324,22 @@ class DownloadView extends ComponentEx<IDownloadViewProps, IComponentState> {
         <MainPage.Body>{content}</MainPage.Body>
       </MainPage>
     );
+  }
+
+  /** AuraForge: what's downloading, or what the page is for when nothing is. */
+  private subtitle(): string {
+    const { t, downloads } = this.props;
+    const all = Object.values(downloads);
+    const running = all.filter((download) => download.state === "started").length;
+    const paused = all.filter((download) => download.state === "paused").length;
+    if (running + paused > 0) {
+      return t("{{running}} downloading, {{paused}} paused. Pause or resume each from its row.", {
+        replace: { running, paused },
+      });
+    }
+    return t("Archives you've downloaded, ready to install. {{count}} in all.", {
+      replace: { count: all.length },
+    });
   }
 
   private wasRendered = () => {

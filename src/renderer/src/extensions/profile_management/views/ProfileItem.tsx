@@ -5,6 +5,9 @@ import { nativeImage } from "electron";
 import type { TFunction } from "i18next";
 import * as React from "react";
 
+import { Button } from "@/ui/components/button/Button";
+import { joinClasses } from "@/ui/utils/joinClasses";
+
 import { ActionDropdown } from "../../../controls/api";
 import { ComponentEx } from "../../../controls/ComponentEx";
 import type { IActionDefinition } from "../../../types/IActionDefinition";
@@ -38,10 +41,6 @@ export interface IProps {
 interface IComponentState {
   hasProfileImage: boolean;
   counter: number;
-}
-
-function nop() {
-  // nop
 }
 
 /**
@@ -91,16 +90,6 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
       return modState[key]?.enabled && mods[key] !== undefined ? prev + 1 : prev;
     }, 0);
 
-    // TODO: not using ListGroupItem because it puts the content into
-    //       <p>-tags so it doesn't support 'complex' content
-
-    const classes = ["profile-item"];
-    if ((highlightGameId !== undefined && highlightGameId !== profile.gameId) || !available) {
-      classes.push("disabled");
-    } else if (active) {
-      classes.push("active");
-    }
-
     const game = getGame(profile.gameId);
 
     let logo = "";
@@ -127,53 +116,60 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
             replace: { gameId: profile.gameId },
           });
 
-    const imageClass = ["profile-image"];
-    if (!hasProfileImage) {
-      // game images have a different aspect ratio so offset a bit. Makes
-      // it more likely to show an "interesting" part of the image
-      imageClass.push("offset");
-    }
     const actions = this.getActions();
-
+    const dimmed =
+      (highlightGameId !== undefined && highlightGameId !== profile.gameId) || !available;
+    // AuraForge: one row per profile, as History and Games show theirs: its picture, its name and
+    // what's in it, Switch to on the right, then Edit with the rest of its actions and transfer.
     return (
-      <div className={classes.join(" ")} style={{ display: "flex" }}>
-        <div style={{ flex: "1 1 0" }}>
-          <div
-            className={imageClass.join(" ")}
-            style={{
-              background: `url('${pathToFileURL(logo).href}?${counter}')`,
-            }}
-            onClick={this.changeImage}
-          />
-          <h3 className="profile-name">{`${gameName} - ${profile.name}`}</h3>
-          <div className="profile-details">
-            {this.renderFeatureWithValue(
-              {
-                id: profile.id + "mods",
-                label: "Mods Enabled",
-                icon: "mods",
-                type: "number",
-                supported: () => true,
-                description: "Number of Mods enabled",
-              },
-              enabledMods,
-            )}
-            {this.renderFeatureWithValue(
-              {
-                id: profile.id + "id",
-                label: "ID",
-                icon: "",
-                type: "string",
-                supported: () => true,
-                description: "Internal ID of this profile",
-              },
-              profile.id,
-            )}
+      <div
+        className={joinClasses(["aura-profile-item flex items-center gap-4 px-4 py-3"], {
+          "opacity-60": dimmed,
+          "bg-primary-500/10": active && !dimmed,
+        })}
+        data-active={active ? "" : undefined}
+        data-testid="profile-item"
+      >
+        <button
+          aria-label={t("Change the profile's picture")}
+          className={joinClasses([
+            "h-14 w-24 shrink-0 overflow-hidden rounded-md border border-stroke-weak bg-cover bg-center",
+          ])}
+          style={{ backgroundImage: `url('${pathToFileURL(logo).href}?${counter}')` }}
+          title={t("Change the profile's picture")}
+          type="button"
+          onClick={this.changeImage}
+        />
 
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <span className="truncate font-semibold text-neutral-strong" title={profile.id}>
+              {profile.name}
+            </span>
+            {active && (
+              <span className="rounded-full bg-primary-500/20 px-2 py-0.5 text-xs font-semibold text-primary-100">
+                {t("Active")}
+              </span>
+            )}
+            {!available && (
+              <span className="rounded-full border border-stroke-weak px-2 py-0.5 text-xs text-neutral-subdued">
+                {t("Game not found")}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-x-3 text-xs text-neutral-subdued">
+            <span>{gameName}</span>
+            <span>{t("{{count}} mods enabled", { count: enabledMods })}</span>
             {features.map(this.renderFeature)}
           </div>
         </div>
-        <div className="profile-actions">
+
+        <div className="aura-profile-actions flex shrink-0 items-center gap-2">
+          {!active && available && (
+            <Button data-testid="profile-switch" size="sm" onClick={this.activate}>
+              {t("Switch to")}
+            </Button>
+          )}
           <ActionDropdown
             t={t}
             group="profile-actions"
@@ -198,9 +194,6 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
     const { t, active, available } = this.props;
 
     const res: IActionDefinition[] = [];
-    if (!active && available) {
-      res.push({ icon: "activate", title: "Enable", action: this.activate });
-    }
     if (available) {
       res.push({ icon: "edit", title: "Edit", action: this.startEditing });
       res.push({ icon: "clone", title: "Clone", action: this.cloneProfile });
@@ -219,6 +212,10 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
   private renderFeature = (feature: IProfileFeature): JSX.Element => {
     const { profile } = this.props;
     const value = getSafe(profile, ["features", feature.id], undefined);
+    // AuraForge: a feature with nothing set, such as an empty description, isn't worth a label
+    if (value === undefined || value === "") {
+      return null;
+    }
     return this.renderFeatureWithValue(feature, value);
   };
 
@@ -226,14 +223,9 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
     const { t, profile } = this.props;
     const id = `icon-profilefeature-${profile.id}-${feature.id}`;
     return (
-      <React.Fragment key={id}>
-        <div className="profile-feature-name">
-          <a className="fake-link" title={t(feature.description)} onClick={nop}>
-            {t(feature.label, { ns: feature.namespace })}
-          </a>
-        </div>
-        <div className="profile-feature-value">{this.renderFeatureValue(feature.type, value)}</div>
-      </React.Fragment>
+      <span key={id} title={t(feature.description)}>
+        {`${t(feature.label, { ns: feature.namespace })}: ${this.renderFeatureValue(feature.type, value)}`}
+      </span>
     );
   }
 

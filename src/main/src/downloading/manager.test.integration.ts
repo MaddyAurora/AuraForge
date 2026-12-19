@@ -189,6 +189,49 @@ describe("DownloadManager", () => {
       expect(Buffer.compare(LARGE_FILE, result)).toBe(0);
     });
 
+    it("keeps a chunk paused partway, and resumes it to an identical file", async () => {
+      using route = server.route(
+        withHooks(
+          serveFile({
+            body: LARGE_FILE,
+            acceptRanges: true,
+            chunkSize: 64 * 1024,
+          }),
+          delayBeforeChunk(2, 2_000),
+        ),
+      );
+      await using tmp = await makeTmpDir();
+      const manager = new DownloadManager({ concurrency: 1 });
+      const dest = path.join(tmp.dir, "output");
+      const handle = manager.download(route.url, dest, urlResolver);
+
+      await vi.waitFor(
+        () => {
+          const state = handle.getState();
+          expect(state.isChunked && state.chunks.some((chunk) => chunk.bytesWritten > 0)).toBe(
+            true,
+          );
+        },
+        { timeout: 10_000, interval: 50 },
+      );
+
+      const pauseResult = await handle.pause();
+      if (pauseResult.status !== "paused") throw new Error("expected paused");
+
+      // AuraForge: what each chunk wrote is kept, from the chunk's start, even if it didn't finish
+      const ranges = pauseResult.checkpoint.completedRanges;
+      expect(ranges.length).toBeGreaterThan(0);
+      for (const range of ranges) {
+        expect(range.end).toBeGreaterThanOrEqual(range.start);
+        expect(range.end).toBeLessThan(LARGE_FILE.length);
+      }
+
+      const resumed = manager.resume(pauseResult.checkpoint, urlResolver, staticChunker());
+      await resumed.promise;
+
+      expect(Buffer.compare(LARGE_FILE, await readFile(dest))).toBe(0);
+    });
+
     it("downloads fresh when resuming with a checkpoint whose partial file is missing", async () => {
       // A checkpoint whose partial file is missing is discarded so the download starts fresh.
       using route = server.route(serveFile({ body: SMALL_FILE, acceptRanges: true }));

@@ -1,0 +1,198 @@
+/*
+ * AuraForge: the inherited pages that keep their own controls (Downloads, Collections, Settings)
+ * dressed in the redesign: a heading bar like PageHeader's, rounded cards on the low surface,
+ * weak strokes, violet for what's selected. Unlayered and scoped by page id, so it wins over the
+ * inherited styles without touching any other page.
+ */
+
+/* Heading bar, as PageHeader draws it */
+#page-Downloads .mainpage-header-container {
+  background: transparent !important;
+  border-bottom: 1px solid var(--color-stroke-weak);
+}
+#page-Downloads .mainpage-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.75rem 1.5rem;
+  background: transparent;
+}
+.aura-page-heading {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.aura-page-heading h1 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  color: var(--color-neutral-strong);
+}
+.aura-page-heading p {
+  margin: 0.125rem 0 0;
+  font-size: 0.875rem;
+  color: var(--color-neutral-moderate);
+}
+#page-Downloads .mainpage-header .menubar .btn {
+  border-radius: 0.5rem;
+}
+
+/* Downloads: the list and graph as one card, the drop zone as a dashed one */
+#page-Downloads .main-page-body {
+  padding: 1.25rem 1.5rem !important;
+  box-sizing: border-box;
+}
+#page-Downloads .download-panel,
+#page-Downloads .download-drop-panel {
+  background: color-mix(in srgb, var(--color-surface-mid) 60%, transparent);
+  border: 1px solid var(--color-stroke-weak);
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+#page-Downloads .download-graph-panel {
+  background: transparent;
+  border-color: var(--color-stroke-weak);
+}
+#page-Downloads .dropzone,
+#page-Downloads .dropzone-content {
+  border-radius: 0.75rem;
+  border-color: var(--color-stroke-weak);
+  background: transparent;
+}
+#page-Downloads .download-drop-container {
+  margin-top: 1rem;
+}
+
+/* Collections: tabs like the redesign's, cards rounded */
+#page-Collections > .mainpage-body-container,
+#page-collections > .mainpage-body-container {
+  padding: 1.25rem 1.5rem;
+}
+#page-Collections .nav-tabs,
+#page-collections .nav-tabs {
+  border-bottom: 1px solid var(--color-stroke-weak);
+}
+#page-Collections .nav-tabs > li > a,
+#page-collections .nav-tabs > li > a {
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-neutral-moderate);
+  padding: 0.5rem 0.75rem;
+}
+#page-Collections .nav-tabs > li.active > a,
+#page-collections .nav-tabs > li.active > a {
+  color: var(--color-neutral-strong);
+  border-bottom-color: var(--color-primary-500);
+}
+#page-Collections .tab-content,
+#page-collections .tab-content,
+#page-Collections .tab-pane,
+#page-collections .tab-pane {
+  background: transparent;
+  border: 0;
+}
+#page-Collections .panel,
+#page-collections .panel {
+  background: color-mix(in srgb, var(--color-surface-mid) 60%, transparent);
+  border: 1px solid var(--color-stroke-weak);
+  border-radius: 0.75rem;
+}
+
+/* Settings: each group of options as a card */
+#page-application_settings form > .form-group,
+#page-application_settings .tab-pane > form > div > .form-group,
+#page-application_settings .settings-group {
+  background: color-mix(in srgb, var(--color-surface-mid) 60%, transparent);
+  border: 1px solid var(--color-stroke-weak);
+  border-radius: 0.75rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Collections: heading, padding and the overview's frame */
+#page-Collections #collection-page {
+  padding: 0.75rem 1.5rem 1.25rem;
+  position: relative;
+}
+#page-Collections .aura-collections-heading {
+  padding: 0 0 0.75rem;
+  margin: 0 0 1rem;
+  border-bottom: 1px solid var(--color-stroke-weak);
+}
+#page-Collections #collection-page .collections-refresh-meta {
+  top: 1.25rem;
+  right: 1.5rem;
+  border-radius: 0.5rem;
+}
+#page-Collections #collection-start-page > .tab-content,
+#page-Collections #collection-start-page .tab-pane > .panel {
+  background: color-mix(in srgb, var(--color-surface-mid) 60%, transparent) !important;
+  border: 1px solid var(--color-stroke-weak) !important;
+  border-radius: 0.75rem;
+  overflow: hidden;
+}
+#page-Collections #collection-start-page .nav-tabs {
+  border-bottom: 0;
+  margin-bottom: 0.75rem;
+  display: flex;
+  gap: 0.5rem;
+}
+#page-Collections #collection-start-page .nav-tabs > li > a {
+  height: 1.75rem;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--color-stroke-weak) !important;
+  border-radius: 9999px !important;
+  padding: 0 0.75rem !important;
+  font-size: 0.75rem !important;
+  font-weight: 600;
+  background: transparent !important;
+  color: var(--color-neutral-moderate) !important;
+}
+#page-Collections #collection-start-page .nav-tabs > li.active > a {
+  border-color: color-mix(in srgb, var(--color-primary-500) 60%, transparent) !important;
+  background: color-mix(in srgb, var(--color-primary-500) 20%, transparent) !important;
+  color: var(--color-primary-100) !important;
+}
+#page-Collections #collection-start-page .nav-tabs > li > a svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+/* The inherited on/off switches, as the redesign's Switch draws them */
+.toggle .toggle-track {
+  border-radius: 9999px;
+}
+.toggle .toggle-track svg,
+.toggle .toggle-handle svg {
+  display: none;
+}
+/* !important: the inherited rules load after this file at the same specificity */
+.toggle-off .toggle-track {
+  background-color: var(--color-surface-high) !important;
+  box-shadow: inset 0 0 0 1px var(--color-stroke-weak);
+}
+.toggle-on .toggle-track {
+  background-color: var(--color-primary-500) !important;
+}
+.toggle .toggle-handle {
+  width: 12px !important;
+  height: 12px !important;
+  margin: 2px;
+  background-color: var(--color-white, #fff) !important;
+}
+
+/* Profiles: the inherited add and edit form, as one of the redesign's cards */
+.aura-profile-edit .profile-edit-panel {
+  background: color-mix(in srgb, var(--color-surface-mid) 60%, transparent);
+  border: 1px solid var(--color-stroke-weak);
+  border-radius: 0.75rem;
+  margin: 0;
+}
+.aura-profile-edit .profile-edit-panel .btn {
+  border-radius: 0.5rem;
+}

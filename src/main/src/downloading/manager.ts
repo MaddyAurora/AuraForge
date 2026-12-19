@@ -271,12 +271,14 @@ export class DownloadManager {
       let completedRanges: ByteRange[] = [];
 
       if (progress.isChunked) {
+        // AuraForge: a chunk paused partway keeps what it wrote, from its start, so resuming
+        // fetches only the rest of it rather than the whole chunk again.
         completedRanges = progress.chunks
-          .filter((c) => {
-            const size = c.chunkRange.end - c.chunkRange.start + 1;
-            return c.bytesWritten >= size;
-          })
-          .map((c) => c.chunkRange);
+          .filter((c) => c.bytesWritten > 0)
+          .map((c) => ({
+            start: c.chunkRange.start,
+            end: Math.min(c.chunkRange.end, c.chunkRange.start + c.bytesWritten - 1),
+          }));
       } else if (progress.bytesWritten > 0) {
         completedRanges = [{ start: 0, end: progress.bytesWritten }];
       }

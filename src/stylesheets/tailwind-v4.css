@@ -21,6 +21,9 @@
 @import "./ui/elements";
 @import "./ui/form";
 
+/* AuraForge: the redesign's look for the inherited pages that keep their own controls */
+@import "./ui/aura-pages.css";
+
 /*
  * Disable Tailwind utilities that conflict with Bootstrap class names.
  * - container: Tailwind's responsive container conflicts with Bootstrap's grid container

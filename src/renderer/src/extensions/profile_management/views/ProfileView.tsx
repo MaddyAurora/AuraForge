@@ -8,6 +8,11 @@ import { Button, Collapse } from "react-bootstrap";
 import type { WithTranslation } from "react-i18next";
 import { generate as shortid } from "shortid";
 
+import { Button as AuraButton } from "@/ui/components/button/Button";
+import { Page } from "@/views/components/Page/Page";
+import { PageHeader } from "@/views/components/Page/PageHeader";
+import { PageScroll } from "@/views/components/Page/PageScroll";
+
 import type { DialogActions, DialogType, IDialogContent } from "../../../actions/notifications";
 import { showDialog } from "../../../actions/notifications";
 import { ComponentEx, connect, translate } from "../../../controls/ComponentEx";
@@ -31,6 +36,9 @@ import ProfileItem from "./ProfileItem";
 
 export interface IBaseProps {
   features: IProfileFeature[];
+  /** Given to a page on the new layout, which renders its own frame. */
+  active?: boolean;
+  pageId?: string;
 }
 
 interface IConnectedProps {
@@ -109,39 +117,70 @@ class ProfileView extends ComponentEx<IProps, IViewState> {
 
     const supportedFeatures = features.filter((feature) => feature.supported());
 
+    const list = (ids: string[]) =>
+      ids.length === 0 ? null : (
+        <div className="aura-profile-list flex flex-col divide-y divide-stroke-weak overflow-hidden rounded-xl border border-stroke-weak bg-surface-mid/60">
+          {ids.map((profileId) => this.renderProfile(profileId, supportedFeatures))}
+        </div>
+      );
+
+    if (!this.props.useModernLayout) {
+      return (
+        <MainPage>
+          <MainPage.Body style={{ overflowY: "auto" }}>
+            {list(currentGameProfilesSorted)}
+            {this.renderAddOrEdit(edit)}
+            <div>
+              {t("Other Games")}{" "}
+              <a onClick={this.toggleOther}>{showOther ? t("Hide") : t("Show")}</a>
+            </div>
+            <Collapse in={showOther}>
+              <div>{list(otherProfilesSorted)}</div>
+            </Collapse>
+            {isDeploying ? this.renderOverlay() : null}
+          </MainPage.Body>
+        </MainPage>
+      );
+    }
+
+    // AuraForge: the redesigned frame, as History and Games have: a header with Add profile, then
+    // the game's profiles as rows.
     return (
-      <MainPage>
-        <MainPage.Body style={{ overflowY: "auto" }}>
-          <div className="profile-list">
-            {currentGameProfilesSorted.map((profileId) =>
-              this.renderProfile(profileId, supportedFeatures),
-            )}
-          </div>
-
-          {this.renderAddOrEdit(edit)}
-
-          {!this.props.useModernLayout && (
-            <>
-              <div>
-                {t("Other Games")}{" "}
-                <a onClick={this.toggleOther}>{showOther ? t("Hide") : t("Show")}</a>
-              </div>
-
-              <Collapse in={showOther}>
-                <div>
-                  <div className="profile-list">
-                    {otherProfilesSorted.map((profileId) =>
-                      this.renderProfile(profileId, supportedFeatures),
-                    )}
-                  </div>
-                </div>
-              </Collapse>
-            </>
+      <Page
+        active={this.props.active}
+        data-testid="auraforge-profiles"
+        isFullWidth
+        pageId={this.props.pageId}
+        scrollable={false}
+      >
+        <PageHeader
+          isFullWidth
+          subtitle={t(
+            "Each profile keeps its own enabled mods and settings. Switching deploys the new one.",
           )}
-
-          {isDeploying ? this.renderOverlay() : null}
-        </MainPage.Body>
-      </MainPage>
+          title={t("Profiles")}
+        >
+          {edit === null && gameId !== undefined && (
+            <AuraButton
+              data-testid="profile-add"
+              leftIcon="add"
+              size="md"
+              onClick={this.editNewProfile}
+            >
+              {t("Add profile")}
+            </AuraButton>
+          )}
+        </PageHeader>
+        <PageScroll isFullWidth>
+          <div className="relative flex flex-col gap-5 px-6 py-5">
+            {edit === "__new" && (
+              <div className="aura-profile-edit">{this.renderEditProfile()}</div>
+            )}
+            {list(currentGameProfilesSorted)}
+            {isDeploying ? this.renderOverlay() : null}
+          </div>
+        </PageScroll>
+      </Page>
     );
   }
 
@@ -165,7 +204,11 @@ class ProfileView extends ComponentEx<IProps, IViewState> {
     const { edit } = this.state;
 
     if (profileId === edit) {
-      return this.renderEditProfile();
+      return (
+        <div className="aura-profile-edit p-4" key={profileId}>
+          {this.renderEditProfile()}
+        </div>
+      );
     }
 
     const { currentProfile, discoveredGames, onSetNextProfile, profiles } = this.props;

@@ -169,6 +169,8 @@ describe("runtime restore", () => {
       expect.objectContaining({ completedRanges: [{ start: 0, end: 1023 }] }),
     );
     expect(h.start).not.toHaveBeenCalled();
+    // AuraForge: and the record shows it downloading again, not still paused
+    expect(h.dispatched).toContainEqual(pauseDownload(h.downloadId, false));
   });
 
   test("reconstructs the nxm source url when the stored urls were wiped", async ({
