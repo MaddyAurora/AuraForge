@@ -44,6 +44,11 @@ export interface IGameCardProps {
   /** AuraForge: a poster, or one compact row in a list. */
   layout?: "tile" | "row";
   section: IGameSection;
+  /**
+   * AuraForge: an added game AuraForge can't reach, with why. Its lead action points the game
+   * at its folder again instead of opening it.
+   */
+  unavailable?: { reason: string; onLocate: () => void };
   onRefreshGameInfo?: (gameId: string) => PromiseLike<void>;
 }
 
@@ -58,6 +63,7 @@ export const GameCard = ({
   layout = "tile",
   onRefreshGameInfo,
   section,
+  unavailable,
 }: IGameCardProps) => {
   const { t } = useTranslation();
   const { api } = useMainContext();
@@ -164,17 +170,29 @@ export const GameCard = ({
     </>
   );
 
-  const primaryAction = onPrimary && (
+  const primaryAction = unavailable ? (
     <Button
       appearance="strong"
-      brand={action.brand}
-      className={layout === "row" ? undefined : "w-full"}
-      leftIcon={action.icon}
-      size={layout === "row" ? "sm" : undefined}
-      onClick={onPrimary}
+      brand="primary"
+      leftIcon="folder"
+      size="sm"
+      onClick={unavailable.onLocate}
     >
-      {action.label}
+      {t("Set location")}
     </Button>
+  ) : (
+    onPrimary && (
+      <Button
+        appearance="strong"
+        brand={action.brand}
+        className={layout === "row" ? undefined : "w-full"}
+        leftIcon={action.icon}
+        size={layout === "row" ? "sm" : undefined}
+        onClick={onPrimary}
+      >
+        {action.label}
+      </Button>
+    )
   );
 
   const detailsModal = detailsOpen && (
@@ -197,9 +215,10 @@ export const GameCard = ({
           primaryAction={primaryAction}
           store={store}
           subtitle={
-            game.contributed === undefined
+            unavailable?.reason ??
+            (game.contributed === undefined
               ? undefined
-              : t("Game supported by {{name}}", { replace: { name: game.contributed } })
+              : t("Game supported by {{name}}", { replace: { name: game.contributed } }))
           }
         />
         {detailsModal}

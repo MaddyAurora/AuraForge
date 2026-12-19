@@ -30,6 +30,7 @@ import { AddedGames } from "../components/added_games/AddedGames";
 import { DetectedGames } from "../components/detected_games/DetectedGames";
 import { Section } from "../components/section/Section";
 import { SupportedGames } from "../components/supported_games/SupportedGames";
+import { UnavailableGames } from "../components/unavailable_games/UnavailableGames";
 import {
   DEFAULT_PICKER_LAYOUT,
   useDisplayOptionsAction,
@@ -45,6 +46,10 @@ import {
   tierZeroCandidateId,
 } from "../util/detected_games/listableDetectedIds";
 import { locallyDetectedGames } from "../util/detected_games/locallyDetectedGames";
+import {
+  type MissingReason,
+  useMissingGameFolders,
+} from "../util/game_folder_status/gameFolderStatus";
 import { byRecentlyUsed } from "../util/recentlyUsed";
 
 /**
@@ -268,6 +273,8 @@ const GamePicker = ({
 
   const managedGameList: IGameStored[] = [];
   const supportedGameList: GameTile[] = [];
+  // AuraForge: added games with no folder set; they're shown as unavailable, not as unsupported
+  const unlocatedGameList: IGameStored[] = [];
 
   displayedGames.forEach((game: IGameStored) => {
     if (discoveredGames[game.id]?.path !== undefined) {
@@ -275,6 +282,8 @@ const GamePicker = ({
       if (profileGames.has(game.id)) {
         managedGameList.push(game);
       }
+    } else if (profileGames.has(game.id)) {
+      unlocatedGameList.push(game);
     } else {
       supportedGameList.push(game);
     }
@@ -379,7 +388,40 @@ const GamePicker = ({
     }),
   );
 
-  const filteredManaged = managedGameList.filter(applyGameFilter).sort(sortBy(sortManaged));
+  // AuraForge: an added game whose folder can't be found is listed apart, with why.
+  const missingFolders = useMissingGameFolders(
+    Object.fromEntries(managedGameList.map((game) => [game.id, discoveredGames[game.id]?.path])),
+  );
+  const missingReasons: Record<string, MissingReason> = { ...missingFolders };
+  for (const game of unlocatedGameList) {
+    missingReasons[game.id] = "location";
+  }
+  const unavailableGameList = [
+    ...managedGameList.filter((game) => missingFolders[game.id] !== undefined),
+    ...unlocatedGameList,
+  ];
+  const reachableGameList = managedGameList.filter((game) => missingFolders[game.id] === undefined);
+  const filteredUnavailable = unavailableGameList
+    .filter(applyGameFilter)
+    .sort(sortBy("alphabetical"));
+  const unavailableReasons = Object.fromEntries(
+    filteredUnavailable.map((game) => {
+      const gamePath = discoveredGames[game.id]?.path ?? "";
+      const reason = missingReasons[game.id];
+      return [
+        game.id,
+        reason === "location"
+          ? t("No game folder set")
+          : reason === "drive"
+            ? t("Drive {{drive}} isn't connected", {
+                replace: { drive: gamePath.split(/[\\/]/)[0] },
+              })
+            : t("Folder not found: {{path}}", { replace: { path: gamePath } }),
+      ];
+    }),
+  );
+
+  const filteredManaged = reachableGameList.filter(applyGameFilter).sort(sortBy(sortManaged));
   // The section owns its own sort control, so the input is only filtered here.
   const filteredDetected = detectedGameList.filter(applyGameFilter);
   const filteredSupported = supportedGameList
@@ -450,13 +492,21 @@ const GamePicker = ({
 
       <PageScroll isFullWidth ref={scrollAreaRef}>
         <AddedGames
-          count={getTabGameNumber(managedGameList, filteredManaged)}
+          count={getTabGameNumber(reachableGameList, filteredManaged)}
           filtering={!!currentFilterValue}
           games={filteredManaged}
           sortOrder={sortManaged}
           onBrowseGameLocation={onBrowseGameLocation}
           onRefreshGameInfo={onRefreshGameInfo}
           onSortChange={onSetSortManaged}
+        />
+
+        <UnavailableGames
+          count={getTabGameNumber(unavailableGameList, filteredUnavailable)}
+          games={filteredUnavailable}
+          reasons={unavailableReasons}
+          onBrowseGameLocation={onBrowseGameLocation}
+          onRefreshGameInfo={onRefreshGameInfo}
         />
 
         <DetectedGames

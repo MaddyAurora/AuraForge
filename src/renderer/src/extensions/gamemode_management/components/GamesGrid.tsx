@@ -11,6 +11,9 @@ interface IGamesGridProps {
   /** AuraForge: posters in a grid, or compact rows in one panel. */
   layout?: "tile" | "row";
   section: IGameSection;
+  /** AuraForge: why each game can't be reached, for added games whose folder is missing. */
+  unavailableReasons?: Record<string, string>;
+  onBrowseGameLocation?: (gameId: string) => PromiseLike<void>;
   onRefreshGameInfo: (gameId: string) => PromiseLike<void>;
 }
 
@@ -19,6 +22,8 @@ export const GamesGrid = ({
   games,
   layout = "tile",
   section,
+  unavailableReasons,
+  onBrowseGameLocation,
   onRefreshGameInfo,
 }: IGamesGridProps) => (
   <div
@@ -35,6 +40,14 @@ export const GamesGrid = ({
         layout={layout}
         key={game.id + "_" + (game.contributed ?? "official")}
         section={section}
+        unavailable={
+          unavailableReasons?.[game.id] === undefined
+            ? undefined
+            : {
+                reason: unavailableReasons[game.id],
+                onLocate: () => onBrowseGameLocation?.(game.id),
+              }
+        }
         onRefreshGameInfo={onRefreshGameInfo}
       />
     ))}

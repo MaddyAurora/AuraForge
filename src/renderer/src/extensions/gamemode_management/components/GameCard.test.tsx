@@ -174,6 +174,25 @@ describe("GameCard", () => {
     expect(screen.getByTestId("game-tile")).not.toHaveAttribute("data-store");
   });
 
+  it("points an unavailable game at its folder, with why under its name, instead of opening it", async () => {
+    const onLocate = vi.fn();
+    render(
+      <GameCard
+        game={skyrim}
+        layout="row"
+        section="added"
+        unavailable={{ reason: "Drive G: isn't connected", onLocate }}
+      />,
+    );
+
+    expect(screen.getByTestId("game-list-row")).toHaveTextContent("Drive G: isn't connected");
+    expect(screen.queryByRole("button", { name: "Open" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Set location" }));
+
+    expect(onLocate).toHaveBeenCalledTimes(1);
+    expect(emit).not.toHaveBeenCalledWith("open-game", expect.anything());
+  });
+
   describe("opening an added game", () => {
     const gamesOpened = () => emit.mock.calls.filter(([event]) => event === "open-game");
 
