@@ -42,7 +42,8 @@ export const ModPropertiesCard = ({ card }: IModPropertiesCardProps) => {
 
       <div className="flex flex-col gap-y-3 pt-0.5">
         <div className="flex flex-col gap-y-1">
-          <Typography appearance="moderate" as="h2" className="truncate font-medium">
+          {/* AuraForge: a long name wraps and can be selected, rather than cut short. */}
+          <Typography appearance="moderate" as="h2" className="font-medium break-words select-text">
             {card.name}
           </Typography>
 

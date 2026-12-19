@@ -23,6 +23,7 @@ import type { IMod } from "../../types/IMod";
 import type { IModWithState } from "../../types/IModProps";
 import { ModPropertiesCard } from "../mod_properties_card/ModPropertiesCard";
 import { ModPropertySection } from "../mod_property_section/ModPropertySection";
+import { ModStatusCard } from "../mod_status_card/ModStatusCard";
 
 interface IModPropertiesPanelProps {
   /** The selected mods, whose properties it works out and shows. */
@@ -163,6 +164,9 @@ export const ModPropertiesPanel = ({
                   <ModPropertiesCard card={properties.card} />
                 </div>
               )}
+
+              {/* AuraForge: what the mod's in and what to do about it, under its card. */}
+              {id === "general" && mods.length === 1 && <ModStatusCard mod={mods[0]} />}
 
               {sectionsOn(properties, id)}
             </TabPanel>

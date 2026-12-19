@@ -231,6 +231,29 @@
     "categoryMenu": {
       "none": "No category"
     },
+    "status": {
+      "state": "Status",
+      "enabled": "Enabled",
+      "disabled": "Disabled",
+      "notInstalled": "Not installed",
+      "installedVersion": "Installed version",
+      "unknownVersion": "Unknown",
+      "available": "Update available",
+      "stagedFiles": "Staged files",
+      "staged_present": "Present",
+      "staged_missing": "Missing",
+      "staged_unknown": "Checking...",
+      "archive": "Archive",
+      "archiveKept": "In Downloads",
+      "archiveMissing": "Not in Downloads",
+      "install": "Install",
+      "openOnNexus": "Open on Nexus Mods",
+      "downloadOnNexus": "Download on Nexus Mods",
+      "noSource": "Its archive isn't in Downloads and it has no page to download it from, so add the archive again to install it.",
+      "recentHistory": "Recent history",
+      "showHistory": "Show History",
+      "noHistory": "Nothing recorded for this mod yet."
+    },
     "properties": {
       "label": "Properties",
       "general": "General",
