@@ -1497,7 +1497,7 @@ describe("ModsTableSwitch", () => {
       };
 
       expect(handleOf("name")).toHaveAttribute("aria-valuemin", "280");
-      expect(handleOf("version")).toHaveAttribute("aria-valuemin", "110");
+      expect(handleOf("version")).toHaveAttribute("aria-valuemin", "64");
       expect(handleOf("installTime")).toHaveAttribute("aria-valuemin", "60");
     });
 
