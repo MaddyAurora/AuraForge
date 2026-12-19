@@ -33,6 +33,20 @@ if (stage === "main") {
     // The interface's Tailwind stylesheet, straight into the app's assets, as tailwind:watch does.
     // In this process: the guarded job allows no child processes for a build step.
     const sheets = path.join(root, "src/stylesheets");
+    // The SCSS the app compiles at runtime, refreshed as copy-assets.mjs does.
+    const copySass = (from, to) => {
+        for (const item of fs.readdirSync(from, { withFileTypes: true })) {
+            if (item.name === "node_modules" || item.name === "dist") continue;
+            const source = path.join(from, item.name),
+                target = path.join(to, item.name);
+            if (item.isDirectory()) copySass(source, target);
+            else if (item.name.endsWith(".scss")) {
+                fs.mkdirSync(to, { recursive: true });
+                fs.copyFileSync(source, target);
+            }
+        }
+    };
+    copySass(sheets, path.join(main, "build/assets/css"));
     process.chdir(sheets);
     process.argv = [
         process.argv[0],

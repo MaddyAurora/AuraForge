@@ -47,11 +47,11 @@
 }
 
 .graph-gradient-start {
-    stop-color: #d78f46;
+    stop-color: $brand-primary;
     stop-opacity: 0.9;
 }
 
 .graph-gradient-end {
-    stop-color: #d78f46;
+    stop-color: $brand-primary;
     stop-opacity: 0;
 }
