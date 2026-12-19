@@ -35,7 +35,7 @@ stage=sys.argv[1]
 if (tools/'STOP').exists():raise RuntimeError('Stage stopped')
 # Project checks. These spawn a compiler or test workers, so they get a larger job and a longer limit.
 checks=('types-main','types-renderer','lint-main','lint-renderer','test-main','test-renderer')
-assert stage in ('guard','main','preload','renderer','desktop','smoke')+checks
+assert stage in ('guard','main','preload','styles','renderer','desktop','smoke')+checks
 pdh=c.WinDLL('pdh')
 query=w.HANDLE()
 def call(rc):
@@ -74,7 +74,7 @@ set_limit = api('SetInformationJobObject',w.BOOL,w.HANDLE,c.c_int,c.c_void_p,w.D
 limit = Limits()
 # Job memory, kill on close, active process limit. Only the desktop needs children.
 # The desktop may let a game break away: breakaway.py asks for it, so games run outside these caps.
-limit.flags,limit.job,limit.count = 0x2000|0x200|8|(0x800 if desktop else 0),(6 if checking else 3 if electron or stage=="renderer" else 1)*1024**3,(16 if electron or checking else 1)
+limit.flags,limit.job,limit.count = 0x2000|0x200|8|(0x800 if desktop else 0),(6 if checking else 3 if electron or stage in ("renderer","styles") else 1)*1024**3,(16 if electron or checking else 1)
 check(set_limit(job,9,c.byref(limit),c.sizeof(limit)))
 rate = (w.DWORD*2)(5,1000)
 check(set_limit(job,15,c.byref(rate),c.sizeof(rate)))
@@ -94,7 +94,7 @@ try:
     check(api('AssignProcessToJobObject',w.BOOL,w.HANDLE,w.HANDLE)(job,int(p._handle)))
     p.stdin.write(b"require('./dev/windows/stages.cjs')")
     p.stdin.close()
-    deadline=start+(900 if checking else 125 if stage=='renderer' else 55 if electron else 25)
+    deadline=start+(900 if checking else 125 if stage in ('renderer','styles') else 55 if electron else 25)
     while p.poll() is None:
         time.sleep(.65)
         # Never kill an interactive session mid-save due to a transient I/O spike.
