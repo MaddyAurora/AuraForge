@@ -141,7 +141,8 @@ export const useModsTableDataColumns = (memberships: {
       textColumn(
         "category",
         t("modsTable::columns::category"),
-        "160px",
+        // AuraForge: narrower, as it now shows by default beside Version and Installation time
+        "140px",
         ({ mod }) => {
           const id = categoryId(mod.attributes?.category);
           return (id !== undefined ? categories?.[id]?.name : undefined) ?? "";
