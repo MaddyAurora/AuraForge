@@ -73,6 +73,13 @@ describe("AuraSidebar", () => {
     expect(switcher).toHaveTextContent("Default");
   });
 
+  it("says which page is showing, for a screen reader as well as by colour", () => {
+    render(<AuraSidebar />);
+
+    expect(screen.getByRole("button", { name: "Mods" })).toHaveAttribute("aria-current", "page");
+    expect(screen.getByRole("button", { name: "History" })).not.toHaveAttribute("aria-current");
+  });
+
   it("keeps developer pages folded away until asked for", () => {
     render(<AuraSidebar />);
 

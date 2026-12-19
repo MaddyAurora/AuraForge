@@ -26,6 +26,8 @@ export const MenuButton: FC<React.PropsWithChildren<MenuButtonProps>> = ({
   return (
     <Tooltip content={children} disabled={!menuIsCollapsed} placement="right">
       <button
+        // AuraForge: says which page is showing, not only by colour
+        aria-current={isActive ? "page" : undefined}
         className={joinClasses([
           "relative flex h-10 items-center gap-x-3 rounded-lg px-3 text-left transition-colors",
           "hover:bg-surface-mid hover:text-neutral-moderate focus-visible:z-1",
