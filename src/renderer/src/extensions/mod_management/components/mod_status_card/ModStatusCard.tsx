@@ -20,6 +20,7 @@ import { activeGameId } from "../../../profile_management/selectors";
 import { installPathForGame } from "../../selectors";
 import type { IModWithState } from "../../types/IModProps";
 import { modHasUpdate } from "../../util/mod_has_update/modHasUpdate";
+import { ModRelations } from "./ModRelations";
 
 /** How many of the mod's latest History entries the card lists. */
 export const RECENT_HISTORY = 3;
@@ -208,6 +209,8 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
           {t("modsTable::status::noSource")}
         </Typography>
       )}
+
+      <ModRelations mod={mod} pathExists={staged === "present"} stagingFolder={stagingFolder} />
 
       <div className="flex flex-col gap-y-1.5" data-testid="mod-status-history">
         <div className="flex items-center justify-between">

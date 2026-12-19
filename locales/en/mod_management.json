@@ -231,6 +231,23 @@
     "categoryMenu": {
       "none": "No category"
     },
+    "relations": {
+      "conflicts": "File conflicts",
+      "wins": "Its files win",
+      "loses": "Theirs win",
+      "unresolved": "Not decided",
+      "files": "{{files}} files",
+      "requirements": "Requirements",
+      "recommended": "Recommended",
+      "met": "Enabled",
+      "requirementDisabled": "Installed, not enabled",
+      "requirementMissing": "Not installed",
+      "stagedFiles": "Staged files",
+      "showFiles": "Show files",
+      "fileCount": "{{files}} files",
+      "moreFiles": "and {{files}} more",
+      "filesFailed": "Couldn't read the staged folder."
+    },
     "status": {
       "state": "Status",
       "enabled": "Enabled",

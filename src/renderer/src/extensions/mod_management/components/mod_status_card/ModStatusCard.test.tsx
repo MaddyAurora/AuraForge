@@ -19,13 +19,18 @@ vi.mock("@/contexts", () => ({
 }));
 vi.mock("@/util/fs", () => ({ statAsync: mocks.stat }));
 vi.mock("../../selectors", () => ({ installPathForGame: () => "C:/staging" }));
-vi.mock("../../../profile_management/selectors", () => ({ activeGameId: () => "game" }));
+vi.mock("../../../profile_management/selectors", () => ({
+  activeGameId: () => "game",
+  activeProfile: (state: { persistent: { profiles?: { p?: object } } }) =>
+    state.persistent.profiles?.p,
+}));
 vi.mock("../../../gamemode_management/util/getGame", () => ({ getGame: () => ({}) }));
 vi.mock("../../../nexus_integration/util/convertGameId", () => ({ nexusGameId: () => "somegame" }));
 
 import local from "@/util/local";
 
 import type { IModWithState } from "../../types/IModProps";
+import { ModRelations } from "./ModRelations";
 import { isAboutMod, ModStatusCard, useStagedFiles } from "./ModStatusCard";
 
 vi.stubGlobal("api", { ...window.api, shell: { openUrl: mocks.open } });
@@ -52,7 +57,11 @@ const renderCard = (
   {
     downloads = { dl: { state: "finished", localPath: "a.zip" } } as Record<string, object>,
     history = [] as object[],
+    mods = {} as Record<string, object>,
+    conflicts = {} as Record<string, object[]>,
+    modState = {} as Record<string, { enabled: boolean }>,
   } = {},
+  card: React.ReactElement = <ModStatusCard mod={shown} />,
 ) =>
   render(
     <Provider
@@ -60,10 +69,13 @@ const renderCard = (
         persistent: {
           downloads: { files: downloads },
           history: { historyStacks: { mods: history } },
+          mods: { game: mods },
+          profiles: { p: { modState } },
         },
+        session: { dependencies: { conflicts } },
       }))}
     >
-      <ModStatusCard mod={shown} />
+      {card}
     </Provider>,
   );
 
@@ -189,5 +201,108 @@ describe("useStagedFiles", () => {
 
     await act(async () => answers.two(true));
     await waitFor(() => expect(result.current).toBe("present"));
+  });
+});
+
+describe("ModRelations", () => {
+  const listed = (testId: string) =>
+    [...screen.getByTestId(testId).querySelectorAll("p, span")].map((node) => node.textContent);
+
+  it("lists file conflicts, undecided ones first, saying whose files win", () => {
+    const shown = mod({
+      rules: [{ type: "after", reference: { id: "c" } }],
+    } as Partial<IModWithState>);
+    renderCard(
+      shown,
+      {
+        mods: {
+          a: shown,
+          b: mod({ id: "b" }, { name: "Beta" }),
+          c: mod({ id: "c" }, { name: "Gamma" }),
+        },
+        conflicts: {
+          a: [
+            { otherMod: { id: "c" }, files: ["x", "y"] },
+            { otherMod: { id: "b" }, files: ["z"] },
+          ],
+        },
+      },
+      <ModRelations mod={shown} stagingFolder={undefined} />,
+    );
+
+    expect(listed("mod-conflicts")).toEqual([
+      "modsTable::relations::conflicts",
+      "Beta",
+      "modsTable::relations::unresolved · modsTable::relations::files",
+      "Gamma",
+      "modsTable::relations::wins · modsTable::relations::files",
+    ]);
+  });
+
+  it("says whether each requirement is enabled, off or missing", () => {
+    const shown = mod({
+      rules: [
+        { type: "requires", reference: { id: "b" } },
+        { type: "requires", reference: { logicalFileName: "Missing Mod" } },
+      ],
+    } as Partial<IModWithState>);
+    renderCard(
+      shown,
+      {
+        mods: { a: shown, b: mod({ id: "b" }, { name: "Beta" }) },
+        modState: { b: { enabled: false } },
+      },
+      <ModRelations mod={shown} stagingFolder={undefined} />,
+    );
+
+    expect(listed("mod-requirements")).toEqual([
+      "modsTable::relations::requirements",
+      "Beta",
+      "modsTable::relations::requirementDisabled",
+      "Missing Mod",
+      "modsTable::relations::requirementMissing",
+    ]);
+  });
+
+  it("leaves out conflicts and requirements while there are none", () => {
+    renderCard(mod(), {}, <ModRelations mod={mod()} stagingFolder={undefined} />);
+
+    expect(screen.queryByTestId("mod-conflicts")).toBeNull();
+    expect(screen.queryByTestId("mod-requirements")).toBeNull();
+    expect(screen.queryByTestId("mod-files")).toBeNull();
+  });
+
+  it("reads the staged files only when asked, and shows the folder", async () => {
+    const listStagedFiles = vi.fn().mockResolvedValue(["b.txt", "dir/a.txt"]);
+    renderCard(
+      mod(),
+      {},
+      <ModRelations listStagedFiles={listStagedFiles} mod={mod()} stagingFolder="C:/staging/a" />,
+    );
+
+    expect(screen.getByTestId("mod-staging-folder")).toHaveTextContent("C:/staging/a");
+    expect(listStagedFiles).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole("button", { name: "modsTable::relations::showFiles" }));
+
+    expect(listStagedFiles).toHaveBeenCalledWith("C:/staging/a");
+    expect(await screen.findByText("dir/a.txt")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "modsTable::relations::showFiles" })).toBeNull();
+  });
+
+  it("says so when the staged folder can't be read", async () => {
+    renderCard(
+      mod(),
+      {},
+      <ModRelations
+        listStagedFiles={() => Promise.reject(new Error("EACCES"))}
+        mod={mod()}
+        stagingFolder="C:/staging/a"
+      />,
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "modsTable::relations::showFiles" }));
+
+    expect(await screen.findByText("modsTable::relations::filesFailed")).toBeInTheDocument();
   });
 });

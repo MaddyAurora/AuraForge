@@ -38,6 +38,37 @@ interface IModPropertiesPanelProps {
 
 const TABS: ModPropertiesTab[] = ["general", "advanced"];
 
+/** Where Escape already means something: a text field, or a menu, list box or dialog open in it. */
+const ownsEscape = (target: Element) =>
+  !!target.closest(
+    'input:not([type="checkbox"], [type="radio"], [type="button"]), textarea, select, [contenteditable]:not([contenteditable="false"]), [role="menu"], [role="listbox"], [role="dialog"]',
+  );
+
+/**
+ * AuraForge: Escape in the panel, outside a field or open menu, hands focus back to the table it
+ * sits beside, its selection kept, with the selected row scrolled into view.
+ */
+const returnToTable = (event: React.KeyboardEvent<HTMLElement>) => {
+  if (
+    event.key !== "Escape" ||
+    event.defaultPrevented ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    event.shiftKey ||
+    ownsEscape(event.target as Element)
+  ) {
+    return;
+  }
+  const table = event.currentTarget.closest(".nxm-table-aside")?.parentElement;
+  if (!(table instanceof HTMLElement)) {
+    return;
+  }
+  event.preventDefault();
+  table.focus({ preventScroll: true });
+  table.querySelector('[role="row"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+};
+
 /** Its fixed header, its gutter lined up with its scroll area's, with room for focus rings. */
 const HEADER_CLASSES =
   "-mt-1 mr-1.5 flex shrink-0 scrollbar-gutter-stable overflow-hidden pt-1 pr-1.5 pb-4 pl-5";
@@ -181,6 +212,7 @@ export const ModPropertiesPanel = ({
       aria-label={t("modsTable::properties::label")}
       className={joinClasses(["flex min-h-0 flex-col", className])}
       data-testid="mod-properties-panel"
+      onKeyDown={returnToTable}
     >
       <RegisteredModsVersionsProvider versions={versions}>{body()}</RegisteredModsVersionsProvider>
     </aside>

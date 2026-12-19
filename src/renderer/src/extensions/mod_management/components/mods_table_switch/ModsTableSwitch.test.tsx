@@ -2609,6 +2609,18 @@ describe("ModsTableSwitch", () => {
       expect(toggleIcon()).toHaveStyle({ fontVariationSettings: '"FILL" 0' });
     });
 
+    it("hands focus back to the table on Escape, keeping the mod selected", async () => {
+      renderSwitch({ a: mod("a", "Alpha", true) }, undefined, { propertiesOpen: true });
+      await userEvent.click(rowAt(ALPHA));
+      const inPanel = within(panel()!).getAllByRole("button")[0];
+      act(() => inPanel.focus());
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(document.activeElement).toBe(screen.getByRole("grid").parentElement);
+      expect(screen.getByTestId("table-row-a")).toHaveAttribute("aria-selected", "true");
+    });
+
     it("closes from the toolbar's button, and stays closed", async () => {
       renderSwitch({ a: mod("a", "Alpha", true) }, undefined, { propertiesOpen: true });
 
