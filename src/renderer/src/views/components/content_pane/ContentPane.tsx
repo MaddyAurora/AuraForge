@@ -19,7 +19,8 @@ export const ModernContentPane: FC<React.PropsWithChildren<unknown>> = () => {
   return (
     <div
       className={joinClasses([
-        "mr-3 mb-3 grow overflow-hidden rounded-lg",
+        // AuraForge: square where it meets the sidebar, rounded on the right.
+        "mr-3 mb-3 grow overflow-hidden rounded-r-lg",
         isTranslucent ? "bg-surface-translucent-low" : "bg-surface-low",
       ])}
       data-testid="content-pane"
