@@ -145,7 +145,8 @@ function init(context: IExtensionContext): boolean {
 
   context.registerMainPage("timer", "History", HistoryPage, {
     id: "auraforge-history",
-    priority: 39,
+    // AuraForge: between Extensions (20) and Settings (30), so History sits above Settings
+    priority: 25,
     group: "global",
     menuIcon: "timer",
     newLayout: true,

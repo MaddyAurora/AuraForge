@@ -692,6 +692,29 @@ const useActionMenu = (
 };
 
 /**
+ * AuraForge: the actions shown with their titles, right beside the Deploy button, in this order.
+ * History is the registered title; the others are the page's own ids.
+ */
+export const LABELLED_ACTIONS = ["History", "check-versions", "purge"];
+
+const labelledIndex = (action: IToolbarAction) => LABELLED_ACTIONS.indexOf(action.id ?? "");
+
+/**
+ * Shows the labelled actions with their titles and moves them just after the last other pinned
+ * action, so they end the bar beside Deploy. The bar shows pinned actions in list order and the
+ * overflow menu the rest, so the menu's order is untouched.
+ */
+const withLabelledBesideDeploy = (actions: IToolbarAction[]): IToolbarAction[] => {
+  const labelled = actions
+    .filter((action) => labelledIndex(action) !== -1)
+    .sort((lhs, rhs) => labelledIndex(lhs) - labelledIndex(rhs))
+    .map((action) => ({ ...action, pinned: true, showLabel: true }));
+  const rest = actions.filter((action) => labelledIndex(action) === -1);
+  const at = rest.findLastIndex((action) => action.pinned) + 1;
+  return [...rest.slice(0, at), ...labelled, ...rest.slice(at)];
+};
+
+/**
  * Everything the mods page puts in its toolbar: its own actions, the menus of
  * {@link ACTION_MENUS}, and whatever extensions registered into `mod-icons`, in the
  * order IconBar showed them. Which of them sit on the bar is the user's to change —
@@ -726,20 +749,22 @@ export const useModToolbarActions = (
 
   return useMemo(
     () =>
-      [
-        installFromFile,
-        checkVersions,
-        deploy,
-        autoApply,
-        purge,
-        open,
-        importFrom,
-        betaTable,
-        ...ownRow,
-      ]
-        .filter((entry): entry is IPositionedAction => entry !== undefined)
-        .sort((lhs, rhs) => lhs.position - rhs.position)
-        .map((entry) => entry.action),
+      withLabelledBesideDeploy(
+        [
+          installFromFile,
+          checkVersions,
+          deploy,
+          autoApply,
+          purge,
+          open,
+          importFrom,
+          betaTable,
+          ...ownRow,
+        ]
+          .filter((entry): entry is IPositionedAction => entry !== undefined)
+          .sort((lhs, rhs) => lhs.position - rhs.position)
+          .map((entry) => entry.action),
+      ),
     [autoApply, betaTable, checkVersions, deploy, importFrom, installFromFile, open, ownRow, purge],
   );
 };

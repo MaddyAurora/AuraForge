@@ -106,6 +106,7 @@
       "giveFeedback": "Give feedback",
       "viewOptions": "View options",
       "search": "Search columns…",
+      "searchMods": "Search installed mods...",
       "editSearch": "Edit search: {{term}}",
       "clearSearch": "Clear search",
       "editViewOptions": "Edit view options"

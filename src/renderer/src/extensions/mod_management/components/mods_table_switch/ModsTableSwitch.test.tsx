@@ -1768,7 +1768,6 @@ describe("ModsTableSwitch", () => {
     const lastView = () => userEvent.click(viewButtons().at(-1)!);
 
     const search = async (text: string) => {
-      await userEvent.click(screen.getByTestId("mods-table-search"));
       await userEvent.type(screen.getByTestId("mods-table-search-input"), text);
     };
 
@@ -1902,93 +1901,36 @@ describe("ModsTableSwitch", () => {
       );
     });
 
-    describe("search chip", () => {
-      const chip = () => screen.queryByTestId("mods-table-search-chip");
-      const input = () => screen.queryByTestId("mods-table-search-input");
+    describe("search box", () => {
+      const input = () => screen.getByTestId("mods-table-search-input");
 
-      it("closes the search into a chip on Enter", async () => {
+      it("is always showing, and filters the installed mods as you type", async () => {
         renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
 
-        await search("Alp{Enter}");
-
-        expect(input()).toBeNull();
-        expect(chip()).toBeInTheDocument();
-      });
-
-      it("puts focus on the search button once Enter closes the search", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-
-        await search("Alp{Enter}");
-
-        expect(screen.getByTestId("mods-table-search")).toHaveFocus();
-      });
-
-      it("puts focus on the search button once the chip's × clears it from the keyboard", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-        await search("Alp{Enter}");
-        act(() => screen.getByTestId("mods-table-search-chip-remove").focus());
-
-        await userEvent.keyboard("{Enter}");
-
-        expect(chip()).toBeNull();
-        expect(screen.getByTestId("mods-table-search")).toHaveFocus();
-      });
-
-      it("shows no chip for a search of only spaces", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-
-        await search("  {Enter}");
-
-        expect(chip()).toBeNull();
-      });
-
-      it("drops a search of only spaces once it closes", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-        await search("  {Enter}");
-
-        await userEvent.click(screen.getByTestId("mods-table-search"));
-
-        expect(input()).toHaveValue("");
-      });
-
-      it("closes the search into a chip on blur", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-
+        expect(input()).toHaveAttribute("placeholder", "modsTable::toolbar::searchMods");
         await search("Alp");
-        await userEvent.tab();
-        await userEvent.tab();
-
-        expect(input()).toBeNull();
-        expect(chip()).toBeInTheDocument();
-      });
-
-      it("keeps the rows filtered once the search closes", async () => {
-        renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-
-        await search("Alp{Enter}");
 
         expect(shownIds()).toEqual(["a"]);
       });
 
-      it("reopens the search from the chip", async () => {
+      it("keeps the rows filtered when focus moves on", async () => {
         renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-        await search("Alp{Enter}");
 
-        await userEvent.click(chip()!);
+        await search("Alp");
+        await userEvent.tab();
 
         expect(input()).toHaveValue("Alp");
-        expect(input()).toHaveFocus();
-        expect(chip()).toBeNull();
+        expect(shownIds()).toEqual(["a"]);
       });
 
-      it("clears the search from the chip's ×", async () => {
+      it("clears the search with Escape", async () => {
         renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
-        await search("Alp{Enter}");
+        await search("Alp");
 
-        await userEvent.click(screen.getByTestId("mods-table-search-chip-remove"));
+        await userEvent.keyboard("{Escape}");
 
+        expect(input()).toHaveValue("");
         expect(shownIds()).toEqual(["a", "b"]);
-        expect(chip()).toBeNull();
       });
     });
   });
@@ -2150,7 +2092,7 @@ describe("ModsTableSwitch", () => {
 
   describe("search", () => {
     const searchFor = async (text: string) => {
-      await userEvent.click(screen.getByRole("button", { name: "modsTable::toolbar::search" }));
+      await userEvent.click(screen.getByTestId("mods-table-search-input"));
       await userEvent.keyboard(text);
     };
 
@@ -2182,7 +2124,7 @@ describe("ModsTableSwitch", () => {
       await searchFor("starter");
       expect(screen.getByText("modsTable::noResults")).toBeInTheDocument();
 
-      await userEvent.clear(screen.getByRole("textbox", { name: "modsTable::toolbar::search" }));
+      await userEvent.clear(screen.getByTestId("mods-table-search-input"));
       await userEvent.keyboard("gervig");
       expect(screen.getByText("modsTable::noResults")).toBeInTheDocument();
     });
@@ -2247,7 +2189,7 @@ describe("ModsTableSwitch", () => {
       expect(screen.getByRole("region", { name: "{{count}} selected" })).toBeInTheDocument();
 
       await searchFor("alpha");
-      await userEvent.clear(screen.getByRole("textbox", { name: "modsTable::toolbar::search" }));
+      await userEvent.clear(screen.getByTestId("mods-table-search-input"));
 
       expect(screen.queryByRole("region", { name: "{{count}} selected" })).toBeNull();
       const selected = bodyRows(screen.getByRole("grid")).filter(
@@ -2278,7 +2220,6 @@ describe("ModsTableSwitch", () => {
         "mods-table-feedback",
         "mods-table-filter",
         "mods-table-view-options",
-        "mods-table-search",
         "mod-properties-toggle",
       ]);
     });
@@ -3183,7 +3124,7 @@ describe("ModsTableSwitch", () => {
     it("reports a search once as it starts, without the text", async () => {
       renderSwitch({ a: mod("a", "Alpha", true) });
 
-      await userEvent.click(screen.getByRole("button", { name: "modsTable::toolbar::search" }));
+      await userEvent.click(screen.getByTestId("mods-table-search-input"));
       await userEvent.keyboard("alp");
 
       expect(sent("app_mods_table_searched")).toEqual([{}]);

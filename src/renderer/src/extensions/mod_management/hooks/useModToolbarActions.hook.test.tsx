@@ -67,7 +67,7 @@ vi.mock("react-redux", async () => {
 
 import { setAutoDeployment } from "../../settings_interface/actions/automation";
 import { setBetaModsTable } from "../actions/settings";
-import { useModToolbarActions } from "./useModToolbarActions.hook";
+import { LABELLED_ACTIONS, useModToolbarActions } from "./useModToolbarActions.hook";
 
 const t = ((key: string) => key) as never;
 
@@ -77,6 +77,10 @@ const actionsFor = (definitions: IActionDefinition[], onActionClick?: () => void
 
   return result.current;
 };
+
+/** The actions apart from the labelled ones AuraForge moves beside Deploy. */
+const unlabelled = (definitions: IActionDefinition[]) =>
+  actionsFor(definitions).filter((action) => !LABELLED_ACTIONS.includes(action.id ?? ""));
 
 const labels = (definitions: IActionDefinition[]): string[] =>
   actionsFor(definitions).map((action) => action.label);
@@ -297,6 +301,34 @@ describe("useModToolbarActions manual apply", () => {
   });
 });
 
+describe("useModToolbarActions labelled actions", () => {
+  const history: IActionDefinition = {
+    icon: "history",
+    title: "History",
+    position: 40,
+    options: { pinned: true },
+    action: () => undefined,
+  };
+
+  it("shows History, Check for Updates and Purge Mods with their titles, ending the bar", () => {
+    const actions = actionsFor([history, plain("Manage Rules", { pinned: true })]);
+    const pinned = actions.filter((action) => action.pinned);
+
+    expect(pinned.slice(-3).map((action) => [action.id, action.showLabel])).toEqual([
+      ["History", true],
+      ["check-versions", true],
+      ["purge", true],
+    ]);
+    expect(actions.find((action) => action.id === "Manage Rules")?.showLabel).toBeFalsy();
+  });
+
+  it("leaves the overflow menu's order alone", () => {
+    const unpinned = actionsFor([history]).filter((action) => !action.pinned);
+
+    expect(unpinned.at(-1)?.id).toBe("auto-apply");
+  });
+});
+
 describe("useModToolbarActions auto-apply", () => {
   afterEach(() => {
     state.settings.automation.deploy = false;
@@ -306,7 +338,7 @@ describe("useModToolbarActions auto-apply", () => {
   const autoApply = () => actionsFor([]).find((action) => action.id === "auto-apply");
 
   it("comes just before the view switch, unpinned, in a section of its own", () => {
-    const actions = actionsFor([plain("Manage Rules")]);
+    const actions = unlabelled([plain("Manage Rules")]);
 
     expect(actions.at(-2)).toMatchObject({ id: "auto-apply", section: "automation" });
     expect(actions.at(-1)?.section).not.toBe("automation");
@@ -374,8 +406,8 @@ describe("useModToolbarActions beta table", () => {
 
   const betaTable = () => actionsFor([]).find((action) => action.id === "beta-table");
 
-  it("comes last, pinned, in a section of its own", () => {
-    const actions = actionsFor([plain("Manage Rules")]);
+  it("comes last of the unlabelled actions, pinned, in a section of its own", () => {
+    const actions = unlabelled([plain("Manage Rules")]);
 
     expect(actions.at(-1)).toMatchObject({ id: "beta-table", pinned: true, section: "view" });
   });

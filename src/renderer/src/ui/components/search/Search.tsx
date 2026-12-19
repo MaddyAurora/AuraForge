@@ -25,6 +25,8 @@ export interface ISearchProps {
   errorMessage?: string;
   /** Called as focus leaves the box. */
   onBlur?: () => void;
+  /** The box's `data-testid`, `search-input` unless given. */
+  testId?: string;
 }
 
 /**
@@ -42,6 +44,7 @@ export const Search = ({
   maxLength,
   errorMessage,
   onBlur,
+  testId = "search-input",
 }: ISearchProps) => {
   const { t } = useTranslation();
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -65,7 +68,7 @@ export const Search = ({
             hideCharacterCount
             hideErrors
             className="pr-9"
-            data-testid="search-input"
+            data-testid={testId}
             errorMessage={errorMessage}
             fieldClassName="w-full max-w-60"
             hideLabel={true}

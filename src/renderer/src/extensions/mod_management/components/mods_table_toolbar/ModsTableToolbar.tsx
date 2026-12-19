@@ -4,9 +4,8 @@ import { useTranslation } from "react-i18next";
 import { EditedViewStrip } from "@/ui/components/edited_view_strip/EditedViewStrip";
 import { FilterChips } from "@/ui/components/filters/filter_chips/FilterChips";
 import { FilterMenu } from "@/ui/components/filters/filter_menu/FilterMenu";
-import { SearchChip } from "@/ui/components/filters/search_chip/SearchChip";
+import { Search } from "@/ui/components/search/Search";
 import { Toolbar } from "@/ui/components/toolbar/Toolbar";
-import { ToolbarSearch } from "@/ui/components/toolbar/toolbar_search/ToolbarSearch";
 import type { IToolbarAction } from "@/ui/components/toolbar/ToolbarGroup";
 import { ToolbarGroup } from "@/ui/components/toolbar/ToolbarGroup";
 import type { IToolbarPanelHandle } from "@/ui/components/toolbar/ToolbarPanelButton";
@@ -115,18 +114,7 @@ export const ModsTableToolbar = ({
   const optionsPanelRef = useRef<IToolbarPanelHandle>(null);
   const tracking = useToolbarAnalytics(MODS_TABLE_TOOLBARS.head);
   const [optionsFor, setOptionsFor] = useState<string>();
-  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const split = useSplitRoom();
-  const searchButtonRef = useRef<HTMLButtonElement>(null);
-
-  /** Closes the search, dropping one of only spaces, which has no chip to show or clear it. */
-  const closeSearch = () => {
-    if (search && !search.trim()) {
-      onSearchChange("");
-    }
-
-    setIsSearchOpen(false);
-  };
 
   const open = views.find((view) => view.id === selectedView);
   const changedCount = changedFilters.length;
@@ -255,7 +243,6 @@ export const ModsTableToolbar = ({
     };
   });
 
-  const hasSearchChip = !isSearchOpen && !!search.trim();
   return (
     <>
       <div className="flex min-w-0 flex-1 flex-col gap-y-2">
@@ -269,30 +256,14 @@ export const ModsTableToolbar = ({
             onSelectView={onSelectView}
           />
 
-          {(hasSearchChip || !!filterChips.length) && (
+          {!!filterChips.length && (
             <FilterChips
               width={split.secondWidth}
               onMeasure={split.onSecondMeasure}
-              leadingKey={hasSearchChip ? search : ""}
               moreLabel={(count) => t("modsTable::filters::more", { count })}
               moreMenuLabel={t("modsTable::filters::moreMenu")}
               moreRemoveLabel={(count) => t("modsTable::filters::clearMore", { count })}
               chips={filterChips}
-              leading={
-                hasSearchChip && (
-                  <SearchChip
-                    editLabel={t("modsTable::toolbar::editSearch", { term: search })}
-                    removeLabel={t("modsTable::toolbar::clearSearch")}
-                    term={search}
-                    testId="mods-table-search-chip"
-                    onEdit={() => setIsSearchOpen(true)}
-                    onRemove={() => {
-                      onSearchChange("");
-                      searchButtonRef.current?.focus();
-                    }}
-                  />
-                )
-              }
               onRemoveMany={clearFilters}
             />
           )}
@@ -300,29 +271,30 @@ export const ModsTableToolbar = ({
           <Toolbar className="shrink-0 justify-end" tracking={tracking}>
             <ToolbarGroup actions={actions} />
 
-            <ToolbarSearch
-              isOpen={isSearchOpen}
-              label={t("modsTable::toolbar::search")}
-              ref={searchButtonRef}
-              testId="mods-table-search"
-              value={search}
-              onBlur={closeSearch}
-              onChange={onSearchChange}
-              onOpenChange={setIsSearchOpen}
-              onSubmit={closeSearch}
-            />
-
             <ToolbarGroup actions={panelActions} />
           </Toolbar>
         </div>
 
-        {!!quickFilterCounts && (
-          <ModsQuickFilters
-            active={quickFilter}
-            counts={quickFilterCounts}
-            onPick={({ status, update }) => onFiltersChange({ status, update })}
+        {/* AuraForge: the search is always there, beside the quick filters, rather than behind
+            an icon. */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {!!quickFilterCounts && (
+            <ModsQuickFilters
+              active={quickFilter}
+              counts={quickFilterCounts}
+              onPick={({ status, update }) => onFiltersChange({ status, update })}
+            />
+          )}
+
+          <Search
+            className="ml-auto"
+            label={t("modsTable::toolbar::searchMods")}
+            placeholder={t("modsTable::toolbar::searchMods")}
+            testId="mods-table-search-input"
+            value={search}
+            onChange={onSearchChange}
           />
-        )}
+        </div>
 
         {isEdited && !quickOnly && !!open && (
           <div className="rounded-sm bg-surface-mid px-3 py-2">
