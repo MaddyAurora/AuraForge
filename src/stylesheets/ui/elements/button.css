@@ -136,17 +136,19 @@
     }
 
     .nxm-button-primary {
+        /* Deep violet with white text, as AuraCore's primary button. */
         &.nxm-button-strong {
-            background-color: var(--color-primary-moderate);
+            background-color: var(--color-primary-600);
+            color: var(--color-white);
 
             &:is(a, :enabled, span[role="button"]):not(.nxm-button-disabled) {
                 &:hover,
                 &[aria-expanded="true"]:not(.nxm-button-no-expanded-style) {
-                    background-color: var(--color-primary-strong);
+                    background-color: var(--color-primary-500);
                 }
 
                 &:active {
-                    background-color: var(--color-primary-subdued);
+                    background-color: var(--color-primary-700);
                 }
             }
         }
