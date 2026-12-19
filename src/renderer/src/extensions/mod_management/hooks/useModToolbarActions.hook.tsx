@@ -334,6 +334,11 @@ const usePurgeAction = (t: TFunction): IPositionedAction => {
         icon: getIcon("purge"),
         pinned: true,
         testId: "purge-mods",
+        // AuraForge: says what it touches, beside Deploy's own tooltip
+        description: t(
+          "Removes the deployed mod files from the game folder. Staging, archives and which mods " +
+            "are enabled stay as they are, and Deploy puts the files back.",
+        ),
         onClick: activator !== undefined ? purge : noMethod,
       },
     }),

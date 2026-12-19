@@ -33,6 +33,28 @@ describe("deployLook", () => {
     });
   });
 
+  it("counts the mods a deploy would change", () => {
+    expect(deployLook(t, { ...idle, needToDeploy: true }, { changes: 3 }).label).toBe(
+      "Deploy changes (3)",
+    );
+  });
+
+  it("is red, with the count, while changes wait with issues open", () => {
+    expect(deployLook(t, { ...idle, needToDeploy: true }, { changes: 3, issues: 2 })).toMatchObject(
+      { brand: "danger", label: "Review issues (2)" },
+    );
+  });
+
+  it("stays green with issues open but nothing to deploy", () => {
+    expect(deployLook(t, idle, { issues: 2 }).brand).toBe("success");
+  });
+
+  it("is neutral, with its reason, when the game has no deployment method", () => {
+    const look = deployLook(t, { ...idle, needToDeploy: true }, { noMethod: true });
+    expect(look).toMatchObject({ brand: "neutral", label: "Deploy" });
+    expect(look.tooltip).toContain("No deployment method");
+  });
+
   it("is yellow after a purge, which only a deployment undoes", () => {
     expect(deployLook(t, { ...idle, isPurged: true }).label).toBe("Deploy (purged)");
   });
