@@ -4,7 +4,6 @@ import React, { useMemo } from "react";
 import { useMainContext, useWindowContext } from "@/contexts";
 import { useDeployMods } from "@/extensions/mod_management/hooks/useDeployMods.hook";
 import { joinClasses } from "@/ui/utils/joinClasses";
-import { useSpineContext } from "@/views/components/Spine/SpineContext";
 
 import { useToolsContext } from "../../context/ToolsContext";
 import { createMenuTracker } from "../../menuTracker";
@@ -16,7 +15,6 @@ export const GameActions = () => {
   const { api } = useMainContext();
   const { trackApplyClicked } = useMemo(() => createMenuTracker(api), [api]);
   const { menuIsCollapsed } = useWindowContext();
-  const { selection } = useSpineContext();
   const {
     gameId,
     gameName,
@@ -47,15 +45,16 @@ export const GameActions = () => {
   // deploy wins when both are set.
   const showPurge = isPurging && !isDeploying;
 
-  if (gameId === undefined || selection.type !== "game") {
+  // Shown on every page while a game is active: the AuraForge sidebar keeps Play at its foot.
+  if (gameId === undefined) {
     return null;
   }
 
   return (
     <div
       className={joinClasses([
-        "absolute bottom-3 left-3 z-2 flex flex-col items-center gap-y-3 transition-[left,width]",
-        menuIsCollapsed ? "w-10" : "w-49",
+        "flex flex-col items-center gap-y-3 transition-[width]",
+        menuIsCollapsed ? "w-10" : "w-full",
       ])}
     >
       {!!visibleTools.length && (

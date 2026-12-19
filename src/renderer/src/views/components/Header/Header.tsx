@@ -13,7 +13,6 @@ import {
   knownGames as knownGamesSelector,
 } from "../../../util/selectors";
 import { useSpineContext } from "../Spine/SpineContext";
-import { PremiumIndicator } from "./premium/PremiumIndicator";
 import { ProfileSection } from "./profile/ProfileSection";
 import { StagingIndicator } from "./StagingIndicator";
 import { VersionIndicator } from "./VersionIndicator";
@@ -82,8 +81,6 @@ export const Header: FC<React.PropsWithChildren<unknown>> = () => {
         <StagingIndicator />
 
         <VersionIndicator />
-
-        <PremiumIndicator />
 
         <div className="flex items-center gap-x-5">
           <ProfileSection />

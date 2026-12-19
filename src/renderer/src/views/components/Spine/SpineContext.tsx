@@ -63,6 +63,10 @@ interface IPendingGame {
 interface ISpineContext {
   selection: SpineSelection;
   visiblePages: IMainPage[];
+  /** The active game's pages, whatever is selected: the AuraForge sidebar lists them always. */
+  gamePages: IMainPage[];
+  /** The pages that aren't a game's, Downloads aside. */
+  homePages: IMainPage[];
   /** When selection is "downloads", the game to filter by (null = all) */
   downloadGameFilter: string | null;
   selectHome: () => void;
@@ -392,6 +396,8 @@ export const SpineProvider: FC<React.PropsWithChildren<unknown>> = ({
     () => ({
       selection,
       visiblePages,
+      gamePages,
+      homePages,
       downloadGameFilter,
       selectHome,
       selectGame,
@@ -402,6 +408,8 @@ export const SpineProvider: FC<React.PropsWithChildren<unknown>> = ({
     [
       selection,
       visiblePages,
+      gamePages,
+      homePages,
       downloadGameFilter,
       selectHome,
       selectGame,

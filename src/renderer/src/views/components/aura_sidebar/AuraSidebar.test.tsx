@@ -1,0 +1,112 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import React from "react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const page = (id: string, title = id) => ({ id, title, icon: "", group: "global" });
+
+const nav = vi.hoisted(() => ({
+  profile: { id: "p1", name: "Default", gameId: "cyberpunk2077" } as unknown,
+  mainPage: "Mods",
+  dispatch: vi.fn(),
+  selectDownloads: vi.fn(),
+  selectGame: vi.fn(),
+}));
+
+vi.mock("../Spine/SpineContext", () => ({
+  useSpineContext: () => ({
+    gamePages: [page("Mods"), page("Health check")],
+    homePages: [page("Games"), page("auraforge-history", "History"), page("Design System")],
+    selectDownloads: nav.selectDownloads,
+    selectGame: nav.selectGame,
+  }),
+}));
+vi.mock("@/contexts", () => ({
+  usePagesContext: () => ({ mainPage: nav.mainPage }),
+  useWindowContext: () => ({ menuIsCollapsed: false }),
+}));
+vi.mock("@/extensions/profile_management/selectors", () => ({
+  activeProfile: () => nav.profile,
+}));
+vi.mock("./useManagedGames", () => ({
+  useManagedGames: () => [{ id: "cyberpunk2077", name: "Cyberpunk 2077" }],
+}));
+vi.mock("../Spine/utils", () => ({
+  formatGameDisplayName: (name: string) => name,
+  getGameImageUrls: () => ({ cacheKey: "k", sources: [], preferred: undefined }),
+  useGameImage: () => ({ src: undefined, exhausted: true, onError: vi.fn(), onLoad: vi.fn() }),
+}));
+vi.mock("../../../util/selectors", () => ({ discovered: () => ({}) }));
+vi.mock("react-redux", () => ({
+  useSelector: (selector: (state: unknown) => unknown) => selector({}),
+  useDispatch: () => nav.dispatch,
+}));
+vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (text: string) => text }) }));
+vi.mock("../Spine/notifications/Notifications", () => ({ Notifications: () => null }));
+vi.mock("@/views/layout/menu/components/game_actions/GameActions", () => ({
+  GameActions: () => null,
+}));
+vi.mock("@/views/layout/menu/context/ToolsContext", () => ({
+  ToolsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
+import { AuraSidebar } from "./AuraSidebar";
+
+describe("AuraSidebar", () => {
+  beforeEach(() => {
+    nav.dispatch.mockClear();
+    nav.selectDownloads.mockClear();
+    nav.selectGame.mockClear();
+    nav.profile = { id: "p1", name: "Default", gameId: "cyberpunk2077" };
+    nav.mainPage = "Mods";
+  });
+
+  it("lists this game's pages and the app's together, with the game and profile on top", () => {
+    render(<AuraSidebar />);
+
+    expect(screen.getByText("This game")).toBeInTheDocument();
+    expect(screen.getByText("App")).toBeInTheDocument();
+    for (const name of ["Mods", "Health check", "Downloads", "Games", "History"]) {
+      expect(screen.getByRole("button", { name })).toBeInTheDocument();
+    }
+    const switcher = screen.getByTestId("aura-game-switcher");
+    expect(switcher).toHaveTextContent("Cyberpunk 2077");
+    expect(switcher).toHaveTextContent("Default");
+  });
+
+  it("keeps developer pages folded away until asked for", () => {
+    render(<AuraSidebar />);
+
+    expect(screen.queryByRole("button", { name: "Design System" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Developer" }));
+    expect(screen.getByRole("button", { name: "Design System" })).toBeInTheDocument();
+  });
+
+  it("opens a page on click and Downloads for the active game", () => {
+    render(<AuraSidebar />);
+
+    fireEvent.click(screen.getByRole("button", { name: "History" }));
+    expect(nav.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: expect.objectContaining({ page: "auraforge-history" }) }),
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Downloads" }));
+    expect(nav.selectDownloads).toHaveBeenCalledWith("cyberpunk2077");
+  });
+
+  it("drops the game section when no game is active", () => {
+    nav.profile = undefined;
+    render(<AuraSidebar />);
+
+    expect(screen.queryByText("This game")).toBeNull();
+    expect(screen.getByTestId("aura-game-switcher")).toHaveTextContent("Choose a game");
+    expect(screen.getByRole("button", { name: "Downloads" })).toBeInTheDocument();
+  });
+
+  it("switches games from the game card's list", () => {
+    render(<AuraSidebar />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Cyberpunk 2077/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Cyberpunk 2077" }));
+    expect(nav.selectGame).toHaveBeenCalledWith("cyberpunk2077");
+  });
+});

@@ -19,7 +19,6 @@ vi.mock("react-redux", () => ({
   useSelector: (selector: (state: unknown) => unknown) =>
     selector({ settings: { window: { zoomFactor: 1.2 } } }),
 }));
-vi.mock("./premium/PremiumIndicator", () => ({ PremiumIndicator: () => null }));
 vi.mock("./profile/ProfileSection", () => ({ ProfileSection: () => null }));
 vi.mock("./StagingIndicator", () => ({ StagingIndicator: () => null }));
 vi.mock("./VersionIndicator", () => ({ VersionIndicator: () => null }));

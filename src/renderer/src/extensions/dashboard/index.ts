@@ -43,6 +43,8 @@ function init(context: IExtensionContext): boolean {
     group: "dashboard",
     props: () => ({ dashlets }),
     menuIcon: "dashboard",
+    // AuraForge opens on Games: Vortex's news, tips and setup panels aren't part of it.
+    visible: () => false,
   });
 
   context.registerSettings("Interface", Settings, () => ({ dashlets }), undefined, 1000);
