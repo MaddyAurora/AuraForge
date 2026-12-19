@@ -29,6 +29,35 @@ if (stage === "main") {
             process.exitCode = 1;
         } else console.log("Webpack complete. Warnings:", s.compilation.warnings.length);
     });
+} else if (stage === "styles") {
+    // The interface's Tailwind stylesheet, straight into the app's assets, as tailwind:watch does.
+    // In this process: the guarded job allows no child processes for a build step.
+    const sheets = path.join(root, "src/stylesheets");
+    process.chdir(sheets);
+    process.argv = [
+        process.argv[0],
+        "tailwindcss",
+        "-i",
+        "./tailwind-v4.css",
+        "-o",
+        path.join(main, "build/assets/css/tailwind-v4.css"),
+    ];
+    import(
+        require("node:url").pathToFileURL(
+            // the package exports only package.json, so find its bin beside that
+            path.join(
+                path.dirname(
+                    createRequire(path.join(sheets, "package.json")).resolve(
+                        "@tailwindcss/cli/package.json",
+                    ),
+                ),
+                "dist/index.mjs",
+            ),
+        ).href
+    ).catch((e) => {
+        console.error(e);
+        process.exitCode = 1;
+    });
 } else if (stage === "preload") {
     process.chdir(path.join(root, "src/preload"));
     import("../../src/preload/build.mjs").catch((e) => {
