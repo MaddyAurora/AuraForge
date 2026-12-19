@@ -103,12 +103,43 @@ describe("HistoryDialog", () => {
     await settleTransitions();
   });
 
-  it("disables the revert button for an event that can no longer be reverted", async () => {
+  it("says why an event can no longer be reverted, in place of its button", async () => {
     renderDialog({ stacks: { main: makeStack("invalid") } });
 
-    for (const button of screen.getAllByTestId("history-revert")) {
-      expect(button).toBeDisabled();
+    expect(screen.queryByTestId("history-revert")).toBeNull();
+    for (const reason of screen.getAllByTestId("history-reason")) {
+      expect(reason).toHaveTextContent("Can't undo: changed since");
     }
+
+    await settleTransitions();
+  });
+
+  it("shows several mods enabled at once as one row, undoing them all after a confirmation", async () => {
+    const enable = (id: string, timestamp: number): IHistoryEvent => ({
+      id,
+      type: "mod-enabled",
+      data: { id, name: id, profileId: "p" },
+      gameId: "g",
+      timestamp,
+    });
+    const stack = makeStack();
+    const onReverted = vi.fn();
+    renderDialog({
+      events: [enable("Alpha", 5000), enable("Beta", 5001), enable("Gamma", 5002)],
+      stacks: { main: stack },
+      onReverted,
+    });
+
+    expect(screen.getByTestId("history-batch")).toHaveTextContent(
+      "Enabled 3 mods: Alpha, Beta and 1 more",
+    );
+    await userEvent.click(screen.getByTestId("history-batch-undo"));
+    expect(stack.revert).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByTestId("history-batch-undo"));
+    expect(stack.revert).toHaveBeenCalledTimes(3);
+    expect(onReverted).toHaveBeenCalledTimes(3);
+    expect(await screen.findByTestId("history-batch-result")).toHaveTextContent("Undid 3 of 3.");
 
     await settleTransitions();
   });

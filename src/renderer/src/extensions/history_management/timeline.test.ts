@@ -104,3 +104,44 @@ describe("groupTimeline", () => {
     expect(groups.map((group) => group.recoveryId)).toEqual(["backup-2", undefined, "backup-1"]);
   });
 });
+
+describe("groupTimeline batches", () => {
+  const toggle = (
+    id: string,
+    timestamp: number,
+    type = "mod-enabled",
+    profileId = "p",
+  ): IHistoryEvent => ({
+    id,
+    type,
+    gameId: "g",
+    timestamp,
+    data: { id, name: id, profileId },
+  });
+
+  it("groups the same change to several mods of one profile made within a moment", () => {
+    const groups = groupTimeline([toggle("a", 1000), toggle("b", 1001), toggle("c", 1500)]);
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]).toMatchObject({ batch: true });
+    expect(groups[0].events.map((event) => event.id)).toEqual(["c", "b", "a"]);
+  });
+
+  it("keeps apart changes of another kind, another profile, or far apart in time", () => {
+    const groups = groupTimeline([
+      toggle("a", 1000),
+      toggle("b", 1001, "mod-disabled"),
+      toggle("c", 1002, "mod-disabled", "other"),
+      toggle("d", 9000, "mod-disabled", "other"),
+    ]);
+
+    expect(groups.map((group) => group.events.length)).toEqual([1, 1, 1, 1]);
+  });
+
+  it("never batches a change linked to a backup with one that isn't", () => {
+    const backed = { ...toggle("b", 1001), data: { id: "b", profileId: "p", recoveryId: "r" } };
+    const groups = groupTimeline([toggle("a", 1000), backed]);
+
+    expect(groups.map((group) => group.key)).toEqual(["backup:r", "event:a"]);
+  });
+});

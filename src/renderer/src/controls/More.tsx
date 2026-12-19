@@ -104,7 +104,13 @@ class More extends ComponentEx<IProps, IComponentState> {
           {popover}
         </Overlay>
         <div className="more-link" ref={this.setRef}>
-          <IconButton tooltip="" onClick={this.toggle} icon="details" />
+          {/* AuraForge: named, so it isn't a blank button to a screen reader */}
+          <IconButton
+            tooltip="More about this setting"
+            aria-label="More about this setting"
+            onClick={this.toggle}
+            icon="details"
+          />
         </div>
       </div>
     );

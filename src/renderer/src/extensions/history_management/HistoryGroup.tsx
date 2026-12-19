@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import { unknownToError } from "@vortex/shared";
+import React, { useRef, useState } from "react";
 
+import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
@@ -7,7 +9,7 @@ import modName from "../mod_management/util/modName";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
 import { HistoryItem } from "./HistoryItem";
 import { HistoryRow } from "./HistoryRow";
-import { groupTimeline, type HistoryGroup as Group } from "./timeline";
+import { groupTimeline, type HistoryGroup as Group, MAX_OPERATIONS } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import type { IRecovery } from "./useRecovery";
 
@@ -111,6 +113,148 @@ export function HistoryGroup(props: {
   );
 }
 
+const BATCH_VERBS: Record<string, string> = {
+  "mod-enabled": "Enabled",
+  "mod-disabled": "Disabled",
+  "mod-installed": "Installed",
+};
+
+/** What undoing a batch did: how many changes it undid, and the mods it couldn't. */
+interface IUndoResult {
+  undone: number;
+  skipped: string[];
+}
+
+/**
+ * AuraForge: one History row for the same change made to several mods at once, such as enabling
+ * six: what it did on the left, Undo all on the right. Undo all checks each change before undoing
+ * it, undoes the ones it can in turn, and names any it couldn't; expanding lists each mod with its
+ * own undo.
+ */
+export function BatchGroup(props: {
+  group: Group;
+  stackOf: (event: IHistoryEvent) => string;
+  stacks: Record<string, IHistoryStack>;
+  renderEvent: (event: IHistoryEvent) => React.ReactNode;
+  onReverted: (stack: string, event: IHistoryEvent) => void;
+  onError: (error: Error, stack: string, event: IHistoryEvent) => void;
+}) {
+  const { group, stackOf, stacks, renderEvent, onReverted, onError } = props;
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState<IUndoResult>();
+  const pending = useRef(false);
+  const newest = group.events[0];
+  const nameOf = (event: IHistoryEvent) => String(event.data?.name ?? event.data?.id);
+  // events are newest first; name the mods in the order they were changed
+  const names = [...group.events].reverse().map(nameOf);
+  const title = `${BATCH_VERBS[newest.type] ?? "Changed"} ${group.events.length} mods: ${nameList(names)}`;
+  const stackFor = (event: IHistoryEvent) => stacks[stackOf(event)];
+  const undoable = group.events.filter(
+    (event) => !event.reverted && !event.expired && stackFor(event)?.canRevert(event) === "yes",
+  );
+  const describe =
+    undoable.length > 0 ? stackFor(undoable[0])?.describeRevert(undoable[0]) : undefined;
+
+  const undoAll = async () => {
+    if (pending.current) return;
+    pending.current = true;
+    setBusy(true);
+    const outcome: IUndoResult = { undone: 0, skipped: [] };
+    for (const event of [...group.events].reverse()) {
+      const stack = stackFor(event);
+      if (event.reverted) continue;
+      if (event.expired || stack?.canRevert(event) !== "yes") {
+        outcome.skipped.push(nameOf(event));
+        continue;
+      }
+      try {
+        await stack.revert(event);
+        onReverted(stackOf(event), event);
+        outcome.undone += 1;
+      } catch (error) {
+        outcome.skipped.push(nameOf(event));
+        onError(unknownToError(error), stackOf(event), event);
+      }
+    }
+    pending.current = false;
+    setBusy(false);
+    setConfirm(false);
+    setResult(outcome);
+  };
+
+  let action: React.ReactNode;
+  if (group.events.every((event) => event.reverted)) {
+    action = <span className="text-sm text-neutral-subdued">Reverted</span>;
+  } else if (undoable.length === 0) {
+    action = (
+      <span className="text-sm text-neutral-subdued" data-testid="history-batch-reason">
+        {group.events.some((event) => event.expired)
+          ? `Expired: older than the last ${MAX_OPERATIONS} changes`
+          : "Can't undo: changed since"}
+      </span>
+    );
+  } else {
+    action = (
+      <>
+        {confirm && !busy && (
+          <Button appearance="weak" brand="neutral" size="sm" onClick={() => setConfirm(false)}>
+            Cancel
+          </Button>
+        )}
+        <Button
+          appearance={confirm ? "strong" : "moderate"}
+          brand={confirm ? "primary" : "neutral"}
+          data-testid="history-batch-undo"
+          disabled={busy}
+          size="sm"
+          onClick={() => (confirm ? void undoAll() : setConfirm(true))}
+        >
+          {busy
+            ? "Working…"
+            : confirm
+              ? `Confirm: ${describe ?? "Undo"} for ${undoable.length}`
+              : `Undo all (${undoable.length})`}
+        </Button>
+      </>
+    );
+  }
+
+  return (
+    <HistoryRow
+      action={action}
+      event={newest}
+      testId="history-batch"
+      title={
+        <button
+          aria-expanded={open}
+          className="flex items-center gap-1 text-left hover:text-primary-200"
+          data-testid="history-group-toggle"
+          type="button"
+          onClick={() => setOpen(!open)}
+        >
+          <Icon name={open ? "keyboard_arrow_down" : "chevron_right"} size="sm" />
+          {title}
+        </button>
+      }
+    >
+      {result && (
+        <p className="ml-5 text-sm text-neutral-subdued" data-testid="history-batch-result">
+          {`Undid ${result.undone} of ${result.undone + result.skipped.length}.`}
+          {result.skipped.length > 0 &&
+            ` Couldn't undo ${nameList(result.skipped)}: changed since or expired.`}
+        </p>
+      )}
+      {open && (
+        <div className="ml-5 divide-y divide-stroke-weak overflow-hidden rounded-lg border border-stroke-weak">
+          {group.events.map(renderEvent)}
+        </div>
+      )}
+    </HistoryRow>
+  );
+}
+
 /** A History event and the stack it belongs to. */
 export interface IHistoryEntry {
   key: string;
@@ -189,7 +333,17 @@ export function HistoryRows(props: {
           </h2>
           <div className="divide-y divide-stroke-weak overflow-hidden rounded-xl border border-stroke-weak bg-surface-mid/60">
             {section.groups.map((group) =>
-              group.recoveryId !== undefined ? (
+              group.batch && group.events.length > 1 ? (
+                <BatchGroup
+                  key={group.key}
+                  group={group}
+                  renderEvent={renderEvent}
+                  stackOf={(event) => stackOf.get(event) ?? "mods"}
+                  stacks={stacks}
+                  onError={onError}
+                  onReverted={onReverted}
+                />
+              ) : group.recoveryId !== undefined ? (
                 <HistoryGroup
                   key={group.key}
                   api={api}

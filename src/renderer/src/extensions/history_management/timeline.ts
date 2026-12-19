@@ -85,13 +85,40 @@ export interface HistoryGroup {
   key: string;
   // the backup shared by the group's events; restoring the group restores this backup
   recoveryId?: string;
+  /** AuraForge: several mods enabled, disabled or installed at once, undone together. */
+  batch?: boolean;
   events: IHistoryEvent[];
 }
 
+/** AuraForge: the changes made to several mods at once that History shows as one row. */
+export const BATCH_TYPES = new Set(["mod-enabled", "mod-disabled", "mod-installed"]);
+
+/**
+ * How close together, in ms, the same change to several mods in one profile has to be to count as
+ * one action: a bulk enable records every mod within a moment.
+ */
+export const BATCH_WINDOW = 2000;
+
+const batchesWith = (group: HistoryGroup | undefined, event: IHistoryEvent) => {
+  const last = group?.events.at(-1);
+  return (
+    group !== undefined &&
+    last !== undefined &&
+    group.recoveryId === undefined &&
+    event.data?.recoveryId === undefined &&
+    BATCH_TYPES.has(event.type) &&
+    last.type === event.type &&
+    last.gameId === event.gameId &&
+    last.data?.profileId === event.data?.profileId &&
+    Math.abs((last.timestamp ?? 0) - (event.timestamp ?? 0)) <= BATCH_WINDOW
+  );
+};
+
 /**
  * Collects events into the actions the user took, newest first. Events that share a backup, such
- * as the change, the removals and the backup of one removal of several mods, form one group. Every
- * other event is a group of its own.
+ * as the change, the removals and the backup of one removal of several mods, form one group, and
+ * so does the same change made to several mods of one profile at once. Every other event is a
+ * group of its own.
  */
 export function groupTimeline(events: IHistoryEvent[]): HistoryGroup[] {
   const groups: HistoryGroup[] = [];
@@ -102,6 +129,10 @@ export function groupTimeline(events: IHistoryEvent[]): HistoryGroup[] {
   for (const { event, index } of newest) {
     const recoveryId: string | undefined = event.data?.recoveryId;
     let group = recoveryId !== undefined ? byBackup.get(recoveryId) : undefined;
+    if (group === undefined && batchesWith(groups.at(-1), event)) {
+      group = groups.at(-1)!;
+      group.batch = true;
+    }
     if (group === undefined) {
       group = {
         key: recoveryId !== undefined ? "backup:" + recoveryId : "event:" + (event.id ?? index),

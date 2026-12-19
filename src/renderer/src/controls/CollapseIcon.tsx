@@ -26,7 +26,9 @@ class CollapseIcon extends React.PureComponent<ICollapseIconProps, {}> {
       <IconButton
         className={classes.join(" ")}
         bsStyle={"ghost"}
-        tooltip=""
+        // AuraForge: says what it does to keyboard and screen reader users, and on hover
+        tooltip={visible ? "Hide panel" : "Show panel"}
+        aria-label={visible ? "Hide panel" : "Show panel"}
         icon={`showhide-${iconUp ? "up" : "down"}`}
         onClick={onClick}
       />
