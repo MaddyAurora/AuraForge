@@ -5,7 +5,6 @@ import { makeDownload } from "../../../../test-utils/builders";
 import type { IDownload } from "../../../download_management/types/IDownload";
 import type { IProfileMod } from "../../../profile_management/types/IProfile";
 import type { IMod } from "../../types/IMod";
-import groupMods from "../modGrouping";
 import { type IModsTableDataInput, makeModsTableData } from "./modsTableData";
 
 const gameId = VortexGameId("skyrimse");
@@ -103,7 +102,7 @@ describe("makeModsTableData", () => {
     expect(Object.keys(modsWithState)).toEqual(["a"]);
   });
 
-  it("groups the mods as the classic table does, each group's first as its primary", () => {
+  it("gives each installed version a row of its own", () => {
     const mods = {
       a1: mod("a1", { modId: 1, logicalFileName: "A", version: "1.0.0" }),
       a2: mod("a2", { modId: 1, logicalFileName: "A", version: "2.0.0" }),
@@ -115,14 +114,11 @@ describe("makeModsTableData", () => {
       input({ mods, modState }),
     );
 
-    const expected = groupMods(Object.values(modsWithState), {
-      groupBy: "file",
-      multipleEnabled: false,
-    });
-    expect(groupedMods).toEqual(Object.fromEntries(expected.map((group) => [group[0].id, group])));
-    expect(primaryMods).toEqual(
-      Object.fromEntries(expected.map((group) => [group[0].id, group[0]])),
-    );
+    expect(Object.keys(primaryMods).sort()).toEqual(["a1", "a2", "b", "c"]);
+    for (const id of Object.keys(mods)) {
+      expect(primaryMods[id]).toBe(modsWithState[id]);
+      expect(groupedMods[id]).toEqual([modsWithState[id]]);
+    }
   });
 
   it("gives the same data while nothing it shows changes", () => {

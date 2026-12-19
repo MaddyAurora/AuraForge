@@ -6,7 +6,6 @@ import type { IProfileMod } from "../../../profile_management/types/IProfile";
 import type { IMod } from "../../types/IMod";
 import type { IModWithState } from "../../types/IModProps";
 import { sameItems } from "../keep_same_lists/keepSameLists";
-import groupMods, { type IGroupingOptions } from "../modGrouping";
 
 export interface IModsTableDataInput {
   /** The game whose downloads are listed. */
@@ -29,8 +28,6 @@ export interface IModsTableData {
   /** The version shown of each mod, by its id. */
   primaryMods: { [modId: string]: IModWithState };
 }
-
-const GROUPING: IGroupingOptions = { groupBy: "file", multipleEnabled: false };
 
 /** The versions of a mod are only ever found among those sharing its Nexus mod or collection. */
 const bucketOf = (mod: IModWithState) =>
@@ -158,7 +155,9 @@ export const makeModsTableData = () => {
     for (const [key, bucket] of members) {
       const kept = buckets.get(key);
       const groups =
-        kept && sameItems(kept.members, bucket) ? kept.groups : groupMods(bucket, GROUPING);
+        // AuraForge: each installed version is a row of its own, as the sidebar counts them, rather
+        // than versions of one file sharing a row behind a version dropdown.
+        kept && sameItems(kept.members, bucket) ? kept.groups : bucket.map((mod) => [mod]);
       nextBuckets.set(key, { members: bucket, groups });
       for (const group of groups) {
         groupedMods[group[0].id] = group;
