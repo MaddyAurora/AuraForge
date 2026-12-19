@@ -14,6 +14,7 @@ import ErrorBoundary from "@/controls/ErrorBoundary";
 import type { ITableRowAction } from "@/controls/Table";
 import { knownCategories } from "@/extensions/category_management/selectors";
 import type { IState } from "@/types/IState";
+import { Button } from "@/ui/components/button/Button";
 import { useDisplayOptionsAction } from "@/ui/components/display_options/useDisplayOptionsAction.hook";
 import { DropdownBlock } from "@/ui/components/dropdown/DropdownBlock";
 import { DropdownDivider } from "@/ui/components/dropdown/DropdownDivider";
@@ -569,25 +570,6 @@ export const ModsTableSwitch = ({
     () => filterMods({ mods: tableMods, filters, isEnabled, categories, memberships }),
     [categories, filters, isEnabled, memberships, tableMods],
   );
-  // AuraForge: how many mods each quick filter chip would show, with the other filters as set.
-  const quickFilterCounts = useMemo(
-    () =>
-      Object.fromEntries(
-        MODS_QUICK_FILTERS.map(({ id, status, update }) => [
-          id,
-          Object.keys(
-            filterMods({
-              mods: tableMods,
-              filters: { ...filters, status, update },
-              isEnabled,
-              categories,
-              memberships,
-            }),
-          ).length,
-        ]),
-      ) as Record<IModsQuickFilter["id"], number>,
-    [categories, filters, isEnabled, memberships, tableMods],
-  );
   const [rowCache] = useState(makeModRowCache);
   // oxlint-disable react/exhaustive-deps -- anew as sorted or grouped-by values change
   const rowFor = useCallback(
@@ -627,7 +609,7 @@ export const ModsTableSwitch = ({
     [allGroups, filters, shownGrouping],
   );
 
-  const { search, setSearch, changeSearch, isSearching, shownRows, shownGroups } =
+  const { search, setSearch, changeSearch, isSearching, matches, shownRows, shownGroups } =
     useModsTableSearch({
       rows,
       groups,
@@ -637,6 +619,27 @@ export const ModsTableSwitch = ({
       onSearchStarted: analytics.onSearchStarted,
       textChanges: registered.textChanges,
     });
+
+  // AuraForge: how many mods each quick filter chip would show, with the other filters and the
+  // search as set, so a chip's count is what clicking it shows.
+  const quickFilterCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        MODS_QUICK_FILTERS.map(({ id, status, update }) => {
+          const mods = Object.values(
+            filterMods({
+              mods: tableMods,
+              filters: { ...filters, status, update },
+              isEnabled,
+              categories,
+              memberships,
+            }),
+          );
+          return [id, matches ? mods.filter((mod) => matches(rowFor(mod))).length : mods.length];
+        }),
+      ) as Record<IModsQuickFilter["id"], number>,
+    [categories, filters, isEnabled, matches, memberships, rowFor, tableMods],
+  );
 
   const { focusModId, onModFocused } = useModsTableFocusRequest({
     rows: allRows,
@@ -694,17 +697,57 @@ export const ModsTableSwitch = ({
     </TableSelectionBar>
   );
 
-  /** What shows in place of rows: why the filters or the search left none, or nothing. */
+  /**
+   * What shows in place of rows: why the filters or the search left none, with a button that
+   * clears what's hiding them, or nothing.
+   */
   const emptyState = () => {
-    if (isSearching && rows.length > 0) {
-      return <NoResults icon="search" title={t("modsTable::noResults")} />;
+    // AuraForge: only what's actually hiding mods is named and cleared, so a search that the
+    // filters' own mods don't show leaves the filters alone.
+    const searchHides = isSearching && rows.length > 0;
+    if (!searchHides && !isFiltering && !isSearching) {
+      return false;
+    }
+
+    const hidden = Object.keys(tableMods).length - rows.length;
+    const clear = () => {
+      if (isSearching) {
+        changeSearch("");
+      }
+      if (isFiltering && !searchHides) {
+        showUnselected({ filters: {} });
+      }
+    };
+
+    if (searchHides) {
+      return (
+        <NoResults
+          icon="search"
+          message={t("modsTable::emptySearch", { replace: { search: search.trim() } })}
+          title={t("modsTable::noResults")}
+        >
+          <Button appearance="moderate" brand="neutral" onClick={clear}>
+            {t("modsTable::clearSearch")}
+          </Button>
+        </NoResults>
+      );
     }
 
     if (isFiltering) {
-      return <NoResults icon="filter_list" title={t("modsTable::filters::noResults")} />;
+      return (
+        <NoResults
+          icon="filter_list"
+          message={t("modsTable::emptyFilters", { replace: { hidden } })}
+          title={t("modsTable::filters::noResults")}
+        >
+          <Button appearance="moderate" brand="neutral" onClick={clear}>
+            {t(isSearching ? "modsTable::clearSearchAndFilters" : "modsTable::clearFilters")}
+          </Button>
+        </NoResults>
+      );
     }
 
-    return isSearching && <NoResults icon="search" title={t("modsTable::noResults")} />;
+    return <NoResults icon="search" title={t("modsTable::noResults")} />;
   };
 
   const tableProps = {

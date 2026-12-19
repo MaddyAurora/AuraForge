@@ -1792,8 +1792,9 @@ describe("ModsTableSwitch", () => {
     it("keeps its chip when it's more than a quick filter shows", async () => {
       renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
 
+      // enabled and not installed, which no quick filter shows on its own
       await tickStatus(0);
-      await tickStatus(1);
+      await tickStatus(2);
 
       expect(screen.getByTestId("filter-chip-status")).toBeInTheDocument();
       expect(
@@ -1801,6 +1802,61 @@ describe("ModsTableSwitch", () => {
           .getAllByRole("button", { pressed: true })
           .filter((chip) => chip.dataset.testid?.startsWith("mods-quick-filter-")),
       ).toEqual([]);
+    });
+
+    it("counts only the mods the search shows", async () => {
+      renderSwitch({
+        a: mod("a", "Alpha", true),
+        b: mod("b", "Alphabet", false),
+        c: mod("c", "Gamma", false),
+      });
+
+      await userEvent.type(screen.getByTestId("mods-table-search-input"), "alp");
+
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveTextContent("2");
+      expect(screen.getByTestId("mods-quick-filter-enabled")).toHaveTextContent("1");
+      expect(screen.getByTestId("mods-quick-filter-disabled")).toHaveTextContent("1");
+    });
+
+    it("shows the installed mods, enabled or not, under Installed", async () => {
+      renderSwitch(
+        {
+          a: mod("a", "Alpha", true),
+          b: mod("b", "Beta", false),
+          c: mod("c", "Gamma", false, { state: "downloaded" }),
+        },
+        [],
+        { downloads: { c: { state: "finished" } } },
+      );
+
+      expect(screen.getByTestId("mods-quick-filter-installed")).toHaveTextContent("2");
+      await userEvent.click(screen.getByTestId("mods-quick-filter-installed"));
+
+      expect(shownIds()).toEqual(["a", "b"]);
+    });
+
+    it("says the filters hide every mod, and clears them", async () => {
+      renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", true) });
+
+      await userEvent.click(screen.getByTestId("mods-quick-filter-disabled"));
+
+      expect(screen.getByText("modsTable::emptyFilters")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "modsTable::clearFilters" }));
+
+      expect(shownIds()).toEqual(["a", "b"]);
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("clears only the search when it's the search hiding the filtered mods", async () => {
+      renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
+      await userEvent.click(screen.getByTestId("mods-quick-filter-enabled"));
+      await userEvent.type(screen.getByTestId("mods-table-search-input"), "zzz");
+
+      expect(screen.getByText("modsTable::emptySearch")).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "modsTable::clearSearch" }));
+
+      expect(screen.getByTestId("mods-table-search-input")).toHaveValue("");
+      expect(shownIds()).toEqual(["a"]);
     });
 
     it("counts what each quick filter shows, and shows it in one click", async () => {
@@ -1967,6 +2023,25 @@ describe("ModsTableSwitch", () => {
       await userEvent.click(within(bar()!).getByRole("button", { name: "Deselect all" }));
       expect(bar()).toBeNull();
       expect(bodyRows(screen.getByRole("grid"))[0]).toHaveAttribute("aria-selected", "false");
+    });
+
+    it("selects with Ctrl+A only the mods the filter shows, never the hidden ones", async () => {
+      renderSwitch({
+        a: mod("a", "Alpha", true),
+        b: mod("b", "Beta", false),
+        c: mod("c", "Gamma", false),
+      });
+      const selectedIds = () =>
+        ["a", "b", "c"].filter(
+          (id) => screen.getByTestId(`table-row-${id}`).getAttribute("aria-selected") === "true",
+        );
+
+      await userEvent.click(screen.getByTestId("mods-quick-filter-disabled"));
+      await userEvent.click(screen.getByText("Beta"));
+      await userEvent.keyboard("{Control>}a{/Control}");
+      await userEvent.click(screen.getByTestId("mods-quick-filter-all"));
+
+      expect(selectedIds()).toEqual(["b", "c"]);
     });
 
     it("opens the bar's menu on a right-click on one of the selected mods", async () => {

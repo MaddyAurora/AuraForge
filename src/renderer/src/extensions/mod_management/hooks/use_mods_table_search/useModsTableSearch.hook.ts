@@ -112,6 +112,8 @@ export const useModsTableSearch = ({
     setSearch,
     changeSearch,
     isSearching: matches !== undefined,
+    /** Whether a row shows the search, or undefined while there's nothing searched for. */
+    matches,
     shownRows,
     shownGroups,
   };

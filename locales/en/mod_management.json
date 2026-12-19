@@ -57,6 +57,11 @@
   "modsTable": {
     "label": "Mods",
     "noResults": "No mods match your search",
+    "emptySearch": "None of the mods listed show \"{{search}}\" in a column that's showing.",
+    "emptyFilters": "The filters hide all {{hidden}} mods.",
+    "clearSearch": "Clear search",
+    "clearFilters": "Clear filters",
+    "clearSearchAndFilters": "Clear search and filters",
     "columns": {
       "name": "Name",
       "actions": "Actions",
@@ -357,6 +362,7 @@
   "quickFilters": {
     "label": "Show mods",
     "all": "All",
+    "installed": "Installed",
     "enabled": "Enabled",
     "disabled": "Disabled",
     "updates": "Updates",

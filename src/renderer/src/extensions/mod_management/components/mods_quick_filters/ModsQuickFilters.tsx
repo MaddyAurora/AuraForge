@@ -11,7 +11,7 @@ import type {
 
 /** A one-click filter over the Mods table, and the status and update filters it sets. */
 export interface IModsQuickFilter {
-  id: "all" | "enabled" | "disabled" | "updates" | "uninstalled";
+  id: "all" | "installed" | "enabled" | "disabled" | "updates" | "uninstalled";
   status: ModsTableStatus[];
   update: ModsTableUpdateStatus;
 }
@@ -19,6 +19,7 @@ export interface IModsQuickFilter {
 /** AuraForge: the chips above the Mods table, in order. */
 export const MODS_QUICK_FILTERS: readonly IModsQuickFilter[] = [
   { id: "all", status: [], update: "all" },
+  { id: "installed", status: ["enabled", "disabled"], update: "all" },
   { id: "enabled", status: ["enabled"], update: "all" },
   { id: "disabled", status: ["disabled"], update: "all" },
   { id: "updates", status: [], update: "available" },
@@ -46,7 +47,7 @@ export interface IModsQuickFiltersProps {
 }
 
 /**
- * AuraForge: one row of chips, All, Enabled, Disabled, Updates and Not installed, each with how
+ * AuraForge: one row of chips, All, Installed, Enabled, Disabled, Updates and Not installed, each with how
  * many mods it shows, setting the table's status and update filters in one click. Not installed
  * shows only while there are any, or while it's picked.
  */
@@ -54,6 +55,7 @@ export const ModsQuickFilters = ({ active, counts, onPick }: IModsQuickFiltersPr
   const { t } = useTranslation("mod_management");
   const labels: Record<IModsQuickFilter["id"], string> = {
     all: t("quickFilters::all"),
+    installed: t("quickFilters::installed"),
     enabled: t("quickFilters::enabled"),
     disabled: t("quickFilters::disabled"),
     updates: t("quickFilters::updates"),
