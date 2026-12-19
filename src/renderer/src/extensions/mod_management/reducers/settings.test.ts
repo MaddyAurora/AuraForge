@@ -105,8 +105,8 @@ describe("setBetaModsTable", () => {
     ).toEqual({ ...defaults, betaTable: false });
   });
 
-  it("is off by default", () => {
-    expect(settingsReducer.defaults.betaTable).toBe(false);
+  it("is on by default in AuraForge", () => {
+    expect(settingsReducer.defaults.betaTable).toBe(true);
   });
 });
 
@@ -126,7 +126,7 @@ describe("setModsTablePropertiesOpen", () => {
     ).toEqual({ ...defaults, propertiesOpen: false });
   });
 
-  it("is closed by default", () => {
-    expect(settingsReducer.defaults.propertiesOpen).toBe(false);
+  it("is open by default in AuraForge", () => {
+    expect(settingsReducer.defaults.propertiesOpen).toBe(true);
   });
 });

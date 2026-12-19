@@ -37,6 +37,15 @@ export const setConfirmPurge = safeCreateAction("SET_CONFIRM_PURGE", (confirm: b
 /** Shows the new Mods table, in beta, in place of the classic one. */
 export const setBetaModsTable = safeCreateAction("SET_BETA_MODS_TABLE", (beta: boolean) => beta);
 
+/**
+ * Records which of AuraForge's one-time Mods page defaults a profile has had, so each applies
+ * once and a later choice of the user's is kept.
+ */
+export const setAuraForgeModsDefaults = safeCreateAction(
+  "AURAFORGE_SET_MODS_DEFAULTS",
+  (version: number) => version,
+);
+
 /** Opens or closes the Properties panel beside the new Mods table. */
 export const setModsTablePropertiesOpen = safeCreateAction(
   "SET_MODS_TABLE_PROPERTIES_OPEN",

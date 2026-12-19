@@ -3,6 +3,9 @@ import type { ISettingsMods } from "@/types/IState";
 import { actionsToPartialReducerSpec } from "../../../reducers/builder";
 import * as actions from "../actions/settings";
 
+/** The newest of AuraForge's one-time Mods page defaults; see applyAuraForgeModsDefaults. */
+export const AURAFORGE_MODS_DEFAULTS = 1;
+
 declare module "@/types/IState" {
   interface ISettingsMods {
     /** Whether the Properties panel shows beside the new Mods table. */
@@ -25,8 +28,10 @@ const defaultState: ModsSettingsState = {
   showDropzone: true,
   confirmPurge: true,
   cleanupOnDeploy: false,
-  betaTable: false,
-  propertiesOpen: false,
+  // AuraForge shows the new table, with its Properties panel, from the start.
+  betaTable: true,
+  propertiesOpen: true,
+  auraForgeDefaults: AURAFORGE_MODS_DEFAULTS,
 };
 
 /**
@@ -55,6 +60,7 @@ export const settingsReducer = actionsToPartialReducerSpec<ISettingsMods, typeof
     setCleanupOnDeploy: (state, cleanup) => ({ ...state, cleanupOnDeploy: cleanup }),
     setBetaModsTable: (state, beta) => ({ ...state, betaTable: beta }),
     setModsTablePropertiesOpen: (state, open) => ({ ...state, propertiesOpen: open }),
+    setAuraForgeModsDefaults: (state, version) => ({ ...state, auraForgeDefaults: version }),
   },
   {
     installPath: {

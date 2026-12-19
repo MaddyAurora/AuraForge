@@ -130,6 +130,7 @@ import {
   withActivationLock,
 } from "./util/activationStore";
 import allTypesSupported from "./util/allTypesSupported";
+import { applyAuraForgeModsDefaults } from "./util/auraForgeModsDefaults";
 import { availableModSources } from "./util/available_mod_sources/availableModSources";
 import * as basicInstaller from "./util/basicInstaller";
 import BlacklistSet from "./util/BlacklistSet";
@@ -2419,6 +2420,7 @@ function init(context: IExtensionContext): boolean {
   });
 
   context.once(() => {
+    applyAuraForgeModsDefaults(context.api);
     once(context.api);
 
     Object.assign(context.api.ext, extendApi(context.api, installManager));

@@ -331,6 +331,8 @@ export interface ISettingsMods {
   installerSandbox: boolean;
   /** Whether the Mods page shows the new table, in beta, rather than the classic one. */
   betaTable: boolean;
+  /** The last of AuraForge's one-time Mods page defaults this profile has had; none before. */
+  auraForgeDefaults?: number;
 }
 
 export interface ISettingsNotification {
