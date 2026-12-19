@@ -1,6 +1,7 @@
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
 import { TabBar } from "@/ui/components/tabs/TabBar";
 import { TabButton } from "@/ui/components/tabs/TabButton";
@@ -34,6 +35,11 @@ interface IModPropertiesPanelProps {
   registered: IRegisteredDetails;
   /** Classes for its frame, which the page sizes and places. */
   className?: string;
+  /**
+   * AuraForge: given while it floats over the table as a drawer, closes it, from its close button
+   * or Escape.
+   */
+  onClose?: () => void;
 }
 
 const TABS: ModPropertiesTab[] = ["general", "advanced"];
@@ -48,7 +54,7 @@ const ownsEscape = (target: Element) =>
  * AuraForge: Escape in the panel, outside a field or open menu, hands focus back to the table it
  * sits beside, its selection kept, with the selected row scrolled into view.
  */
-const returnToTable = (event: React.KeyboardEvent<HTMLElement>) => {
+const returnToTable = (event: React.KeyboardEvent<HTMLElement>, onClose?: () => void) => {
   if (
     event.key !== "Escape" ||
     event.defaultPrevented ||
@@ -67,6 +73,7 @@ const returnToTable = (event: React.KeyboardEvent<HTMLElement>) => {
   event.preventDefault();
   table.focus({ preventScroll: true });
   table.querySelector('[role="row"][aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  onClose?.();
 };
 
 /** Its fixed header, its gutter lined up with its scroll area's, with room for focus rings. */
@@ -95,6 +102,7 @@ export const ModPropertiesPanel = ({
   memberships,
   registered,
   className,
+  onClose,
 }: IModPropertiesPanelProps) => {
   const { t } = useTranslation("mod_management");
   const { detailsOnly, values } = registered;
@@ -210,10 +218,23 @@ export const ModPropertiesPanel = ({
   return (
     <aside
       aria-label={t("modsTable::properties::label")}
-      className={joinClasses(["flex min-h-0 flex-col", className])}
+      className={joinClasses(["relative flex min-h-0 flex-col", className])}
       data-testid="mod-properties-panel"
-      onKeyDown={returnToTable}
+      onKeyDown={(event) => returnToTable(event, onClose)}
     >
+      {!!onClose && (
+        <div className="absolute top-0 right-3 z-10">
+          <Button
+            appearance="weak"
+            aria-label={t("modsTable::properties::close")}
+            brand="neutral"
+            data-testid="mod-properties-close"
+            leftIcon="close"
+            size="sm"
+            onClick={onClose}
+          />
+        </div>
+      )}
       <RegisteredModsVersionsProvider versions={versions}>{body()}</RegisteredModsVersionsProvider>
     </aside>
   );

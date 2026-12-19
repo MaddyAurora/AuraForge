@@ -271,8 +271,27 @@
       "showHistory": "Show History",
       "noHistory": "Nothing recorded for this mod yet."
     },
+    "bulkPreview": {
+      "enableTitle": "Enable {{selected}} selected mods?",
+      "disableTitle": "Disable {{selected}} selected mods?",
+      "willEnable": "Will be enabled ({{mods}})",
+      "willDisable": "Will be disabled ({{mods}})",
+      "alreadyEnabled": "Already enabled ({{mods}})",
+      "alreadyDisabled": "Already disabled ({{mods}})",
+      "blocked": "Can't change now ({{mods}})",
+      "notInstalled": "Not installed",
+      "busy": "Busy",
+      "more": "and {{more}} more",
+      "confirmEnable": "Enable {{mods}}",
+      "confirmDisable": "Disable {{mods}}"
+    },
+    "revert": {
+      "title": "Previous version",
+      "backedUp": "Version {{version}} was backed up before this update."
+    },
     "properties": {
       "label": "Properties",
+      "close": "Close properties",
       "general": "General",
       "advanced": "Advanced",
       "toggle": "Properties",

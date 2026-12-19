@@ -21,6 +21,7 @@ import { installPathForGame } from "../../selectors";
 import type { IModWithState } from "../../types/IModProps";
 import { modHasUpdate } from "../../util/mod_has_update/modHasUpdate";
 import { ModRelations } from "./ModRelations";
+import { ModRevertUpdate } from "./ModRevertUpdate";
 
 /** How many of the mod's latest History entries the card lists. */
 export const RECENT_HISTORY = 3;
@@ -209,6 +210,8 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
           {t("modsTable::status::noSource")}
         </Typography>
       )}
+
+      {installed && <ModRevertUpdate gameId={gameId} mod={mod} />}
 
       <ModRelations mod={mod} pathExists={staged === "present"} stagingFolder={stagingFolder} />
 

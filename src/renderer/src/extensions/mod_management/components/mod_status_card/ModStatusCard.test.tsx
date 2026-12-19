@@ -18,6 +18,7 @@ vi.mock("@/contexts", () => ({
   }),
 }));
 vi.mock("@/util/fs", () => ({ statAsync: mocks.stat }));
+vi.mock("./ModRevertUpdate", () => ({ ModRevertUpdate: () => null }));
 vi.mock("../../selectors", () => ({ installPathForGame: () => "C:/staging" }));
 vi.mock("../../../profile_management/selectors", () => ({
   activeGameId: () => "game",

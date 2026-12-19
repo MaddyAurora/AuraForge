@@ -2153,7 +2153,7 @@ describe("ModsTableSwitch", () => {
       expect(reinstall).toHaveBeenCalledWith(["a", "c"]);
     });
 
-    it("shows the bar's switch part on for a mix, and disables them all from it", async () => {
+    it("shows the bar's switch part on for a mix, and enables the rest from it after a preview", async () => {
       const onSetModsEnabled = renderSwitch({
         a: mod("a", "Alpha", true),
         b: mod("b", "Beta", false),
@@ -2163,7 +2163,32 @@ describe("ModsTableSwitch", () => {
       expect(barSwitch()).toHaveAttribute("aria-checked", "mixed");
 
       await userEvent.click(barSwitch());
-      expect(onSetModsEnabled).toHaveBeenCalledWith(["a", "b"], true);
+      expect(onSetModsEnabled).not.toHaveBeenCalled();
+      expect(screen.getByTestId("bulk-preview-eligible")).toHaveTextContent("Beta");
+      expect(screen.getByTestId("bulk-preview-skipped")).toHaveTextContent("Alpha");
+
+      await userEvent.click(
+        screen.getByRole("button", { name: "modsTable::bulkPreview::confirmEnable" }),
+      );
+      expect(onSetModsEnabled).toHaveBeenCalledWith(["b"], true);
+    });
+
+    it("changes nothing when the bulk preview is cancelled", async () => {
+      const onSetModsEnabled = renderSwitch({
+        a: mod("a", "Alpha", false),
+        b: mod("b", "Beta", false, { state: "downloaded" }),
+      });
+
+      await selectWithCtrl("Alpha", "Beta");
+      await userEvent.click(barSwitch());
+      expect(screen.getByTestId("bulk-preview-blocked")).toHaveTextContent(
+        "modsTable::bulkPreview::notInstalled",
+      );
+
+      await userEvent.click(screen.getByRole("button", { name: "modsTable::cancel" }));
+
+      expect(onSetModsEnabled).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("bulk-enable-preview")).toBeNull();
     });
 
     it("shows only the rows' switches while several mods are selected", async () => {
@@ -2619,6 +2644,35 @@ describe("ModsTableSwitch", () => {
 
       expect(document.activeElement).toBe(screen.getByRole("grid").parentElement);
       expect(screen.getByTestId("table-row-a")).toHaveAttribute("aria-selected", "true");
+    });
+
+    it("floats over the table as a drawer on a narrow page, closing from its button", async () => {
+      const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+      try {
+        renderSwitch({ a: mod("a", "Alpha", true) }, undefined, { propertiesOpen: true });
+        await userEvent.click(rowAt(ALPHA));
+
+        expect(screen.getByTestId("mod-properties-slot")).toHaveClass("shadow-2xl");
+        await userEvent.click(screen.getByTestId("mod-properties-close"));
+        slideShut();
+
+        expect(panel()).toBeNull();
+      } finally {
+        width.mockRestore();
+      }
+    });
+
+    it("takes its own room beside the table on a wide page, with no close button", async () => {
+      const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(1400);
+      try {
+        renderSwitch({ a: mod("a", "Alpha", true) }, undefined, { propertiesOpen: true });
+        await userEvent.click(rowAt(ALPHA));
+
+        expect(screen.getByTestId("mod-properties-slot")).not.toHaveClass("shadow-2xl");
+        expect(screen.queryByTestId("mod-properties-close")).toBeNull();
+      } finally {
+        width.mockRestore();
+      }
     });
 
     it("closes from the toolbar's button, and stays closed", async () => {

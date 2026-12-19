@@ -17,7 +17,9 @@ const ref = (id: string) => ({ id });
 
 describe("conflictOutcome", () => {
   it("lets a mod loaded after the other provide the files, by either's rule", () => {
-    expect(conflictOutcome(mod("a", [{ type: "after", reference: ref("b") }]), mod("b"))).toBe("wins");
+    expect(conflictOutcome(mod("a", [{ type: "after", reference: ref("b") }]), mod("b"))).toBe(
+      "wins",
+    );
     expect(conflictOutcome(mod("a", [{ type: "before", reference: ref("b") }]), mod("b"))).toBe(
       "loses",
     );
@@ -36,7 +38,11 @@ describe("conflictOutcome", () => {
 
 describe("modConflicts", () => {
   it("lists unresolved conflicts first, then by name, with how many files each shares", () => {
-    const mods = { a: mod("a", [{ type: "after", reference: ref("c") }]), b: mod("b"), c: mod("c") };
+    const mods = {
+      a: mod("a", [{ type: "after", reference: ref("c") }]),
+      b: mod("b"),
+      c: mod("c"),
+    };
     const rows = modConflicts(
       mods.a,
       [
@@ -53,9 +59,9 @@ describe("modConflicts", () => {
   });
 
   it("names a mod it doesn't have by what the conflict says", () => {
-    expect(modConflicts(mod("a"), [{ otherMod: { id: "gone", name: "Gone" }, files: [] }], {})[0].name).toBe(
-      "Gone",
-    );
+    expect(
+      modConflicts(mod("a"), [{ otherMod: { id: "gone", name: "Gone" }, files: [] }], {})[0].name,
+    ).toBe("Gone");
   });
 });
 

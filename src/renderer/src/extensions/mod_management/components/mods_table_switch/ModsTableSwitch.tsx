@@ -87,6 +87,11 @@ import {
   type IModRow,
   makeModRowCache,
 } from "../../util/mods_table_views/modsTableViews";
+import {
+  BulkEnablePreview,
+  type IBulkEnablePlan,
+  planBulkEnable,
+} from "../bulk_enable_preview/BulkEnablePreview";
 import { CollectionHoverCard } from "../collection_hover_card/CollectionHoverCard";
 import { CollectionRevision } from "../collection_revision/CollectionRevision";
 import { DisableSharedModsModal } from "../disable_shared_mods_modal/DisableSharedModsModal";
@@ -108,6 +113,7 @@ import {
   ModsTableRowActionsContext,
 } from "../mods_table_row_actions/ModsTableRowActions";
 import { ModsTableToolbar } from "../mods_table_toolbar/ModsTableToolbar";
+import { useIsNarrow } from "./useIsNarrow.hook";
 
 interface IModsTableSwitchProps {
   /** The mods, collections among them: the collections head their groups, never rows. */
@@ -244,6 +250,8 @@ export const ModsTableSwitch = ({
   const { changing, setEnabled, isEnabled } = useModsEnabled(onSetModsEnabled);
 
   const enableInstalled = useCallback((ids: string[]) => setEnabled(ids, true), [setEnabled]);
+  // AuraForge: what switching several selected mods would do, shown before it's done.
+  const [bulkPreview, setBulkPreview] = useState<{ enable: boolean; plan: IBulkEnablePlan }>();
   const installMods = useInstallMods(enableInstalled);
   const install = useCallback((modId: string) => void installMods([modId]), [installMods]);
   // Through the table's own Remove, as the row menu's, so a version can't be removed twice: a
@@ -284,6 +292,9 @@ export const ModsTableSwitch = ({
 
   // Where the table's header row starts, under its toolbar: the panel starts level with it.
   const [headerOffset, setHeaderOffset] = useState(0);
+  // AuraForge: on a narrow page the panel floats over the table as a drawer.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const narrow = useIsNarrow(pageRef);
 
   const selectedMods = useStableMods(
     useMemo(() => selectedIds.map((id) => mods[id]), [mods, selectedIds]),
@@ -691,6 +702,19 @@ export const ModsTableSwitch = ({
     return <>{legacy}</>;
   }
 
+  const bulkPreviewModal = bulkPreview && (
+    <BulkEnablePreview
+      enable={bulkPreview.enable}
+      mods={tableMods}
+      plan={bulkPreview.plan}
+      onClose={() => setBulkPreview(undefined)}
+      onConfirm={(ids) => {
+        setBulkPreview(undefined);
+        setEnabled(ids, bulkPreview.enable);
+      }}
+    />
+  );
+
   const footer = multiSelected && (
     <TableSelectionBar count={selectedIds.length} onClear={() => setSelected(new Set())}>
       <Toolbar
@@ -707,7 +731,12 @@ export const ModsTableSwitch = ({
               checked={selectedEnabled === selectedIds.length}
               indeterminate={selectedEnabled > 0 && selectedEnabled < selectedIds.length}
               isLoading={selectedIds.some((id) => changing.has(id))}
-              onChange={(checked) => setEnabled(selectedIds, checked)}
+              onChange={(checked) =>
+                setBulkPreview({
+                  enable: checked,
+                  plan: planBulkEnable(selectedIds, checked, tableMods, isEnabled, changing),
+                })
+              }
             />
           }
         />
@@ -812,7 +841,7 @@ export const ModsTableSwitch = ({
     // Toggles the panel from any row, like the classic table; that row is selected alone first.
     onRowDoubleClick: () => toggleProperties("double_click"),
     onHeaderOffsetChange: setHeaderOffset,
-    asideWidth: showProperties ? PROPERTIES_WIDTH : undefined,
+    asideWidth: showProperties && !narrow ? PROPERTIES_WIDTH : undefined,
     rowMenu: ({ mod, name }: IModRow, close: () => void) =>
       multiSelected ? (
         <>
@@ -872,6 +901,7 @@ export const ModsTableSwitch = ({
     <>
       <div
         className="flex flex-1 items-stretch"
+        ref={pageRef}
         style={
           {
             "--properties-top": `${headerOffset}px`,
@@ -893,6 +923,7 @@ export const ModsTableSwitch = ({
                       "before:absolute before:inset-y-0 before:left-0 before:w-px",
                       "before:bg-[linear-gradient(to_bottom,transparent,var(--color-stroke-weak)_3rem)]",
                       showProperties ? "w-(--properties-width)" : "w-0",
+                      narrow && showProperties && "z-20 shadow-2xl",
                     ])}
                     data-testid="mod-properties-slot"
                     onTransitionEnd={(event) => {
@@ -913,6 +944,7 @@ export const ModsTableSwitch = ({
                           memberships={memberships}
                           mods={selectedMods}
                           registered={registeredDetails}
+                          onClose={narrow ? () => setPropertiesOpen(false) : undefined}
                         />
                       </ErrorBoundary>
                     )}
@@ -934,6 +966,8 @@ export const ModsTableSwitch = ({
         onDisableAll={() => disablePending(false)}
         onKeepShared={() => disablePending(true)}
       />
+
+      {bulkPreviewModal}
     </>
   );
 };
