@@ -32,6 +32,7 @@ The owner chose to deliver the live-test fixes first, ahead of 3.0, on 18 Decemb
 
 - **Deploy button (3.5).** Always on the Mods page header, outside the overflow menu: yellow "Deploy changes" while changes wait or after a purge, green "Deployed" once the game folder matches, and busy with progress while deploying or purging. Automatic deployment is off by default. Vortex keeps only a yes/no flag for pending changes, so the button shows no count yet.
 - **History grouping.** A backed-up removal or update is one History row with Restore all or Revert update on its right, expanding to each mod with its own restore. The Mods page's history window shows the same rows, and its "not Undo" note says what each action puts back. The recovery panel uses real buttons, keeps confirmations beside what they affect and shows Revert update without expanding.
+- **Checked live on 19 December 2026** with Cyberpunk 2077: disabling a mod turned Deploy yellow, pressing it showed progress, then green. The first attempt showed no yellow because the guarded build skipped the stylesheet; `AuraForge.bat` now rebuilds it. The recovery panel and the health check's missing-requirement warning also looked right. Grouped History rows have not been checked live yet.
 - **Not yet.** Enable, disable and install of several mods at once are not grouped, because they don't share a backup. The busy state shows on the button, not the whole row.
 
 ## 3.0 · Capture current behavior and prepare test data
