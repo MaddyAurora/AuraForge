@@ -22,10 +22,10 @@ import {
 } from "@/ui/icon-paths";
 import { joinClasses } from "@/ui/utils/joinClasses";
 
-const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+export const titleCase = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
 
 /** Known stores, keyed by the id `IDiscoveryResult.store` carries. */
-const STORES: Record<string, { icon: IIconSource; label: string }> = {
+export const STORES: Record<string, { icon: IIconSource; label: string }> = {
   epic: { icon: { path: nxmEpicGames }, label: "Epic" },
   gog: { icon: { path: nxmGog }, label: "GOG" },
   origin: { icon: { path: nxmElectronicArts }, label: "Origin" },
@@ -36,6 +36,8 @@ const STORES: Record<string, { icon: IIconSource; label: string }> = {
 
 export interface IGameTileProps {
   className?: string;
+  /** A line under the name, such as how many mods the game has. */
+  details?: ReactNode;
   highlighted?: boolean;
   /** the game's support tier, shown as a small pill */
   supportTier?: Tier;
@@ -57,6 +59,7 @@ export interface IGameTileProps {
  */
 export const GameTile = ({
   className,
+  details,
   highlighted,
   supportTier,
   supportedBy,
@@ -170,6 +173,16 @@ export const GameTile = ({
                 <Typography brand="neutral-on-scrim" className="line-clamp-2 font-semibold">
                   {name}
                 </Typography>
+                {!!details && (
+                  <Typography
+                    appearance="moderate"
+                    as="div"
+                    brand="neutral-on-scrim"
+                    typographyType="body-sm"
+                  >
+                    {details}
+                  </Typography>
+                )}
               </div>
 
               {!!primaryAction &&

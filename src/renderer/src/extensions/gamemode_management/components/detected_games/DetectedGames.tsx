@@ -10,8 +10,6 @@ import { Icon } from "@/ui/components/icon/Icon";
 import { Listing } from "@/ui/components/listing/Listing";
 import { Picker } from "@/ui/components/picker/Picker";
 import { Tooltip } from "@/ui/components/tooltip/Tooltip";
-import { joinClasses } from "@/ui/utils/joinClasses";
-import { activeGameId } from "@/util/selectors";
 
 import { setSortDetected } from "../../actions/settings";
 import { catalogExtensionGameIds } from "../../selectors";
@@ -23,7 +21,6 @@ import {
   type ScanTrigger,
 } from "../../util/games_page_tracker/gamesPageTracker";
 import { GamesGrid } from "../GamesGrid";
-import { GamesList } from "../GamesList";
 import { Section } from "../section/Section";
 
 interface IDetectedGamesProps {
@@ -62,7 +59,6 @@ export const DetectedGames = ({
   filtering,
   games,
   hasAddedGames,
-  onBrowseGameLocation,
   onBrowseSupported,
   onRefreshGameInfo,
 }: IDetectedGamesProps) => {
@@ -74,8 +70,6 @@ export const DetectedGames = ({
   const sortOrder = useSelector(
     (state: IState) => state.settings.gameMode.sortDetected ?? "recentlydetected",
   );
-  const gameMode = useSelector(activeGameId);
-  const layout = useSelector((state: IState) => state.settings.gameMode.pickerLayout || "list");
   // True only while the deep search runs; a quick scan reports through its callback.
   const discoveryRunning = useSelector(
     (state: IState) => state.session.discovery?.running ?? false,
@@ -287,7 +281,7 @@ export const DetectedGames = ({
       return t("We'll show any installed games you haven't added yet here.");
     }
 
-    return t("Installed games you haven't added yet.");
+    return t("Installed games you haven't added yet. Add one to manage its mods.");
   };
 
   return (
@@ -341,14 +335,10 @@ export const DetectedGames = ({
           </div>
         )
       }
-      className={joinClasses({
-        "bg-radial-[63.18%_100%_at_50%_100%] from-primary-500/15 from-13% to-primary-500/1":
-          highlighted,
-      })}
       count={count}
       description={getDescription()}
       testId={highlighted ? "detected-games-lit" : undefined}
-      title={highlighted || quietlyEmpty ? t("New games detected") : t("Games detected")}
+      title={t("Found on this PC")}
     >
       {!quietlyEmpty && (
         <Listing
@@ -359,27 +349,15 @@ export const DetectedGames = ({
           noResultsMessage={emptyState.message}
           noResultsTitle={emptyState.title}
         >
-          {layout === "list" ? (
-            <GamesList
-              section="detected"
-              detectedStores={detectedStores}
-              discoveredGames={discoveredGames}
-              gameMode={gameMode}
-              games={shownGames}
-              source="detected_list"
-              t={t}
-              type="unmanaged"
-              onBrowseGameLocation={onBrowseGameLocation}
-              onRefreshGameInfo={onRefreshGameInfo}
-            />
-          ) : (
-            <GamesGrid
-              detectedStores={detectedStores}
-              games={shownGames}
-              section="detected"
-              onRefreshGameInfo={onRefreshGameInfo}
-            />
-          )}
+          {/* AuraForge: games found but not added are compact rows, so they don't crowd out
+              the ones being managed. */}
+          <GamesGrid
+            detectedStores={detectedStores}
+            games={shownGames}
+            layout="row"
+            section="detected"
+            onRefreshGameInfo={onRefreshGameInfo}
+          />
         </Listing>
       )}
     </Section>

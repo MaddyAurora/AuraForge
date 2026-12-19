@@ -9,6 +9,7 @@ import type { IAvailableExtension } from "@/types/extensions";
 import type { IState } from "@/types/IState";
 import type { IButtonBrand } from "@/ui/components/button/Button";
 import { Button } from "@/ui/components/button/Button";
+import { GameListRow } from "@/ui/components/game_tile/GameListRow";
 import { GameTile } from "@/ui/components/game_tile/GameTile";
 import type { IIconSource } from "@/ui/components/icon/Icon";
 import { activeGameId } from "@/util/selectors";
@@ -40,6 +41,8 @@ export interface IGameCardProps {
   detectedStore?: string;
   /** A tile for a game nothing is registered for carries the catalog's extension for it */
   game: IGameStored & { extension?: IAvailableExtension };
+  /** AuraForge: a poster, or one compact row in a list. */
+  layout?: "tile" | "row";
   section: IGameSection;
   onRefreshGameInfo?: (gameId: string) => PromiseLike<void>;
 }
@@ -49,7 +52,13 @@ export interface IGameCardProps {
  * has to come out of the store — its art, which storefront it came from, the actions
  * extensions registered for it, and the details dialog its menu opens.
  */
-export const GameCard = ({ detectedStore, game, onRefreshGameInfo, section }: IGameCardProps) => {
+export const GameCard = ({
+  detectedStore,
+  game,
+  layout = "tile",
+  onRefreshGameInfo,
+  section,
+}: IGameCardProps) => {
   const { t } = useTranslation();
   const { api } = useMainContext();
   const [detailsOpen, setDetailsOpen] = useState(false);
@@ -75,13 +84,13 @@ export const GameCard = ({ detectedStore, game, onRefreshGameInfo, section }: IG
     (placement: TileActionPlacement, action: string) =>
       tracker.trackTileAction({
         section,
-        layout: "grid",
+        layout: layout === "row" ? "list" : "grid",
         placement,
         action,
         game_id: numericNexusGameId(game.id),
         game_store: store ?? null,
       }),
-    [game.id, section, store, tracker],
+    [game.id, layout, section, store, tracker],
   );
   const reportMenuAction = useCallback(
     (action: string) => reportAction("menu", action),
@@ -127,6 +136,77 @@ export const GameCard = ({ detectedStore, game, onRefreshGameInfo, section }: IG
       runPrimary();
     });
 
+  // AuraForge: an added game says how many mods it has and how many its profile enables.
+  const modCount = useSelector((state: IState) =>
+    section === "added" ? Object.keys(state.persistent.mods?.[game.id] ?? {}).length : 0,
+  );
+  const enabledCount = useSelector((state: IState) => {
+    if (section !== "added") {
+      return 0;
+    }
+    const profileId = state.settings.profiles?.lastActiveProfile?.[game.id];
+    const modState = profileId ? state.persistent.profiles?.[profileId]?.modState : undefined;
+    return Object.keys(state.persistent.mods?.[game.id] ?? {}).filter(
+      (modId) => modState?.[modId]?.enabled,
+    ).length;
+  });
+  // Named rather than `count`, which i18next takes for a plural and these strings have none.
+  const details = section === "added" && (
+    <>
+      <div>
+        {modCount === 0
+          ? t("No mods yet")
+          : t("{{mods}} mods · {{enabled}} enabled", {
+              replace: { mods: modCount, enabled: enabledCount },
+            })}
+      </div>
+      {isActive && <div className="font-semibold text-primary-200">{t("Active now")}</div>}
+    </>
+  );
+
+  const primaryAction = onPrimary && (
+    <Button
+      appearance="strong"
+      brand={action.brand}
+      className={layout === "row" ? undefined : "w-full"}
+      leftIcon={action.icon}
+      size={layout === "row" ? "sm" : undefined}
+      onClick={onPrimary}
+    >
+      {action.label}
+    </Button>
+  );
+
+  const detailsModal = detailsOpen && (
+    <GameDetailsModal
+      isOpen
+      gameId={game.id}
+      gameName={name}
+      onClose={closeDetails}
+      onRefreshGameInfo={onRefreshGameInfo}
+    />
+  );
+
+  if (layout === "row") {
+    return (
+      <>
+        <GameListRow
+          imageUrl={gameArtURL(game)}
+          menu={{ actions: menu, label: t("Game options") }}
+          name={name}
+          primaryAction={primaryAction}
+          store={store}
+          subtitle={
+            game.contributed === undefined
+              ? undefined
+              : t("Game supported by {{name}}", { replace: { name: game.contributed } })
+          }
+        />
+        {detailsModal}
+      </>
+    );
+  }
+
   return (
     <>
       <GameTile
@@ -135,33 +215,14 @@ export const GameCard = ({ detectedStore, game, onRefreshGameInfo, section }: IG
         supportTier={supportTier === Tiers.tier0 ? supportTier : undefined}
         menu={{ actions: menu, label: t("Game options") }}
         name={name}
-        primaryAction={
-          onPrimary && (
-            <Button
-              appearance="strong"
-              brand={action.brand}
-              className="w-full"
-              leftIcon={action.icon}
-              onClick={onPrimary}
-            >
-              {action.label}
-            </Button>
-          )
-        }
+        details={details}
+        primaryAction={primaryAction}
         revealPrimaryAction={action.reveal}
         store={store}
         supportedBy={game.contributed}
       />
 
-      {detailsOpen && (
-        <GameDetailsModal
-          isOpen
-          gameId={game.id}
-          gameName={name}
-          onClose={closeDetails}
-          onRefreshGameInfo={onRefreshGameInfo}
-        />
-      )}
+      {detailsModal}
     </>
   );
 };

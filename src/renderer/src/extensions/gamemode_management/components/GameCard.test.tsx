@@ -14,14 +14,39 @@ const { cardActions, emit, state } = vi.hoisted(() => ({
   emit: vi.fn<(...args: unknown[]) => void>(),
   state: {
     current: {
-      persistent: { profiles: {} as Record<string, { gameId: string }> },
+      persistent: {
+        profiles: {} as Record<
+          string,
+          { gameId: string; modState?: Record<string, { enabled: boolean }> }
+        >,
+        mods: {} as Record<string, Record<string, object>>,
+      },
       settings: {
         gameMode: { discovered: {} },
-        profiles: { activeProfileId: undefined as string | undefined },
+        profiles: {
+          activeProfileId: undefined as string | undefined,
+          lastActiveProfile: {} as Record<string, string>,
+        },
       },
     },
   },
 }));
+
+// Fills in what a string names, so the counts an added game shows can be checked.
+vi.mock("react-i18next", async (importOriginal) => {
+  const t = (
+    key: string,
+    options?: { replace?: Record<string, string | number> } & Record<string, unknown>,
+  ) =>
+    key.replace(/\{\{\s*(\w+)\s*\}\}/g, (match, name: string) => {
+      const value = options?.replace?.[name] ?? options?.[name];
+      return typeof value === "string" || typeof value === "number" ? String(value) : match;
+    });
+  return {
+    ...(await importOriginal<object>()),
+    useTranslation: () => Object.assign([t, undefined, true], { t, i18n: { language: "en" } }),
+  };
+});
 
 vi.mock("@/contexts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -56,8 +81,17 @@ vi.mock("../util/gameArtURL", () => ({ gameArtURL: () => undefined }));
 // How each store reads on the pill is GameTile's to test; this file checks which store
 // the card hands the tile.
 vi.mock("@/ui/components/game_tile/GameTile", () => ({
-  GameTile: ({ primaryAction, store }: { primaryAction?: React.ReactNode; store?: string }) => (
+  GameTile: ({
+    details,
+    primaryAction,
+    store,
+  }: {
+    details?: React.ReactNode;
+    primaryAction?: React.ReactNode;
+    store?: string;
+  }) => (
     <div data-store={store} data-testid="game-tile">
+      <span data-testid="game-tile-details">{details}</span>
       {primaryAction}
     </div>
   ),
@@ -74,6 +108,35 @@ const skyrim: IGameStored = {
 };
 
 describe("GameCard", () => {
+  describe("an added game's details", () => {
+    it("says how many mods it has and how many its profile enables", () => {
+      state.current.persistent.mods = { skyrimse: { a: {}, b: {}, c: {} } };
+      state.current.persistent.profiles = {
+        p1: { gameId: "skyrimse", modState: { a: { enabled: true }, b: { enabled: false } } },
+      };
+      state.current.settings.profiles.lastActiveProfile = { skyrimse: "p1" };
+      render(<GameCard game={skyrim} section="added" />);
+
+      expect(screen.getByTestId("game-tile-details")).toHaveTextContent("3 mods · 1 enabled");
+    });
+
+    it("says it has no mods yet, and is active, when it's the active game", () => {
+      state.current.persistent.mods = {};
+      state.current.persistent.profiles = { p1: { gameId: "skyrimse" } };
+      state.current.settings.profiles.activeProfileId = "p1";
+      render(<GameCard game={skyrim} section="added" />);
+
+      expect(screen.getByTestId("game-tile-details")).toHaveTextContent("No mods yetActive now");
+    });
+
+    it("gives a game that isn't added none", () => {
+      render(<GameCard game={skyrim} section="detected" />);
+
+      expect(screen.getByTestId("game-tile-details")).toBeEmptyDOMElement();
+      expect(screen.queryByText(/enabled/)).toBeNull();
+    });
+  });
+
   beforeEach(() => {
     state.current.settings.gameMode.discovered = {};
     state.current.persistent.profiles = {};

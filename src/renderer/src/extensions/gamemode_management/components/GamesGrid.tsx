@@ -8,6 +8,8 @@ interface IGamesGridProps {
   /** The store each game was detected on, by game id, for cards discovery hasn't labelled. */
   detectedStores?: Record<string, string>;
   games: IGameStored[];
+  /** AuraForge: posters in a grid, or compact rows in one panel. */
+  layout?: "tile" | "row";
   section: IGameSection;
   onRefreshGameInfo: (gameId: string) => PromiseLike<void>;
 }
@@ -15,14 +17,22 @@ interface IGamesGridProps {
 export const GamesGrid = ({
   detectedStores,
   games,
+  layout = "tile",
   section,
   onRefreshGameInfo,
 }: IGamesGridProps) => (
-  <div className="grid-games">
+  <div
+    className={
+      layout === "row"
+        ? "flex flex-col overflow-hidden rounded-xl border border-stroke-weak bg-surface-mid/60"
+        : "grid-games"
+    }
+  >
     {games.map((game) => (
       <GameCard
         detectedStore={detectedStores?.[game.id]}
         game={game}
+        layout={layout}
         key={game.id + "_" + (game.contributed ?? "official")}
         section={section}
         onRefreshGameInfo={onRefreshGameInfo}

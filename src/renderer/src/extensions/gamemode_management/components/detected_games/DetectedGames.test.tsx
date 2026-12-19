@@ -59,19 +59,15 @@ vi.mock("../GamesGrid", () => ({
   GamesGrid: ({
     detectedStores,
     games,
+    layout,
   }: {
     detectedStores?: Record<string, string>;
     games: IGameStored[];
+    layout?: string;
   }) => (
-    <div data-stores={JSON.stringify(detectedStores)} data-testid="games-grid">
+    <div data-layout={layout} data-stores={JSON.stringify(detectedStores)} data-testid="games-grid">
       {games.map((iter) => iter.name).join(",")}
     </div>
-  ),
-}));
-
-vi.mock("../GamesList", () => ({
-  GamesList: ({ games }: { games: IGameStored[] }) => (
-    <div data-testid="games-list">{games.map((iter) => iter.name).join(",")}</div>
   ),
 }));
 
@@ -174,10 +170,10 @@ describe("DetectedGames", () => {
     );
   });
 
-  it("hands them to the list when the layout says so", () => {
-    state.current.settings.gameMode.pickerLayout = "list";
+  it("lists them as compact rows, whatever the layout", () => {
+    state.current.settings.gameMode.pickerLayout = "large";
     renderComponent({ count: "1", games: [game("skyrim")] });
-    expect(screen.getByTestId("games-list")).toHaveTextContent("skyrim");
+    expect(screen.getByTestId("games-grid")).toHaveAttribute("data-layout", "row");
   });
 
   describe("ordering", () => {
@@ -301,7 +297,7 @@ describe("DetectedGames", () => {
     it("reports it in the header and drops the no-results panel", () => {
       renderComponent(quiet);
 
-      expect(screen.getByText("New games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
       expect(
         screen.getByText("We'll show any installed games you haven't added yet here."),
       ).toBeInTheDocument();
@@ -324,7 +320,7 @@ describe("DetectedGames", () => {
 
       expect(screen.getByRole("button", { name: "Cancel scan" })).toBeInTheDocument();
       expect(screen.queryByText("Scanning for installed games...")).not.toBeInTheDocument();
-      expect(screen.getByText("New games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
     });
 
     // A fault is worth a panel even when an empty result isn't.
@@ -340,7 +336,7 @@ describe("DetectedGames", () => {
       renderComponent({ count: "0", games: [], hasAddedGames: false });
 
       expect(screen.getByText("No installed games detected")).toBeInTheDocument();
-      expect(screen.getByText("Games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
     });
   });
 
@@ -412,7 +408,7 @@ describe("DetectedGames", () => {
       renderComponent({ count: "1", games: [game("skyrim")] });
 
       expect(screen.getByTestId("detected-games-lit")).toBeInTheDocument();
-      expect(screen.getByText("New games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
     });
 
     // A scan that reports only what was already on the list leaves the section as it found it.
@@ -427,7 +423,7 @@ describe("DetectedGames", () => {
     it("leaves the section unlit when nothing is detected", () => {
       renderComponent();
 
-      expect(screen.getByText("Games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
       expect(screen.queryByTestId("detected-games-lit")).not.toBeInTheDocument();
     });
 
@@ -438,7 +434,7 @@ describe("DetectedGames", () => {
 
       await userEvent.click(screen.getByRole("button", { name: "Retry scan" }));
 
-      expect(await screen.findByText("Games detected")).toBeInTheDocument();
+      expect(await screen.findByText("Found on this PC")).toBeInTheDocument();
       expect(sendNotification).toHaveBeenCalledWith(
         expect.objectContaining({ message: "No new games found", type: "info" }),
       );
@@ -496,7 +492,7 @@ describe("DetectedGames", () => {
       expect(sendNotification).toHaveBeenCalledWith(
         expect.objectContaining({ message: "No new games found", type: "info" }),
       );
-      expect(screen.getByText("Games detected")).toBeInTheDocument();
+      expect(screen.getByText("Found on this PC")).toBeInTheDocument();
     });
   });
 
@@ -577,7 +573,9 @@ describe("DetectedGames", () => {
       state.current.session.gameMode.detectedGamesStatus = "success";
       rerender();
 
-      expect(screen.getByText("Installed games you haven't added yet.")).toBeInTheDocument();
+      expect(
+        screen.getByText("Installed games you haven't added yet. Add one to manage its mods."),
+      ).toBeInTheDocument();
     });
 
     // Discovery raises its own error notification, and isn't a connection problem.

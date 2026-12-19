@@ -39,12 +39,6 @@ vi.mock("../GamesGrid", () => ({
   ),
 }));
 
-vi.mock("../GamesList", () => ({
-  GamesList: ({ games }: { games: IGameStored[] }) => (
-    <div data-testid="games-list">{games.map((iter) => iter.name).join(",")}</div>
-  ),
-}));
-
 import { AddedGames } from "./AddedGames";
 
 // --- Helpers ---
@@ -90,14 +84,14 @@ describe("AddedGames", () => {
 
   it("renders the games it is given", () => {
     renderComponent({ count: "1", games: [game("skyrim")] });
-    expect(screen.getByText("Added games")).toBeInTheDocument();
+    expect(screen.getByText("Your games")).toBeInTheDocument();
     expect(screen.getByTestId("games-grid")).toHaveTextContent("skyrim");
   });
 
-  it("uses the list when the layout says so", () => {
+  it("shows them as posters even when the layout asks for a list", () => {
     state.current.settings.gameMode.pickerLayout = "list";
     renderComponent({ count: "1", games: [game("skyrim")] });
-    expect(screen.getByTestId("games-list")).toHaveTextContent("skyrim");
+    expect(screen.getByTestId("games-grid")).toHaveTextContent("skyrim");
   });
 
   it("says nothing is managed yet when the list is empty", () => {

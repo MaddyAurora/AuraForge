@@ -10,6 +10,7 @@ import { useFlag } from "@/contexts/FlagsContext";
 import type { IAvailableExtension } from "@/types/extensions";
 import type { IExtensionState } from "@/types/IState";
 import type { IState } from "@/types/IState";
+import { Button } from "@/ui/components/button/Button";
 import { Search } from "@/ui/components/search/Search";
 import { Toolbar } from "@/ui/components/toolbar/Toolbar";
 import type { IToolbarAction } from "@/ui/components/toolbar/ToolbarGroup";
@@ -129,6 +130,8 @@ const GamePicker = ({
   onSetShowHidden,
 }: IProps) => {
   const [currentFilterValue, setCurrentFilterValue] = useState("");
+  // AuraForge: the full list of supported games waits behind Add a game, or a search.
+  const [showSupported, setShowSupported] = useState(false);
 
   // a game the endpoint gave no extension for is only listable when no extension in
   // the catalog provides one, else the supported section keeps its download flow
@@ -402,12 +405,18 @@ const GamePicker = ({
     }
   };
 
+  const openSupported = () => {
+    setShowSupported(true);
+    // once it's drawn, so there's somewhere to scroll to
+    requestAnimationFrame(scrollToSupported);
+  };
+
   return (
     <Page isFullWidth active={active} pageId={pageId} scrollable={false}>
       <PageHeader
         isFullWidth
         pictogramName="game"
-        subtitle={t("Manage games to get started.")}
+        subtitle={t("Pick a game to manage its mods.")}
         title={t("Games")}
       >
         <div className="flex shrink-0 items-center gap-x-2">
@@ -422,22 +431,13 @@ const GamePicker = ({
           <Toolbar>
             <ToolbarGroup actions={toolbarActions} />
           </Toolbar>
+          <Button appearance="strong" brand="primary" leftIcon="add" onClick={openSupported}>
+            {t("Add a game")}
+          </Button>
         </div>
       </PageHeader>
 
       <PageScroll isFullWidth ref={scrollAreaRef}>
-        <DetectedGames
-          count={getTabGameNumber(detectedGameList, filteredDetected)}
-          detectedStores={detectedStores}
-          filtering={!!currentFilterValue}
-          favourites={favouriteGameIds}
-          games={filteredDetected}
-          hasAddedGames={!!managedGameList.length}
-          onBrowseGameLocation={onBrowseGameLocation}
-          onBrowseSupported={scrollToSupported}
-          onRefreshGameInfo={onRefreshGameInfo}
-        />
-
         <AddedGames
           count={getTabGameNumber(managedGameList, filteredManaged)}
           filtering={!!currentFilterValue}
@@ -448,17 +448,31 @@ const GamePicker = ({
           onSortChange={onSetSortManaged}
         />
 
-        <SupportedGames
-          count={getTabGameNumber(supportedGameList, filteredSupported)}
-          filterValue={currentFilterValue}
-          games={filteredSupported}
-          ref={supportedSectionRef}
-          sortOrder={sortUnmanaged}
+        <DetectedGames
+          count={getTabGameNumber(detectedGameList, filteredDetected)}
+          detectedStores={detectedStores}
+          filtering={!!currentFilterValue}
+          favourites={favouriteGameIds}
+          games={filteredDetected}
+          hasAddedGames={!!managedGameList.length}
           onBrowseGameLocation={onBrowseGameLocation}
-          onPageChange={scrollToSupported}
+          onBrowseSupported={openSupported}
           onRefreshGameInfo={onRefreshGameInfo}
-          onSortChange={onSetSortUnmanaged}
         />
+
+        {(showSupported || !!currentFilterValue) && (
+          <SupportedGames
+            count={getTabGameNumber(supportedGameList, filteredSupported)}
+            filterValue={currentFilterValue}
+            games={filteredSupported}
+            ref={supportedSectionRef}
+            sortOrder={sortUnmanaged}
+            onBrowseGameLocation={onBrowseGameLocation}
+            onPageChange={scrollToSupported}
+            onRefreshGameInfo={onRefreshGameInfo}
+            onSortChange={onSetSortUnmanaged}
+          />
+        )}
       </PageScroll>
     </Page>
   );
