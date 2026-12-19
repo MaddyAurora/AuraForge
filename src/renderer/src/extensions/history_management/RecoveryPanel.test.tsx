@@ -166,6 +166,7 @@ it("restores a whole removal at once, showing progress and offering to deploy", 
     expect(screen.queryByTestId("recovery-confirm-restore-all")).toBeNull();
     expect(screen.queryByTestId("recovery-restore-all")).toBeNull();
   });
+  expect(screen.getByTestId("recovery-cache").textContent).toMatch(/All restored/);
 
   expect(await readFile(path.join(staging, "Second", "Second.txt"), "utf8")).toBe("Second");
   const modState = harness.getState().persistent.profiles["profile-1"].modState;

@@ -123,6 +123,7 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
               {record.replacement ? "Update" : "Removal"} ·{" "}
               {record.items.length === 1 ? "1 mod" : `${record.items.length} mods`}{" "}
               {unfinished.has(record.id) && "· Did not finish"}
+              {!waiting && "· All restored"}
             </summary>
             <div className="my-2 flex flex-wrap gap-3">
               <RestoreAllButton api={api} record={record} recovery={recovery} />
