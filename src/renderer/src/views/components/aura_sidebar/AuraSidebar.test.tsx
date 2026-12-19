@@ -98,7 +98,7 @@ describe("AuraSidebar", () => {
     }
     const switcher = screen.getByTestId("aura-game-switcher");
     expect(switcher).toHaveTextContent("Cyberpunk 2077");
-    expect(switcher).toHaveTextContent("Default6 of 8 enabled");
+    expect(switcher).toHaveTextContent("Default6/8 enabled");
   });
 
   it("says which page is showing, for a screen reader as well as by colour", () => {
@@ -150,7 +150,7 @@ describe("AuraSidebar", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /Cyberpunk 2077/ }));
     expect(screen.getByRole("menuitem", { name: /Cyberpunk 2077/ })).toHaveTextContent(
-      "6 of 8 enabled",
+      "6/8 enabled",
     );
     expect(screen.getByRole("menuitem", { name: "Starfield" })).not.toHaveTextContent("enabled");
   });

@@ -88,11 +88,11 @@ const SectionLabel: FC<{ children: string }> = ({ children }) => {
   );
 };
 
-/** "6 of 8 enabled", or nothing for a game without mods. */
+/** "6/8 enabled", short enough for the card at 1,000 mods; nothing for a game without mods. */
 const enabledLabel = (t: (text: string, options?: object) => string, count?: IModCount) =>
   count === undefined
     ? undefined
-    : t("{{enabled}} of {{total}} enabled", {
+    : t("{{enabled}}/{{total}} enabled", {
         replace: { enabled: count.enabled, total: count.total },
       });
 

@@ -1,0 +1,670 @@
+#!/usr/bin/env node
+// AuraForge test data: throwaway profiles, fake game folders and mod archives for checking the
+// interface, plus baseline timings. Everything lives under AuraForgeData/DevTools/Scratch/fixtures
+// and AuraForge runs against an isolated profile there, never the personal one.
+//
+//   node scripts/auraforge-fixtures.mjs create [fixture...]   build the folders (all by default)
+//   node scripts/auraforge-fixtures.mjs run <fixture>         start AuraForge on that fixture
+//   node scripts/auraforge-fixtures.mjs seed <fixture>        put its games and mods into the running app
+//   node scripts/auraforge-fixtures.mjs time <fixture>        measure the baseline in the running app
+//   node scripts/auraforge-fixtures.mjs list                  name the fixtures
+//   node scripts/auraforge-fixtures.mjs clean                 delete every fixture
+//
+// `run` needs a built app (the guarded "B" stages) and no other AuraForge open on the debug port.
+// `seed` and `time` talk to the app over the Chrome DevTools Protocol on 127.0.0.1:9222.
+
+import { spawn, spawnSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SCRATCH = path.join(ROOT, "AuraForgeData", "DevTools", "Scratch");
+const FIXTURES = path.join(SCRATCH, "fixtures");
+const PERSONAL_PROFILE = path.join(ROOT, "AuraForgeData", "Profile");
+const PORT = Number(process.env.AURAFORGE_DEBUG_PORT ?? 9222);
+const CYBERPUNK = "cyberpunk2077";
+
+// --- The fixtures -------------------------------------------------------------------------------
+
+/** A synthetic mod: what the archive holds and how the app should know it. */
+const mod = (id, name, version, extra = {}) => ({ id, name, version, ...extra });
+
+const cyberpunkMods = (count, enabledEvery = 0) =>
+  Array.from({ length: count }, (_, index) => {
+    const n = String(index + 1).padStart(4, "0");
+    return mod(`fixture-mod-${n}`, `Fixture Mod ${n}`, `1.${index % 10}.0`, {
+      enabled: enabledEvery > 0 && index % enabledEvery === 0,
+      category: String((index % 12) + 1),
+    });
+  });
+
+/**
+ * Each fixture names its game (or none), its mods, and anything unusual about it. `archives` are
+ * files to install by hand; `mods` are put straight into the profile by `seed`.
+ */
+const FIXTURE_LIST = {
+  empty: {
+    description: "No managed games: the library's first run.",
+  },
+  "cyberpunk-disabled": {
+    description:
+      "A fake Cyberpunk 2077 with 8 staged mods, none enabled: Mods filters, Deploy states.",
+    game: CYBERPUNK,
+    mods: cyberpunkMods(8),
+  },
+  "cyberpunk-mixed": {
+    description: "A fake Cyberpunk 2077 with 24 mods, every third enabled: filters and counts.",
+    game: CYBERPUNK,
+    mods: cyberpunkMods(24, 3),
+  },
+  "many-versions": {
+    description: "One mod in three versions and a variant: Version column, Revert update.",
+    game: CYBERPUNK,
+    mods: [
+      mod("versions-1.0.0", "Versioned Mod", "1.0.0"),
+      mod("versions-1.1.0", "Versioned Mod", "1.1.0"),
+      mod("versions-2.0.0", "Versioned Mod", "2.0.0", { enabled: true }),
+      mod("versions-2.0.0-lite", "Versioned Mod (Lite)", "2.0.0", { variant: "Lite" }),
+    ],
+    archives: ["1.0.0", "1.1.0", "2.0.0"].map((version) => ({
+      name: `Versioned Mod-${version}.zip`,
+      kind: "zip",
+    })),
+  },
+  "manual-archives": {
+    description: "ZIP and 7z archives with no Nexus data, to install by hand: the Manual source.",
+    game: CYBERPUNK,
+    mods: [],
+    archives: [
+      { name: "Hand Made Mod.zip", kind: "zip" },
+      { name: "Hand Made Mod.7z", kind: "7z" },
+    ],
+  },
+  "unavailable-storage": {
+    description: "Cyberpunk 2077 whose game folder is on a drive letter that isn't there.",
+    game: CYBERPUNK,
+    mods: cyberpunkMods(4, 2),
+    missingDrive: true,
+  },
+  "large-700": {
+    description: "700 synthetic mods: search, scroll and selection timing.",
+    game: CYBERPUNK,
+    mods: cyberpunkMods(700, 4),
+  },
+  "large-1000": {
+    description: "1,000 synthetic mods: search, scroll and selection timing.",
+    game: CYBERPUNK,
+    mods: cyberpunkMods(1000, 4),
+  },
+};
+
+// --- Safety -------------------------------------------------------------------------------------
+
+/** Refuses any path that isn't inside the fixtures folder, so nothing here can reach real data. */
+const inside = (target) => {
+  const resolved = path.resolve(target);
+  const relative = path.relative(FIXTURES, resolved);
+  if (relative === "" || relative.startsWith("..") || path.isAbsolute(relative)) {
+    throw new Error(`Refusing to touch ${resolved}: it isn't inside ${FIXTURES}`);
+  }
+  if (resolved.toLowerCase().startsWith(PERSONAL_PROFILE.toLowerCase())) {
+    throw new Error(`Refusing to touch the personal profile: ${resolved}`);
+  }
+  return resolved;
+};
+
+const fixtureDir = (name) => {
+  if (!(name in FIXTURE_LIST)) {
+    throw new Error(`No fixture "${name}". Try: ${Object.keys(FIXTURE_LIST).join(", ")}`);
+  }
+  return inside(path.join(FIXTURES, name));
+};
+
+const writeFile = (target, contents) => {
+  fs.mkdirSync(path.dirname(inside(target)), { recursive: true });
+  fs.writeFileSync(target, contents);
+};
+
+// --- Archives -----------------------------------------------------------------------------------
+
+/** A ZIP of stored (uncompressed) entries, enough for an installer to read. */
+const zip = (entries) => {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const [name, text] of Object.entries(entries)) {
+    const data = Buffer.from(text);
+    const nameBytes = Buffer.from(name);
+    const crc = zlib.crc32(data);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(20, 4);
+    local.writeUInt32LE(crc, 14);
+    local.writeUInt32LE(data.length, 18);
+    local.writeUInt32LE(data.length, 22);
+    local.writeUInt16LE(nameBytes.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    central.writeUInt16LE(20, 6);
+    central.writeUInt32LE(crc, 16);
+    central.writeUInt32LE(data.length, 20);
+    central.writeUInt32LE(data.length, 24);
+    central.writeUInt16LE(nameBytes.length, 28);
+    central.writeUInt32LE(offset, 42);
+    locals.push(local, nameBytes, data);
+    centrals.push(central, nameBytes);
+    offset += local.length + nameBytes.length + data.length;
+  }
+  const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(Object.keys(entries).length, 8);
+  end.writeUInt16LE(Object.keys(entries).length, 10);
+  end.writeUInt32LE(centralSize, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, ...centrals, end]);
+};
+
+/** The bundled 7-Zip, for a .7z fixture; undefined where there isn't one. */
+const sevenZip = () => {
+  const store = path.join(ROOT, "node_modules", ".pnpm");
+  if (!fs.existsSync(store)) return undefined;
+  const exe = process.platform === "win32" ? "7z.exe" : "7z";
+  for (const entry of fs.readdirSync(store)) {
+    if (!entry.startsWith("7z-bin@")) continue;
+    const candidate = path.join(store, entry, "node_modules", "7z-bin", process.platform, exe);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return undefined;
+};
+
+/** A Cyberpunk-shaped mod: an archive file under archive/pc/mod, as the game reads them. */
+const modFiles = (name) => ({
+  [`archive/pc/mod/${name.replace(/[^A-Za-z0-9]+/g, "_")}.archive`]: `fixture archive for ${name}\n`,
+});
+
+const writeArchive = (dir, archive) => {
+  const target = path.join(dir, "archives", archive.name);
+  const files = modFiles(path.parse(archive.name).name);
+  if (archive.kind === "zip") {
+    writeFile(target, zip(files));
+    return true;
+  }
+  const exe = sevenZip();
+  if (exe === undefined) {
+    console.warn(`  skipped ${archive.name}: no bundled 7-Zip found`);
+    return false;
+  }
+  const staging = path.join(dir, "archives", ".7z-source");
+  for (const [name, text] of Object.entries(files)) writeFile(path.join(staging, name), text);
+  fs.mkdirSync(path.dirname(target), { recursive: true });
+  const result = spawnSync(exe, ["a", "-bso0", "-bsp0", target, "./*"], { cwd: staging });
+  fs.rmSync(inside(staging), { recursive: true, force: true });
+  if (result.status !== 0) throw new Error(`7-Zip failed on ${archive.name}`);
+  return true;
+};
+
+// --- create -------------------------------------------------------------------------------------
+
+/** The Cyberpunk support extension from the personal profile, copied in read-only. */
+const cyberpunkExtension = () => {
+  const plugins = path.join(PERSONAL_PROFILE, "plugins");
+  if (!fs.existsSync(plugins)) return undefined;
+  const name = fs.readdirSync(plugins).find((entry) => /^Cyberpunk 2077 Support/i.test(entry));
+  return name === undefined ? undefined : path.join(plugins, name);
+};
+
+const create = (names) => {
+  const list = names.length > 0 ? names : Object.keys(FIXTURE_LIST);
+  const extension = cyberpunkExtension();
+  for (const name of list) {
+    const fixture = FIXTURE_LIST[name];
+    const dir = fixtureDir(name);
+    fs.rmSync(dir, { recursive: true, force: true });
+    for (const sub of ["appdata", "profile"])
+      fs.mkdirSync(path.join(dir, sub), { recursive: true });
+
+    const seed = { name, description: fixture.description, game: fixture.game, mods: [] };
+
+    if (fixture.game === CYBERPUNK) {
+      if (extension === undefined) {
+        console.warn(
+          `  ${name}: no Cyberpunk 2077 support extension in the personal profile to copy`,
+        );
+      } else {
+        // the game's support comes from a downloaded extension, which an empty profile hasn't got
+        fs.cpSync(extension, path.join(dir, "profile", "plugins", path.basename(extension)), {
+          recursive: true,
+        });
+      }
+      const gameFolder = path.join(dir, "games", "Cyberpunk 2077");
+      writeFile(path.join(gameFolder, "bin", "x64", "Cyberpunk2077.exe"), "");
+      fs.mkdirSync(path.join(gameFolder, "archive", "pc", "mod"), { recursive: true });
+      seed.gamePath = fixture.missingDrive ? missingDrivePath() : gameFolder;
+      seed.staging = path.join(dir, "profile", CYBERPUNK, "mods");
+
+      for (const entry of fixture.mods ?? []) {
+        for (const [file, text] of Object.entries(modFiles(entry.name))) {
+          writeFile(path.join(seed.staging, entry.id, file), text);
+        }
+        seed.mods.push(entry);
+      }
+    }
+
+    const made = (fixture.archives ?? []).filter((archive) => writeArchive(dir, archive));
+    seed.archives = made.map((archive) => path.join(dir, "archives", archive.name));
+
+    writeFile(path.join(dir, "fixture.json"), JSON.stringify(seed, null, 2));
+    console.log(`${name}: ${fixture.description}`);
+  }
+  console.log(`\nFixtures are in ${FIXTURES}`);
+};
+
+/** A path on the first drive letter, from Z back, that this machine doesn't have. */
+const missingDrivePath = () => {
+  if (process.platform !== "win32") return "/nonexistent-auraforge-drive/Cyberpunk 2077";
+  for (let code = "Z".charCodeAt(0); code >= "H".charCodeAt(0); code--) {
+    const drive = `${String.fromCharCode(code)}:\\`;
+    if (!fs.existsSync(drive)) return path.join(drive, "Games", "Cyberpunk 2077");
+  }
+  throw new Error("Every drive letter from H to Z is in use");
+};
+
+// --- run ----------------------------------------------------------------------------------------
+
+const electronExe = () => {
+  const dist = path.join(ROOT, "src", "main", "node_modules", "electron", "dist");
+  return process.platform === "win32"
+    ? path.join(dist, "electron.exe")
+    : process.platform === "darwin"
+      ? path.join(dist, "Electron.app", "Contents", "MacOS", "Electron")
+      : path.join(dist, "electron");
+};
+
+const run = (name) => {
+  const dir = fixtureDir(name);
+  if (!fs.existsSync(path.join(dir, "fixture.json"))) {
+    throw new Error(`Fixture "${name}" isn't built. Run: create ${name}`);
+  }
+  const main = path.join(ROOT, "src", "main");
+  if (!fs.existsSync(path.join(main, "build", "renderer.js"))) {
+    throw new Error("AuraForge isn't built. Run the guarded build stages first.");
+  }
+  // The isolated-profile switch the end-to-end tests use; it works only on an unpackaged build.
+  const env = {
+    ...process.env,
+    VORTEX_E2E: "1",
+    ELECTRON_APPDATA: path.join(dir, "appdata"),
+    ELECTRON_USERDATA: path.join(dir, "profile"),
+  };
+  console.log(`Starting AuraForge on "${name}", debug port ${PORT}. Close the window to stop.`);
+  const child = spawn(electronExe(), [`--remote-debugging-port=${PORT}`, main], {
+    cwd: main,
+    env,
+    stdio: "inherit",
+  });
+  child.on("exit", (code) => {
+    process.exitCode = code ?? 1;
+  });
+};
+
+// --- The running app ----------------------------------------------------------------------------
+
+const connect = async () => {
+  let targets;
+  try {
+    targets = await (await fetch(`http://127.0.0.1:${PORT}/json`)).json();
+  } catch {
+    throw new Error(`No AuraForge on 127.0.0.1:${PORT}. Start one with: run <fixture>`);
+  }
+  const page = targets.find(
+    (target) => target.type === "page" && target.url.includes("index.html"),
+  );
+  if (page === undefined) throw new Error("AuraForge's window isn't open yet");
+  const socket = new WebSocket(page.webSocketDebuggerUrl);
+  const pending = new Map();
+  let id = 0;
+  socket.onmessage = (message) => {
+    const data = JSON.parse(message.data);
+    pending.get(data.id)?.(data);
+    pending.delete(data.id);
+  };
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = reject;
+  });
+  const send = (method, params = {}) =>
+    new Promise((resolve) => {
+      pending.set(++id, resolve);
+      socket.send(JSON.stringify({ id, method, params }));
+    });
+  const evaluate = async (expression) => {
+    const reply = await send("Runtime.evaluate", {
+      expression,
+      returnByValue: true,
+      awaitPromise: true,
+    });
+    if (reply.result?.exceptionDetails) {
+      throw new Error(reply.result.exceptionDetails.exception?.description ?? "evaluation failed");
+    }
+    return reply.result?.result?.value;
+  };
+  return { send, evaluate, close: () => socket.close() };
+};
+
+/** Finds the redux store through a React fiber, as the window holds no handle to it. */
+const FIND_STORE = `(() => {
+  for (const node of document.querySelectorAll("*")) {
+    const key = Object.keys(node).find((name) => name.startsWith("__reactFiber"));
+    if (!key) continue;
+    for (let fiber = node[key]; fiber; fiber = fiber.return) {
+      const store = fiber.memoizedProps?.store;
+      if (store?.getState) return store;
+    }
+  }
+  throw new Error("redux store not found");
+})()`;
+
+/** Waits for the window to finish loading, then refuses an app not running on this fixture. */
+const checkProfile = async (app, dir) => {
+  for (let tries = 0; ; tries++) {
+    try {
+      await app.evaluate(`${FIND_STORE} && true`);
+      break;
+    } catch (error) {
+      if (tries >= 60) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
+  const userData = await app.evaluate(`process.env.ELECTRON_USERDATA ?? ""`);
+  if (path.resolve(userData).toLowerCase() !== path.join(dir, "profile").toLowerCase()) {
+    throw new Error(
+      `The running AuraForge uses ${userData || "another profile"}, not this fixture.`,
+    );
+  }
+};
+
+// --- seed ---------------------------------------------------------------------------------------
+
+const seed = async (name) => {
+  const dir = fixtureDir(name);
+  const data = JSON.parse(fs.readFileSync(path.join(dir, "fixture.json"), "utf8"));
+  if (data.game === undefined) {
+    console.log(`${name} has no game to seed.`);
+    return;
+  }
+  const app = await connect();
+  try {
+    await checkProfile(app, dir);
+    // The app won't use a staging folder without its marker, which names this app instance.
+    if (data.staging !== undefined) {
+      const instance = await app.evaluate(`${FIND_STORE}.getState().app.instanceId`);
+      writeFile(
+        path.join(data.staging, "__vortex_staging_folder"),
+        JSON.stringify({ instance, game: data.game }),
+      );
+    }
+    const profileId = `fixture-${name}`;
+    const now = Date.now();
+    const mods = data.mods.map((entry, index) => ({
+      id: entry.id,
+      state: "installed",
+      type: "",
+      installationPath: entry.id,
+      attributes: {
+        name: entry.name,
+        logicalFileName: entry.name,
+        version: entry.version,
+        installTime: new Date(now - index * 60_000).toISOString(),
+        source: "fixture",
+        category: entry.category,
+        variant: entry.variant,
+      },
+    }));
+    const modState = Object.fromEntries(
+      data.mods.map((entry) => [entry.id, { enabled: entry.enabled === true, enabledTime: now }]),
+    );
+    const result = await app.evaluate(`(async () => {
+      const store = ${FIND_STORE};
+      const gameId = ${JSON.stringify(data.game)};
+      store.dispatch({ type: "ADD_DISCOVERED_GAME", payload: { id: gameId, result: {
+        path: ${JSON.stringify(data.gamePath)}, hidden: false } } });
+      store.dispatch({ type: "SET_PROFILE", payload: { id: ${JSON.stringify(profileId)}, gameId,
+        name: "Fixture", modState: ${JSON.stringify(modState)}, lastActivated: ${now} } });
+      store.dispatch({ type: "ADD_MODS", payload: { gameId, mods: ${JSON.stringify(mods)} } });
+      store.dispatch({ type: "SET_NEXT_PROFILE", payload: { profileId: ${JSON.stringify(profileId)} } });
+      for (let tries = 0; tries < 100; tries++) {
+        if (store.getState().settings.profiles.activeProfileId === ${JSON.stringify(profileId)}) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      const state = store.getState();
+      return { active: state.settings.profiles.activeProfileId,
+        mods: Object.keys(state.persistent.mods[gameId] ?? {}).length };
+    })()`);
+    console.log(
+      result.active === profileId
+        ? `Seeded ${name}: ${result.mods} mods, profile active.`
+        : `Seeded ${name}: ${result.mods} mods, but the profile didn't become active (${result.active}).`,
+    );
+    if (data.archives?.length) {
+      console.log(`Archives to install by hand:\n  ${data.archives.join("\n  ")}`);
+    }
+  } finally {
+    app.close();
+  }
+};
+
+// --- time ---------------------------------------------------------------------------------------
+
+/** Runs in the page: each measure resolves with milliseconds, waiting on what the user would see. */
+const MEASURES = `(() => {
+  const now = () => performance.now();
+  const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+  const until = async (check, limit = 10000) => {
+    const start = now();
+    while (!check()) {
+      if (now() - start > limit) throw new Error("timed out");
+      await frame();
+    }
+    await frame();
+    return now() - start;
+  };
+  const visible = (element) => {
+    if (!element) return false;
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && getComputedStyle(element).visibility !== "hidden";
+  };
+  const sidebar = (label) =>
+    [...document.querySelectorAll("aside button, nav button")].find((b) => b.textContent.trim() === label);
+  // the grid's own box is display: contents, so it's found through the page that's showing
+  const grid = () =>
+    [...document.querySelectorAll('[id^="page-"]')].find(visible)?.querySelector('[role="grid"]');
+  const rows = () => [...(grid()?.querySelectorAll('[role="row"][aria-selected]') ?? [])];
+  const setValue = (input, value) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  return {
+    page: async (label, id) => {
+      const start = now();
+      sidebar(label).click();
+      await until(() => visible(document.getElementById("page-" + id)));
+      return now() - start;
+    },
+    search: async (text) => {
+      // the button toggles the field, so it's pressed only while the field is shut
+      if (!document.querySelector('[data-testid="mods-table-search-input"]')) {
+        document.querySelector('#page-Mods [data-testid="mods-table-search"]')?.click();
+      }
+      await until(() => document.querySelector('[data-testid="mods-table-search-input"]'));
+      const input = document.querySelector('[data-testid="mods-table-search-input"]');
+      const before = grid()?.getAttribute("aria-rowcount");
+      const start = now();
+      setValue(input, text);
+      await until(() => grid()?.getAttribute("aria-rowcount") !== before);
+      const elapsed = now() - start;
+      setValue(input, "");
+      await until(() => grid()?.getAttribute("aria-rowcount") === before);
+      return elapsed;
+    },
+    scroll: async () => {
+      const scroller = [...document.querySelectorAll("*")].find(
+        (element) => element.contains(grid()) && element.scrollHeight > element.clientHeight + 50 &&
+          getComputedStyle(element).overflowY !== "visible",
+      ) ?? grid();
+      const start = now();
+      scroller.scrollTop = scroller.scrollHeight;
+      await frame();
+      await frame();
+      const elapsed = now() - start;
+      scroller.scrollTop = 0;
+      return elapsed;
+    },
+    selectAll: async () => {
+      const header = grid()?.querySelector('[role="columnheader"] [role="checkbox"], [role="columnheader"] input[type="checkbox"]');
+      if (!header) throw new Error("no select-all checkbox");
+      const start = now();
+      header.click();
+      await until(() => rows().length > 0 && rows().every((row) => row.getAttribute("aria-selected") === "true"));
+      const elapsed = now() - start;
+      header.click();
+      return elapsed;
+    },
+    details: async () => {
+      const empty = () => document.body.textContent.includes("Select a mod to see its properties");
+      // a cell takes the click, not the row; a second click on a selected mod unselects it
+      const cell = () => rows()[0]?.querySelectorAll('[role="gridcell"]')[1];
+      if (!empty()) {
+        cell().click();
+        await until(empty);
+      }
+      const start = now();
+      cell().click();
+      await until(() => !empty());
+      const elapsed = now() - start;
+      cell().click();
+      await until(empty);
+      return elapsed;
+    },
+    screen: () => ({ width: innerWidth, height: innerHeight, scale: devicePixelRatio }),
+  };
+})()`;
+
+const median = (values) => {
+  const sorted = [...values].sort((a, b) => a - b);
+  return Math.round(sorted[Math.floor(sorted.length / 2)]);
+};
+
+const time = async (name, rounds = 5) => {
+  const dir = fixtureDir(name);
+  const app = await connect();
+  try {
+    await checkProfile(app, dir);
+    await app.evaluate(`window.__auraforgeMeasures = ${MEASURES}; true`);
+    const measure = async (label, call) => {
+      const values = [];
+      for (let round = 0; round < rounds; round++) {
+        values.push(await app.evaluate(`window.__auraforgeMeasures.${call}`));
+      }
+      // Pages stay loaded once opened, so the first run is the cold one and the rest are warm.
+      return {
+        label,
+        first: Math.round(values[0]),
+        median: median(values.slice(1)),
+        runs: values.map(Math.round),
+      };
+    };
+    const results = [];
+    for (const [label, id] of [
+      ["Games", "Games"],
+      ["History", "auraforge-history"],
+      ["Downloads", "Downloads"],
+      ["Mods", "Mods"],
+    ]) {
+      results.push(
+        await measure(`Open ${label}`, `page(${JSON.stringify(label)}, ${JSON.stringify(id)})`),
+      );
+    }
+    const rowCount = await app.evaluate(
+      `Number(document.querySelector('#page-Mods [role="grid"]')?.getAttribute("aria-rowcount") ?? 0)`,
+    );
+    if (rowCount > 1) {
+      results.push(await measure("Search the mods", `search("Mod 00")`));
+      results.push(await measure("Scroll to the end", "scroll()"));
+      results.push(await measure("Select all", "selectAll()"));
+      results.push(await measure("Open a mod's details", "details()"));
+    }
+    const screen = await app.evaluate("window.__auraforgeMeasures.screen()");
+    const report = {
+      fixture: name,
+      measured: new Date().toISOString(),
+      screen,
+      mods: await app.evaluate(
+        `Object.values(${FIND_STORE}.getState().persistent.mods ?? {}).reduce((sum, mods) => sum + Object.keys(mods).length, 0)`,
+      ),
+      results,
+    };
+    const out = inside(path.join(dir, "timings", `${report.measured.replace(/[:.]/g, "-")}.json`));
+    writeFile(out, JSON.stringify(report, null, 2));
+    console.log(
+      `${name} at ${screen.width}x${screen.height}, scale ${screen.scale}, ${report.mods} mods`,
+    );
+    for (const result of results) {
+      console.log(
+        `  ${result.label.padEnd(22)} first ${String(result.first).padStart(5)} ms, then ${String(result.median).padStart(4)} ms  (${result.runs.join(", ")})`,
+      );
+    }
+    console.log(`Saved ${out}`);
+  } finally {
+    app.close();
+  }
+};
+
+// --- Entry --------------------------------------------------------------------------------------
+
+const [command, ...args] = process.argv.slice(2);
+try {
+  switch (command) {
+    case "create":
+      create(args);
+      break;
+    case "run":
+      run(args[0]);
+      break;
+    case "seed":
+      await seed(args[0]);
+      break;
+    case "time":
+      await time(args[0], Number(args[1] ?? 5));
+      break;
+    case "list":
+      for (const [name, fixture] of Object.entries(FIXTURE_LIST)) {
+        console.log(`${name.padEnd(20)} ${fixture.description}`);
+      }
+      break;
+    case "clean":
+      if (fs.existsSync(FIXTURES)) {
+        for (const entry of fs.readdirSync(FIXTURES)) {
+          fs.rmSync(inside(path.join(FIXTURES, entry)), { recursive: true, force: true });
+        }
+      }
+      console.log("Removed every fixture.");
+      break;
+    default:
+      console.log(
+        fs
+          .readFileSync(fileURLToPath(import.meta.url), "utf8")
+          .split("\n")
+          .slice(1, 13)
+          .join("\n"),
+      );
+      process.exitCode = command === undefined ? 0 : 1;
+  }
+} catch (error) {
+  console.error(error instanceof Error ? error.message : error);
+  process.exitCode = 1;
+}

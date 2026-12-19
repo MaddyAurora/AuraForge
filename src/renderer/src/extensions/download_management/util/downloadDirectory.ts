@@ -191,7 +191,22 @@ export function ensureDownloadsDirectory(api: IExtensionApi): PromiseBB<void> {
           });
       }
 
-      return queryDownloadFolderInvalid(api, err, dirExists, currentDownloadPath).then((result) => {
+      // AuraForge: the portable profile makes its Downloads folder at startup, so a fresh install
+      // finds it there, empty and unmarked. With nothing in it and no downloads known there's
+      // nothing to protect: mark it (below) instead of warning on the very first run.
+      const knowsNoDownloads = Object.keys(state.persistent.downloads.files ?? {}).length === 0;
+      const askOrAccept = (): PromiseBB<IDialogResult> =>
+        dirExists && knowsNoDownloads
+          ? fs
+              .readdirAsync(currentDownloadPath)
+              .then((entries: string[]) =>
+                entries.length === 0
+                  ? ({ action: "Ignore", input: {} } as IDialogResult)
+                  : queryDownloadFolderInvalid(api, err, dirExists, currentDownloadPath),
+              )
+          : queryDownloadFolderInvalid(api, err, dirExists, currentDownloadPath);
+
+      return askOrAccept().then((result) => {
         if (result.action === "Quit Vortex") {
           getApplication().quit(0);
           return PromiseBB.reject(new UserCanceled());

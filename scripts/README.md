@@ -64,6 +64,20 @@ Scripts wired into `package.json` can also be called with `pnpm run <name>`.
 
 ---
 
+## AuraForge test data
+
+- `auraforge-fixtures.mjs` -- throwaway fixtures for checking the interface:
+  an empty library, fake Cyberpunk 2077 folders with staged mods (8, 24, 700
+  and 1,000), one mod in several versions, ZIP and 7z archives to install by
+  hand, and a game on a drive letter that isn't there. `create` builds them
+  under `AuraForgeData/DevTools/Scratch/fixtures`; `run` starts AuraForge on a
+  fixture's own isolated profile with the debug port open; `seed` adds its game
+  and mods; `time` measures opening pages, search, scrolling, select all and a
+  mod's details, saving the results beside the fixture. It refuses any path
+  outside the fixtures folder and any app not running on the fixture's profile.
+
+---
+
 ## TypeScript Editor Support
 
 The `.ts` files in this directory are standalone Node scripts run via
