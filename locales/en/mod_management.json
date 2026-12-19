@@ -164,7 +164,10 @@
       "disableMod": "Disable mod",
       "enableGroup": "Enable all mods in group",
       "disableGroup": "Disable all mods in group",
-      "menu": "{{name}} actions"
+      "menu": "{{name}} actions",
+      "statusEnabled": "Mod enabled",
+      "statusDisabled": "Mod disabled",
+      "statusNotInstalled": "Not installed"
     },
     "cancel": "Cancel",
     "actions": {

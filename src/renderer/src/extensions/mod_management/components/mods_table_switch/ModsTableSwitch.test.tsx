@@ -357,6 +357,24 @@ describe("ModsTableSwitch", () => {
     });
   });
 
+  it("says each mod's status in words beside its switch", () => {
+    renderSwitch(
+      {
+        a: mod("a", "Alpha", true),
+        b: mod("b", "Beta", false),
+        c: mod("c", "Gamma", false, { state: "downloaded" }),
+      },
+      [],
+      { downloads: { c: { state: "finished" } } },
+    );
+
+    expect(screen.getAllByTestId("mod-status-words").map((words) => words.textContent)).toEqual([
+      "modsTable::rowActions::statusEnabled",
+      "modsTable::rowActions::statusDisabled",
+      "modsTable::rowActions::statusNotInstalled",
+    ]);
+  });
+
   it("offers the built-in views, showing all the mods to begin with", () => {
     renderSwitch({ a: mod("a", "Alpha", true) });
 
@@ -429,7 +447,7 @@ describe("ModsTableSwitch", () => {
         "modsTable::columns::name",
         "modsTable::columns::version",
         "modsTable::columns::installTime",
-        "modsTable::columns::actions",
+        "modsTable::columns::status",
       ]);
     });
 
@@ -1198,7 +1216,7 @@ describe("ModsTableSwitch", () => {
         "modsTable::columns::name",
         "modsTable::columns::version",
         "modsTable::columns::installTime",
-        "modsTable::columns::actions",
+        "modsTable::columns::status",
       ]);
     });
 
@@ -1212,7 +1230,7 @@ describe("ModsTableSwitch", () => {
         "modsTable::columns::version",
         "modsTable::columns::collection",
         "modsTable::columns::installTime",
-        "modsTable::columns::actions",
+        "modsTable::columns::status",
       ]);
     });
 
@@ -1267,7 +1285,7 @@ describe("ModsTableSwitch", () => {
           "modsTable::columns::version",
           "Endorsed",
           "modsTable::columns::installTime",
-          "modsTable::columns::actions",
+          "modsTable::columns::status",
         ]);
         expect(screen.getByRole("gridcell", { name: "Undecided" })).toBeInTheDocument();
       });

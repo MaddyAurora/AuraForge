@@ -50,6 +50,8 @@ if (stage === "main") {
     // The window pages, which copy-assets.mjs also copies and the guarded build otherwise skips.
     for (const page of ["index.html", "splash.html"])
         fs.copyFileSync(path.join(root, "src/renderer/src", page), path.join(main, "build", page));
+    // The translations, which copy-assets.mjs also copies.
+    fs.cpSync(path.join(root, "locales"), path.join(main, "build/locales"), { recursive: true });
     process.chdir(sheets);
     process.argv = [
         process.argv[0],

@@ -13,6 +13,7 @@ import { type IToolbarAction, ToolbarGroup } from "@/ui/components/toolbar/Toolb
 import { useToolbarAnalytics } from "@/ui/components/toolbar/useToolbarAnalytics.hook";
 import { TitledTooltip } from "@/ui/components/tooltip/TitledTooltip";
 import { Tooltip } from "@/ui/components/tooltip/Tooltip";
+import { joinClasses } from "@/ui/utils/joinClasses";
 import { activeGameId } from "@/util/selectors";
 
 import { INSTALLING_ACTIVITY } from "../../hooks/use_install_mods/useInstallMods.hook";
@@ -86,8 +87,10 @@ const useRowBusy = (modId: string, modState: IModWithState["state"]): RowBusy | 
   return busy === "gone" ? (before.current ?? "uninstalling") : busy;
 };
 
-// The switch and the menu's button; each pinned action adds a 28px button and an 8px gap.
-const ACTIONS_WIDTH = 78;
+// The switch, its status words and the menu's button; each pinned action adds a 28px button and
+// an 8px gap.
+const STATUS_WORDS_WIDTH = 104;
+const ACTIONS_WIDTH = 78 + STATUS_WORDS_WIDTH + 8;
 export const PINNED_ACTION_WIDTH = 36;
 
 /** The actions column's width, with room for this many pins. */
@@ -168,6 +171,31 @@ export const ModRowActions = memo(
 
     const installDescription = t("modsTable::rowActions::installDescription");
 
+    // Says in words what the switch shows, or what's under way in its place.
+    const statusWords = (
+      <span
+        className={joinClasses([
+          "shrink-0 truncate text-left text-sm",
+          busy === undefined && onInstall === undefined && enabled
+            ? "text-success-strong"
+            : "text-neutral-subdued",
+        ])}
+        data-testid="mod-status-words"
+        key="status"
+        style={{ width: STATUS_WORDS_WIDTH }}
+      >
+        {t(
+          busy !== undefined
+            ? BUSY_LABEL[busy]
+            : onInstall !== undefined
+              ? "modsTable::rowActions::statusNotInstalled"
+              : enabled
+                ? "modsTable::rowActions::statusEnabled"
+                : "modsTable::rowActions::statusDisabled",
+        )}
+      </span>
+    );
+
     // Keyed apart, so the switch gets its own tooltip rather than one a press on Install closed.
     const toggle =
       onInstall === undefined && busy === undefined ? (
@@ -234,6 +262,8 @@ export const ModRowActions = memo(
         >
           {toggle}
 
+          {statusWords}
+
           <span aria-hidden className="w-7 shrink-0" />
         </div>
       );
@@ -247,7 +277,15 @@ export const ModRowActions = memo(
         style={{ width }}
         tracking={tracking}
       >
-        <ToolbarGroup actions={actions} beforeOverflow={toggle} />
+        <ToolbarGroup
+          actions={actions}
+          beforeOverflow={
+            <>
+              {toggle}
+              {statusWords}
+            </>
+          }
+        />
       </Toolbar>
     );
   },

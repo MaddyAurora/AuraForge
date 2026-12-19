@@ -390,7 +390,7 @@ export const ModsTableSwitch = ({
       },
       {
         id: "status",
-        header: t("modsTable::columns::actions"),
+        header: t("modsTable::columns::status"),
         groupLabel: t("modsTable::columns::status"),
         width: actionsWidth(0),
         resizable: false,
@@ -457,7 +457,8 @@ export const ModsTableSwitch = ({
       {
         id: "version",
         header: t("modsTable::columns::version"),
-        width: "160px",
+        // AuraForge: narrow by default, as a version is a short number; wider by dragging.
+        width: "110px",
         // Measured: 3 letters of the versions dropdown, then the changelog and update buttons.
         minWidth: 110,
         isToggleable: true,

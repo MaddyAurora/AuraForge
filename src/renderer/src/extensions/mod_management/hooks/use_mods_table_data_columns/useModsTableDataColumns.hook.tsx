@@ -79,7 +79,8 @@ export const useModsTableDataColumns = (memberships: {
       return {
         id,
         header,
-        width: "140px",
+        // AuraForge: enough for "23 hours ago", leaving room for the status words.
+        width: "120px",
         isToggleable: true,
         sort: (a, b) => (time(a) ?? 0) - (time(b) ?? 0),
         searchText: text,
