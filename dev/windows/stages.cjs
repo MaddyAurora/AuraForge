@@ -100,7 +100,11 @@ if (stage === "main") {
     }
     const child = require("node:child_process").spawn(
         path.join(main, "node_modules/electron/dist/electron.exe"),
-        [main],
+        // AURAFORGE_DEBUG_PORT opens the renderer to local inspection (Chrome DevTools
+        // Protocol, bound to 127.0.0.1), for checking the interface without a dev session.
+        process.env.AURAFORGE_DEBUG_PORT
+            ? [`--remote-debugging-port=${Number(process.env.AURAFORGE_DEBUG_PORT)}`, main]
+            : [main],
         { cwd: main, stdio: "inherit" },
     );
     child.on("exit", (code) => {

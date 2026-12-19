@@ -1308,7 +1308,7 @@ describe("Table with resizable columns", () => {
     expect(onColumnWidthsChange).toHaveBeenCalledWith({ size: undefined });
   });
 
-  it("holds a column that shares what's left at its drawn width, kept with the resize in one change", () => {
+  it("lets a column that shares what's left give up the room a column widens into", () => {
     drawWidths({ name: 500 });
     const onColumnWidthsChange = renderResizable({ columns: COLUMNS });
     const [, sizeHandle] = screen.getAllByRole("separator");
@@ -1316,12 +1316,12 @@ describe("Table with resizable columns", () => {
     fireEvent.pointerDown(sizeHandle, { button: 0, clientX: 100 });
     fireEvent.pointerMove(sizeHandle, { clientX: 120 });
 
-    expect(tracks()).toContain("500px 140px");
+    expect(tracks()).toContain("minmax(280px, 1fr) 140px");
     expect(onColumnWidthsChange).not.toHaveBeenCalled();
 
     fireEvent.pointerUp(sizeHandle, { clientX: 120 });
 
-    expect(onColumnWidthsChange.mock.calls).toEqual([[{ name: 500, size: 140 }]]);
+    expect(onColumnWidthsChange.mock.calls).toEqual([[{ size: 140 }]]);
   });
 
   it("holds nothing while a column is narrower, so the one that shares what's left takes it", () => {
@@ -1332,7 +1332,7 @@ describe("Table with resizable columns", () => {
     fireEvent.pointerDown(sizeHandle, { button: 0, clientX: 100 });
     fireEvent.pointerMove(sizeHandle, { clientX: 150 });
 
-    expect(tracks()).toContain("500px 170px");
+    expect(tracks()).toContain("minmax(280px, 1fr) 170px");
 
     fireEvent.pointerMove(sizeHandle, { clientX: 90 });
 

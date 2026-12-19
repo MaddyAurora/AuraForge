@@ -51,22 +51,26 @@ const GROUP_ROW_HEIGHT = 48;
 const GROUP_ROW_GAP = 4;
 
 /**
- * A resized column's drawn width; the columns sharing what's left that it holds if it widens;
- * and those sharing it that were resized before, kept at least that if it narrows.
+ * A resized column's drawn width, and the columns sharing what's left that were resized before,
+ * kept at least that if it narrows.
  */
 interface ResizeStart {
   from: number;
-  held: { [columnId: string]: number };
   floored: { [columnId: string]: number };
 }
 
-/** The other columns' widths in a resize to `width`: held if it's wider, else kept at least. */
+/**
+ * The other columns' widths in a resize to `width`: as they are if it's wider, so a column that
+ * shares what's left gives it the room, down to its least, before the table runs past the page
+ * (AuraForge: upstream held them at their drawn width, so any widening overflowed); else those
+ * resized before kept at least their width.
+ */
 const othersAt = (
-  { from, held, floored }: ResizeStart,
+  { from, floored }: ResizeStart,
   width: number,
 ): { [columnId: string]: ResizedWidth } =>
   width > from
-    ? held
+    ? {}
     : Object.fromEntries(Object.entries(floored).map(([id, atLeast]) => [id, { atLeast }]));
 
 const isSelectAll = (event: KeyboardEvent) =>
@@ -371,18 +375,6 @@ export const Table = <T, G extends ITableGroup<T> = ITableGroup<T>>({
       (column) => column.id !== resizedId && isResizable(column) && sharesSpace(column),
     );
 
-    const held = Object.fromEntries(
-      sharing.flatMap((column) => {
-        if (columnWidths?.[column.id] !== undefined) {
-          return [];
-        }
-
-        const drawn = drawnWidth(column.id);
-        const width = drawn ? keptWidth(column, drawn) : undefined;
-        return width === undefined ? [] : [[column.id, width]];
-      }),
-    );
-
     const floored = Object.fromEntries(
       sharing.flatMap((column) => {
         const saved = columnWidths?.[column.id];
@@ -390,7 +382,7 @@ export const Table = <T, G extends ITableGroup<T> = ITableGroup<T>>({
       }),
     );
 
-    return { from: drawnWidth(resizedId) ?? 0, held, floored };
+    return { from: drawnWidth(resizedId) ?? 0, floored };
   };
 
   /**
@@ -404,7 +396,7 @@ export const Table = <T, G extends ITableGroup<T> = ITableGroup<T>>({
   ): { [columnId: string]: number | undefined } => {
     const element = tableRef.current;
     if (width > start.from) {
-      return start.held;
+      return {};
     }
     if (!element) {
       return {};
