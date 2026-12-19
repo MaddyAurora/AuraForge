@@ -32,7 +32,7 @@ import local from "@/util/local";
 
 import type { IModWithState } from "../../types/IModProps";
 import { ModRelations } from "./ModRelations";
-import { isAboutMod, ModStatusCard, useStagedFiles } from "./ModStatusCard";
+import { isAboutMod, ModStatusCard, nexusPage, useStagedFiles } from "./ModStatusCard";
 
 vi.stubGlobal("api", { ...window.api, shell: { openUrl: mocks.open } });
 
@@ -99,13 +99,14 @@ describe("ModStatusCard", () => {
     expect(await screen.findByText("modsTable::status::staged_missing")).toBeInTheDocument();
   });
 
-  it("opens the mod's Nexus Mods page in the browser", async () => {
+  it("finds the mod's Nexus Mods page, which its card opens", async () => {
     mocks.stat.mockResolvedValue({});
     renderCard(mod());
+    await screen.findByText("modsTable::status::staged_present");
 
-    await userEvent.click(screen.getByRole("button", { name: "modsTable::status::openOnNexus" }));
-
-    expect(mocks.open).toHaveBeenCalledWith(expect.stringContaining("/somegame/mods/42"));
+    // AuraForge: Open on Nexus Mods moved beside Show description, on the mod's card
+    expect(screen.queryByRole("button", { name: "modsTable::status::openOnNexus" })).toBeNull();
+    expect(nexusPage(mod(), "somegame")).toContain("/somegame/mods/42");
   });
 
   it("offers to install a mod not installed whose archive is in Downloads", async () => {

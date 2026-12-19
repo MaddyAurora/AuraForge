@@ -1,5 +1,6 @@
 import React, { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 
 import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
@@ -10,6 +11,7 @@ import { TabProvider } from "@/ui/components/tabs/Tabs.context";
 import { Typography } from "@/ui/components/typography/Typography";
 import { joinClasses } from "@/ui/utils/joinClasses";
 
+import { activeGameId } from "../../../profile_management/selectors";
 import type {
   IRegisteredDetails,
   ModPropertiesTab,
@@ -24,7 +26,7 @@ import type { IMod } from "../../types/IMod";
 import type { IModWithState } from "../../types/IModProps";
 import { ModPropertiesCard } from "../mod_properties_card/ModPropertiesCard";
 import { ModPropertySection } from "../mod_property_section/ModPropertySection";
-import { ModStatusCard } from "../mod_status_card/ModStatusCard";
+import { ModStatusCard, nexusPage } from "../mod_status_card/ModStatusCard";
 
 interface IModPropertiesPanelProps {
   /** The selected mods, whose properties it works out and shows. */
@@ -105,6 +107,7 @@ export const ModPropertiesPanel = ({
   onClose,
 }: IModPropertiesPanelProps) => {
   const { t } = useTranslation("mod_management");
+  const gameId = useSelector(activeGameId);
   const { detailsOnly, values } = registered;
   // Its extension fields that aren't columns are worked out again as it opens, before they're
   // drawn, as no one heard of a change to their data while it was closed, nor since the table
@@ -200,7 +203,10 @@ export const ModPropertiesPanel = ({
             <TabPanel className="flex flex-col divide-y divide-stroke-weak" id={id} key={id}>
               {id === "general" && !!properties.card && (
                 <div className="pb-4">
-                  <ModPropertiesCard card={properties.card} />
+                  <ModPropertiesCard
+                    card={properties.card}
+                    nexusPage={mods.length === 1 ? nexusPage(mods[0], gameId) : undefined}
+                  />
                 </div>
               )}
 

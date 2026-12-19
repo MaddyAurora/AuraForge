@@ -12,6 +12,8 @@ import { ModStatusBadge } from "../mod_status_badge/ModStatusBadge";
 
 interface IModPropertiesCardProps {
   card: IModPropertiesCard;
+  /** AuraForge: the mod's page on Nexus Mods, opened from beside Show description. */
+  nexusPage?: string;
 }
 
 /**
@@ -22,7 +24,7 @@ interface IModPropertiesCardProps {
  * its row's thumbnail does. The description's images from outside Nexus Mods show as placeholders
  * opening its page, or not at all without one.
  */
-export const ModPropertiesCard = ({ card }: IModPropertiesCardProps) => {
+export const ModPropertiesCard = ({ card, nexusPage }: IModPropertiesCardProps) => {
   const { t } = useTranslation("mod_management");
   const [showDescription, setShowDescription] = useState(false);
 
@@ -54,19 +56,36 @@ export const ModPropertiesCard = ({ card }: IModPropertiesCardProps) => {
           )}
         </div>
 
+        {(!!card.description || !!nexusPage) && (
+          <div className="flex flex-wrap gap-2">
+            {!!card.description && (
+              <Button
+                appearance="subdued"
+                brand="neutral"
+                data-testid="mod-properties-description-toggle"
+                size="sm"
+                onClick={() => setShowDescription(true)}
+              >
+                {t("modsTable::properties::showDescription")}
+              </Button>
+            )}
+            {!!nexusPage && (
+              <Button
+                appearance="subdued"
+                brand="neutral"
+                data-testid="mod-properties-open-nexus"
+                leftIcon="open_in_new"
+                size="sm"
+                onClick={() => window.api.shell.openUrl(nexusPage)}
+              >
+                {t("modsTable::status::openOnNexus")}
+              </Button>
+            )}
+          </div>
+        )}
+
         {!!card.description && (
           <>
-            <Button
-              appearance="subdued"
-              brand="neutral"
-              className="self-start"
-              data-testid="mod-properties-description-toggle"
-              size="sm"
-              onClick={() => setShowDescription(true)}
-            >
-              {t("modsTable::properties::showDescription")}
-            </Button>
-
             <Modal
               isOpen={showDescription}
               size="lg"

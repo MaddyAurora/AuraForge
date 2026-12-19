@@ -79,7 +79,7 @@ const modEvents = (state: IState) =>
     ?.historyStacks?.mods ?? NO_EVENTS;
 
 /** The page on Nexus Mods a mod came from, or undefined for one from elsewhere. */
-const nexusPage = (mod: IModWithState, gameId: string): string | undefined => {
+export const nexusPage = (mod: IModWithState, gameId: string): string | undefined => {
   const { modId, source, downloadGame } = mod.attributes ?? {};
   if (source !== "nexus" || modId === undefined) {
     return undefined;
@@ -190,7 +190,8 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
             {t("modsTable::status::install")}
           </Button>
         )}
-        {!!page && (
+        {/* AuraForge: Open on Nexus Mods sits beside Show description, on the mod's card */}
+        {!!page && !installed && !archiveKept && (
           <Button
             appearance="moderate"
             brand="neutral"
@@ -198,9 +199,7 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
             size="sm"
             onClick={() => window.api.shell.openUrl(page)}
           >
-            {!installed && !archiveKept
-              ? t("modsTable::status::downloadOnNexus")
-              : t("modsTable::status::openOnNexus")}
+            {t("modsTable::status::downloadOnNexus")}
           </Button>
         )}
       </div>

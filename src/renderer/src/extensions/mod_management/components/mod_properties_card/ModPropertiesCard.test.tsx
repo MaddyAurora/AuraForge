@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { Provider } from "react-redux";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { makeModsTableStore } from "@/test-utils/modsTableStore";
 
@@ -99,5 +99,26 @@ describe("ModPropertiesCard", () => {
     renderCard({ name: "SkyUI", isAdult: false });
 
     expect(screen.queryByTestId("mod-properties-description-toggle")).toBeNull();
+  });
+
+  it("opens the mod's Nexus Mods page from beside Show description", async () => {
+    const openUrl = vi.fn();
+    vi.stubGlobal("api", { ...window.api, shell: { ...window.api?.shell, openUrl } });
+    render(
+      <Provider store={makeModsTableStore()}>
+        <ModPropertiesCard
+          card={{ name: "SkyUI", isAdult: false, description: "An interface" }}
+          nexusPage="https://www.nexusmods.com/skyrim/mods/3863"
+        />
+      </Provider>,
+    );
+
+    const toggle = screen.getByTestId("mod-properties-description-toggle");
+    const open = screen.getByTestId("mod-properties-open-nexus");
+    expect(toggle.nextElementSibling).toBe(open);
+
+    await userEvent.click(open);
+    expect(openUrl).toHaveBeenCalledWith("https://www.nexusmods.com/skyrim/mods/3863");
+    vi.unstubAllGlobals();
   });
 });
