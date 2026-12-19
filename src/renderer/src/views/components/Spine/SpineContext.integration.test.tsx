@@ -183,12 +183,11 @@ describe("SpineProvider in the app's store", () => {
     expect(openPage(store)).toBe("Health check");
   });
 
-  // The fallback, not the intent.
-  it("falls back to the game's first page by priority when nothing is remembered", () => {
+  it("falls back to the game's Mods page when nothing is remembered, though Browse sorts first", () => {
     const store = makeStore();
     start(store);
 
-    expect(openPage(store)).toBe("Browse");
+    expect(openPage(store)).toBe("Mods");
   });
 
   it("remembers the page the user opens", () => {
@@ -208,7 +207,7 @@ describe("SpineProvider in the app's store", () => {
     const first = makeStore({ lastPages: { game: "Health check" } });
     const firstRun = start(first);
 
-    expect(openPage(first)).toBe("Browse");
+    expect(openPage(first)).toBe("Mods");
     expect(remembered(first)).toBe("Health check");
 
     firstRun.unmount();
@@ -232,7 +231,7 @@ describe("SpineProvider in the app's store", () => {
     expect(openPage(store)).toBe("generic-loadorder");
   });
 
-  it("opens the first page in a game without the page chosen, and still remembers it", () => {
+  it("opens Mods in a game without the page chosen, and still remembers it", () => {
     const store = makeStore();
     start(store);
     act(() => {
@@ -241,7 +240,7 @@ describe("SpineProvider in the app's store", () => {
 
     act(() => spine.selectGame(OTHER_GAME));
 
-    expect(openPage(store)).toBe("Browse");
+    expect(openPage(store)).toBe("Mods");
     expect(remembered(store)).toBe("gamebryo-plugins");
   });
 });

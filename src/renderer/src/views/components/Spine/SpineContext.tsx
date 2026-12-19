@@ -175,7 +175,10 @@ export const SpineProvider: FC<React.PropsWithChildren<unknown>> = ({
   }, [mainPage, pageGroups, activeGameId]);
 
   const defaultHomePage = homePages[0]?.id;
-  const defaultGamePage = gamePages[0]?.id;
+  // AuraForge: a game opens on its Mods page when nothing else is remembered or can be shown,
+  // not on whatever sorts first (Browse, a web page). The first page stays the fallback for a
+  // game without one.
+  const defaultGamePage = gamePages.find((page) => page.id === "Mods")?.id ?? gamePages[0]?.id;
 
   // Downloads mode shows a single "Downloads" page
   const downloadsPages: IMainPage[] = useMemo(
