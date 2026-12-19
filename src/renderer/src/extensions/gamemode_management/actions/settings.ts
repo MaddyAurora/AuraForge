@@ -83,6 +83,15 @@ export const setPickerLayout = createAction(
   (layout: "list" | "small" | "large") => ({ layout }),
 );
 
+/**
+ * AuraForge: the cover the user picked for a game, as a path inside the user data folder, or
+ * undefined to go back to the game's own art.
+ */
+export const setGameCover = createAction(
+  "AURAFORGE_SET_GAME_COVER",
+  (gameId: VortexGameId, cover: string | undefined) => ({ gameId, cover }),
+);
+
 export const setSortManaged = createAction("SET_SORT_MANAGED", (order: string) => order);
 export const setSortUnmanaged = createAction("SET_SORT_UNMANAGED", (order: string) => order);
 export const setSortDetected = createAction("SET_SORT_DETECTED", (order: string) => order);

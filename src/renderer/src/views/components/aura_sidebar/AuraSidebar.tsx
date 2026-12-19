@@ -5,6 +5,7 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setOpenMainPage } from "@/actions";
 import { usePagesContext, useWindowContext } from "@/contexts";
+import { coverURL, gameCover } from "@/extensions/gamemode_management/util/game_cover/gameCover";
 import { useDeployMods } from "@/extensions/mod_management/hooks/useDeployMods.hook";
 import { activeProfile as activeProfileSelector } from "@/extensions/profile_management/selectors";
 import { Button } from "@/ui/components/button/Button";
@@ -17,7 +18,7 @@ import { MenuButton } from "@/views/layout/menu/components/MenuButton";
 import { ToolsProvider } from "@/views/layout/menu/context/ToolsContext";
 
 import type { IMainPage } from "../../../types/IMainPage";
-import type { IGameStored } from "../../../types/IState";
+import type { IGameStored, IState } from "../../../types/IState";
 import { discovered as discoveredGamesSelector } from "../../../util/selectors";
 import { Notifications } from "../Spine/notifications/Notifications";
 import { useSpineContext } from "../Spine/SpineContext";
@@ -47,7 +48,8 @@ const AuraMark: FC = () => (
 
 const GameCover: FC<{ game: IGameStored; size: string }> = ({ game, size }) => {
   const discovery = useSelector(discoveredGamesSelector)[game.id];
-  const { cacheKey, sources, preferred } = getGameImageUrls(game, discovery);
+  const cover = useSelector((state: IState) => coverURL(gameCover(state, game.id)));
+  const { cacheKey, sources, preferred } = getGameImageUrls(game, discovery, cover);
   const { src, exhausted, onError, onLoad } = useGameImage(cacheKey, sources, preferred);
   const name = formatGameDisplayName(game.name);
 

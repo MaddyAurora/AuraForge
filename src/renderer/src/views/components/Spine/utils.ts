@@ -124,7 +124,14 @@ export interface GameImageUrls {
 export const getGameImageUrls = (
   game: IGameStored,
   discovery: IDiscoveryResult | undefined,
+  cover?: string,
 ): GameImageUrls => {
+  // AuraForge: a cover the user picked comes first, and isn't swapped for a downloaded one.
+  // Its own cache key, so the image cached for the game's own art doesn't stand in for it.
+  if (cover !== undefined) {
+    return { cacheKey: `${game.id}:${cover}`, sources: [cover], preferred: undefined };
+  }
+
   const sources: string[] = [];
   let preferred: string | undefined;
 

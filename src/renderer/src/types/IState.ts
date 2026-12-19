@@ -297,6 +297,11 @@ export interface ISettingsGameMode {
   sortDetected: string;
   /** Show the experimental-support dialog before managing a Tier 0 game. Treated as on unless false. */
   confirmTierZero?: boolean;
+  /**
+   * AuraForge: covers the user picked, by game id, as paths relative to the user data folder so
+   * the portable folder can move. A game without one shows its own art.
+   */
+  covers?: { [gameId: string]: string };
 }
 
 export interface ISettingsDownloads {

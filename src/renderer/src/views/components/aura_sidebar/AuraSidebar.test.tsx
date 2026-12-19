@@ -36,6 +36,10 @@ vi.mock("./useManagedGames", () => ({
     { id: "starfield", name: "Starfield" },
   ],
 }));
+vi.mock("@/extensions/gamemode_management/util/game_cover/gameCover", () => ({
+  gameCover: () => undefined,
+  coverURL: () => undefined,
+}));
 vi.mock("./useModCounts", () => ({
   useModCounts: () => ({ cyberpunk2077: { enabled: 6, total: 8 } }),
 }));

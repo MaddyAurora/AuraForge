@@ -12,12 +12,14 @@ import { Button } from "@/ui/components/button/Button";
 import { GameListRow } from "@/ui/components/game_tile/GameListRow";
 import { GameTile } from "@/ui/components/game_tile/GameTile";
 import type { IIconSource } from "@/ui/components/icon/Icon";
+import type { IMenuAction } from "@/ui/components/popover/popover_menu/PopoverMenu.types";
 import { activeGameId } from "@/util/selectors";
 
 import { useGameCardActions } from "../hooks/use_game_card_actions/useGameCardActions.hook";
 import { Tiers } from "../tiered/types";
 import type { GameSource } from "../types/GameSource";
 import type { IGameStored } from "../types/IGameStored";
+import { chooseGameCover, coverURL, gameCover, resetGameCover } from "../util/game_cover/gameCover";
 import { gameArtURL } from "../util/gameArtURL";
 import {
   createGamesPageTracker,
@@ -115,6 +117,32 @@ export const GameCard = ({
   );
   const name = game.name.replace(/\t/g, " ");
 
+  // AuraForge: an added game can wear a cover the user picked, kept in AuraForge's folder.
+  const coverPath = useSelector((state: IState) =>
+    section === "added" ? gameCover(state, game.id) : undefined,
+  );
+  const imageUrl = gameArtURL(game, coverURL(coverPath));
+  const coverActions: IMenuAction[] =
+    section === "added" && unavailable === undefined
+      ? [
+          {
+            label: t("Choose cover image..."),
+            icon: "image",
+            onClick: () => void chooseGameCover(api, VortexGameId(game.id)),
+          },
+          ...(coverPath === undefined
+            ? []
+            : [
+                {
+                  label: t("Reset cover"),
+                  icon: "restart_alt" as const,
+                  onClick: () => void resetGameCover(api, VortexGameId(game.id)),
+                },
+              ]),
+        ]
+      : [];
+  const menuActions = coverActions.length > 0 ? [...menu, coverActions] : menu;
+
   const actions: Record<
     IGameSection,
     { brand: IButtonBrand; icon?: IIconSource; label: string; reveal: boolean }
@@ -209,8 +237,8 @@ export const GameCard = ({
     return (
       <>
         <GameListRow
-          imageUrl={gameArtURL(game)}
-          menu={{ actions: menu, label: t("Game options") }}
+          imageUrl={imageUrl}
+          menu={{ actions: menuActions, label: t("Game options") }}
           name={name}
           primaryAction={primaryAction}
           store={store}
@@ -230,9 +258,9 @@ export const GameCard = ({
     <>
       <GameTile
         highlighted={section === "detected"}
-        imageUrl={gameArtURL(game)}
+        imageUrl={imageUrl}
         supportTier={supportTier === Tiers.tier0 ? supportTier : undefined}
-        menu={{ actions: menu, label: t("Game options") }}
+        menu={{ actions: menuActions, label: t("Game options") }}
         name={name}
         details={details}
         primaryAction={primaryAction}

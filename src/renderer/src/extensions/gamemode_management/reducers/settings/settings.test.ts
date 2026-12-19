@@ -406,3 +406,28 @@ describe("addDiscoveredTool", () => {
     expect(edited.discovered.gameId1.tools.toolId1.builtIn).toBe(true);
   });
 });
+
+describe("setGameCover", () => {
+  const cyberpunk = VortexGameId("cyberpunk2077");
+
+  it("keeps a picked cover by game, and forgets only that game's on reset", () => {
+    const picked = settingsReducer.reducers.AURAFORGE_SET_GAME_COVER(makeSettings({}), {
+      gameId: cyberpunk,
+      cover: "covers/cyberpunk2077-1.png",
+    });
+    const both = settingsReducer.reducers.AURAFORGE_SET_GAME_COVER(picked, {
+      gameId: VortexGameId("starfield"),
+      cover: "covers/starfield-2.png",
+    });
+    expect(both.covers).toEqual({
+      cyberpunk2077: "covers/cyberpunk2077-1.png",
+      starfield: "covers/starfield-2.png",
+    });
+
+    const reset = settingsReducer.reducers.AURAFORGE_SET_GAME_COVER(both, {
+      gameId: cyberpunk,
+      cover: undefined,
+    });
+    expect(reset.covers).toEqual({ starfield: "covers/starfield-2.png" });
+  });
+});

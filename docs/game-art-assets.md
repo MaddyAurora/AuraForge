@@ -20,13 +20,14 @@ This document explains where game art (logos, tiles, thumbnails) comes from, how
 
 For any game, up to five distinct image sources can be in play. Which ones are available depends on whether the game's support extension is installed and whether the game maps to a Nexus game id.
 
-| Source                         | Origin                                            | Shape / size           | Availability                                                    |
-| ------------------------------ | ------------------------------------------------- | ---------------------- | --------------------------------------------------------------- |
-| **Nexus `tile.jpg`**           | Nexus CDN                                         | 2:3 portrait, 400×600  | remote; needs a numeric Nexus id                                |
-| **Nexus `thumbnail.jpg`**      | Nexus CDN                                         | 1:1 square, 80×80      | remote; needs a numeric Nexus id                                |
-| **Local logo** (`gameart.jpg`) | game extension folder (`extensionPath` + `logo`)  | authored per extension | local file; only when the extension is installed                |
-| **`imageURL`**                 | game support extension **manifest** (`ext.image`) | author-supplied        | remote; used for **uninstalled** extensions (no local logo yet) |
-| **Custom `icon.png`**          | `{userData}/{gameId}/icon.png`                    | user-provided          | local file; only if the user set a custom icon                  |
+| Source                         | Origin                                            | Shape / size           | Availability                                                                          |
+| ------------------------------ | ------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------- |
+| **Nexus `tile.jpg`**           | Nexus CDN                                         | 2:3 portrait, 400×600  | remote; needs a numeric Nexus id                                                      |
+| **Nexus `thumbnail.jpg`**      | Nexus CDN                                         | 1:1 square, 80×80      | remote; needs a numeric Nexus id                                                      |
+| **Local logo** (`gameart.jpg`) | game extension folder (`extensionPath` + `logo`)  | authored per extension | local file; only when the extension is installed                                      |
+| **`imageURL`**                 | game support extension **manifest** (`ext.image`) | author-supplied        | remote; used for **uninstalled** extensions (no local logo yet)                       |
+| **Custom `icon.png`**          | `{userData}/{gameId}/icon.png`                    | user-provided          | local file; only if the user set a custom icon                                        |
+| **AuraForge cover**            | `{userData}/covers/{gameId}-{time}.{ext}`         | user-picked            | local file; set from an added game's ⋯ menu, first on the Games tile and sidebar card |
 
 Notes:
 

@@ -10,8 +10,13 @@ import type { IGameStored } from "../types/IGameStored";
  * the website, and the extension's own logo where there isn't.
  *
  * Returns something an `<img>` can load, so a local path comes back as a file URL.
+ *
+ * AuraForge: a cover the user picked (a file URL, see `coverURL`) wins over all of it.
  */
-export const gameArtURL = (game: IGameStored): string | undefined => {
+export const gameArtURL = (game: IGameStored, cover?: string): string | undefined => {
+  if (cover !== undefined) {
+    return cover;
+  }
   const logoPath =
     gameTileImageURL(game) ??
     (game.extensionPath !== undefined && game.logo !== undefined

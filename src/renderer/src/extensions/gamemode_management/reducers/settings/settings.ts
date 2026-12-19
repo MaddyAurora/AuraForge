@@ -185,4 +185,13 @@ export const settingsReducer = actionsToReducerSpec(defaultState, actions, {
   setSortUnmanaged: (state, payload) => ({ ...state, sortUnmanaged: payload }),
   setSortDetected: (state, payload) => ({ ...state, sortDetected: payload }),
   setConfirmTierZero: (state, payload) => ({ ...state, confirmTierZero: payload }),
+  setGameCover: (state, payload) => {
+    const covers = { ...state.covers };
+    if (payload.cover === undefined) {
+      delete covers[payload.gameId];
+    } else {
+      covers[payload.gameId] = payload.cover;
+    }
+    return { ...state, covers };
+  },
 });
