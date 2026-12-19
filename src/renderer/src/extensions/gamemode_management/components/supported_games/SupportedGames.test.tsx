@@ -92,6 +92,23 @@ describe("SupportedGames", () => {
     state.current = baseState();
   });
 
+  describe("its own search", () => {
+    it("hands what's typed back to the caller", async () => {
+      const onFilterChange = vi.fn<(value: string) => void>();
+      renderComponent({ count: "2", games: games(2), onFilterChange });
+
+      await userEvent.type(screen.getByPlaceholderText("Search all supported games..."), "s");
+
+      expect(onFilterChange).toHaveBeenCalledWith("s");
+    });
+
+    it("has none when the caller doesn't take one", () => {
+      renderComponent({ count: "2", games: games(2) });
+
+      expect(screen.queryByPlaceholderText("Search all supported games...")).toBeNull();
+    });
+  });
+
   it("renders the section and its games", () => {
     renderComponent({ count: "2", games: games(2) });
     expect(screen.getByText("All supported games")).toBeInTheDocument();

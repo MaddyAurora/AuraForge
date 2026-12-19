@@ -7,6 +7,7 @@ import type { IState } from "@/types/IState";
 import { Listing } from "@/ui/components/listing/Listing";
 import { Pagination } from "@/ui/components/pagination/Pagination";
 import { Picker } from "@/ui/components/picker/Picker";
+import { Search } from "@/ui/components/search/Search";
 import { activeGameId } from "@/util/selectors";
 
 import type { IGameStored } from "../../types/IGameStored";
@@ -25,6 +26,8 @@ interface ISupportedGamesProps {
   filterValue: string;
   sortOrder: string;
   onBrowseGameLocation: (gameId: string) => PromiseLike<void>;
+  /** AuraForge: takes what's typed in the section's own search; unset, it has none. */
+  onFilterChange?: (value: string) => void;
   onPageChange: () => void;
   onRefreshGameInfo: (gameId: string) => PromiseLike<void>;
   onSortChange: (order: string) => void;
@@ -39,6 +42,7 @@ export const SupportedGames = forwardRef<HTMLDivElement, ISupportedGamesProps>(
       games,
       sortOrder,
       onBrowseGameLocation,
+      onFilterChange,
       onPageChange,
       onRefreshGameInfo,
       onSortChange,
@@ -66,23 +70,32 @@ export const SupportedGames = forwardRef<HTMLDivElement, ISupportedGamesProps>(
     return (
       <Section
         actions={
-          <Picker
-            button={{ appearance: "subdued", size: "sm" }}
-            options={[
-              { label: t("Most Popular"), value: "popular" },
-              { label: t("Name A-Z"), value: "alphabetical" },
-              { label: t("Most Recent"), value: "recent" },
-            ]}
-            value={sortOrder}
-            onChange={(value) => {
-              // the picker also answers a re-pick of the current order
-              if (value === sortOrder) {
-                return;
-              }
-              onSortChange(value);
-              tracker.trackSortChanged({ section: "supported", sort: value });
-            }}
-          />
+          <div className="flex items-center gap-x-2">
+            {!!onFilterChange && (
+              <Search
+                placeholder={t("Search all supported games...")}
+                value={filterValue}
+                onChange={onFilterChange}
+              />
+            )}
+            <Picker
+              button={{ appearance: "subdued", size: "sm" }}
+              options={[
+                { label: t("Most Popular"), value: "popular" },
+                { label: t("Name A-Z"), value: "alphabetical" },
+                { label: t("Most Recent"), value: "recent" },
+              ]}
+              value={sortOrder}
+              onChange={(value) => {
+                // the picker also answers a re-pick of the current order
+                if (value === sortOrder) {
+                  return;
+                }
+                onSortChange(value);
+                tracker.trackSortChanged({ section: "supported", sort: value });
+              }}
+            />
+          </div>
         }
         count={count}
         description={t("Game not detected? Add your game manually.")}

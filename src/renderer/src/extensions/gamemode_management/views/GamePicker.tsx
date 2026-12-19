@@ -130,6 +130,9 @@ const GamePicker = ({
   onSetShowHidden,
 }: IProps) => {
   const [currentFilterValue, setCurrentFilterValue] = useState("");
+  // AuraForge: the supported games have a search of their own; the page's searches only the
+  // games installed here, the ones added and the ones found.
+  const [supportedFilterValue, setSupportedFilterValue] = useState("");
   // AuraForge: the full list of supported games waits behind Add a game, or a search.
   const [showSupported, setShowSupported] = useState(false);
 
@@ -180,11 +183,17 @@ const GamePicker = ({
     [],
   );
 
-  const getTabGameNumber = (unfiltered: IGameStored[], filtered: IGameStored[]): string =>
-    currentFilterValue ? `${filtered.length}/${unfiltered.length}` : `${unfiltered.length}`;
+  const getTabGameNumber = (
+    unfiltered: IGameStored[],
+    filtered: IGameStored[],
+    filter = currentFilterValue,
+  ): string => (filter ? `${filtered.length}/${unfiltered.length}` : `${unfiltered.length}`);
 
-  const applyGameFilter = (game: IGameStored): boolean =>
-    !currentFilterValue || game.name?.toLowerCase().includes(currentFilterValue.toLowerCase());
+  const matches =
+    (filter: string) =>
+    (game: IGameStored): boolean =>
+      !filter || game.name?.toLowerCase().includes(filter.toLowerCase());
+  const applyGameFilter = matches(currentFilterValue);
 
   const lookupName = (input: string): string => {
     if (nameLookupRef.current[input] === undefined) {
@@ -249,7 +258,7 @@ const GamePicker = ({
   // TODO: lots of computation and it doesn't actually change except through discovery
   //   or when adding a profile
   const displayedGames: IGameStored[] =
-    showHidden || !!currentFilterValue
+    showHidden || !!currentFilterValue || !!supportedFilterValue
       ? knownGames
       : knownGames.filter((game: IGameStored) => !(discoveredGames[game.id]?.hidden ?? false));
 
@@ -373,7 +382,9 @@ const GamePicker = ({
   const filteredManaged = managedGameList.filter(applyGameFilter).sort(sortBy(sortManaged));
   // The section owns its own sort control, so the input is only filtered here.
   const filteredDetected = detectedGameList.filter(applyGameFilter);
-  const filteredSupported = supportedGameList.filter(applyGameFilter).sort(sortBy(sortUnmanaged));
+  const filteredSupported = supportedGameList
+    .filter(matches(supportedFilterValue))
+    .sort(sortBy(sortUnmanaged));
 
   const displayOptions = useDisplayOptionsAction({
     pickerLayout,
@@ -421,7 +432,7 @@ const GamePicker = ({
       >
         <div className="flex shrink-0 items-center gap-x-2">
           <Search
-            placeholder={t("Search games...")}
+            placeholder={t("Search installed games...")}
             value={currentFilterValue}
             onChange={(value) => {
               setCurrentFilterValue(value);
@@ -460,10 +471,11 @@ const GamePicker = ({
           onRefreshGameInfo={onRefreshGameInfo}
         />
 
-        {(showSupported || !!currentFilterValue) && (
+        {showSupported && (
           <SupportedGames
-            count={getTabGameNumber(supportedGameList, filteredSupported)}
-            filterValue={currentFilterValue}
+            count={getTabGameNumber(supportedGameList, filteredSupported, supportedFilterValue)}
+            filterValue={supportedFilterValue}
+            onFilterChange={setSupportedFilterValue}
             games={filteredSupported}
             ref={supportedSectionRef}
             sortOrder={sortUnmanaged}
