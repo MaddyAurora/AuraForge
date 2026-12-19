@@ -5,7 +5,9 @@ import { useDispatch, useSelector } from "react-redux";
 
 import { setOpenMainPage } from "@/actions";
 import { usePagesContext, useWindowContext } from "@/contexts";
+import { useDeployMods } from "@/extensions/mod_management/hooks/useDeployMods.hook";
 import { activeProfile as activeProfileSelector } from "@/extensions/profile_management/selectors";
+import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
 import { TooltipDelayGroup } from "@/ui/components/tooltip/TooltipDelayGroup";
 import { joinClasses } from "@/ui/utils/joinClasses";
@@ -21,6 +23,7 @@ import { Notifications } from "../Spine/notifications/Notifications";
 import { useSpineContext } from "../Spine/SpineContext";
 import { formatGameDisplayName, getGameImageUrls, useGameImage } from "../Spine/utils";
 import { useManagedGames } from "./useManagedGames";
+import { type IModCount, useModCounts } from "./useModCounts";
 
 /** Tools for working on AuraForge itself, kept out of the way under Developer. */
 const DEVELOPER_PAGES = new Set(["Design System", "Benchmarks", "Plan"]);
@@ -83,7 +86,18 @@ const SectionLabel: FC<{ children: string }> = ({ children }) => {
   );
 };
 
-/** The game card at the top: shows the active game and opens a list to switch to another. */
+/** "6 of 8 enabled", or nothing for a game without mods. */
+const enabledLabel = (t: (text: string, options?: object) => string, count?: IModCount) =>
+  count === undefined
+    ? undefined
+    : t("{{enabled}} of {{total}} enabled", {
+        replace: { enabled: count.enabled, total: count.total },
+      });
+
+/**
+ * The game card at the top: shows the active game, its profile and how many mods are enabled,
+ * and opens a list to switch to another. Leaving a game with changes still to deploy asks first.
+ */
 const GameSwitcher: FC = () => {
   const { t } = useTranslation();
   const dispatch = useDispatch();
@@ -92,12 +106,28 @@ const GameSwitcher: FC = () => {
   const games = useManagedGames();
   const profile = useSelector(activeProfileSelector);
   const [open, setOpen] = useState(false);
+  // the game picked while the active one still has changes to deploy
+  const [leavingFor, setLeavingFor] = useState<string | undefined>(undefined);
   const active = games.find((game) => game.id === profile?.gameId);
+  const counts = useModCounts();
+  const { needToDeploy, autoDeploy, deploy } = useDeployMods();
 
-  const pick = (gameId: string) => {
+  const close = () => {
     setOpen(false);
+    setLeavingFor(undefined);
+  };
+  const switchTo = (gameId: string) => {
+    close();
     selectGame(VortexGameId(gameId));
   };
+  const pick = (gameId: string) => {
+    if (active !== undefined && gameId !== active.id && needToDeploy && !autoDeploy) {
+      setLeavingFor(gameId);
+      return;
+    }
+    switchTo(gameId);
+  };
+  const activeName = active ? formatGameDisplayName(active.name) : "";
 
   return (
     <div className="flex flex-col gap-1" data-testid="aura-game-switcher">
@@ -105,7 +135,7 @@ const GameSwitcher: FC = () => {
         aria-expanded={open}
         className="flex items-center gap-x-3 rounded-xl border border-stroke-weak bg-surface-low p-2 text-left transition-colors hover:bg-surface-mid"
         title={menuIsCollapsed ? (active?.name ?? t("Choose a game")) : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={() => (open ? close() : setOpen(true))}
       >
         {active ? (
           <GameCover game={active} size="size-9" />
@@ -122,7 +152,16 @@ const GameSwitcher: FC = () => {
                 {active ? formatGameDisplayName(active.name) : t("Choose a game")}
               </span>
               {profile && active && (
-                <span className="block truncate text-xs text-neutral-subdued">{profile.name}</span>
+                <>
+                  <span className="block truncate text-xs text-neutral-subdued">
+                    {profile.name}
+                  </span>
+                  {counts[active.id] !== undefined && (
+                    <span className="block truncate text-xs text-neutral-subdued">
+                      {enabledLabel(t, counts[active.id])}
+                    </span>
+                  )}
+                </>
               )}
             </span>
             <Icon className="shrink-0 text-neutral-subdued" name="unfold_more" size="sm" />
@@ -130,7 +169,44 @@ const GameSwitcher: FC = () => {
         )}
       </button>
 
-      {open && (
+      {open && leavingFor !== undefined && (
+        <div
+          className="flex flex-col gap-2 rounded-xl border border-warning-weak bg-surface-low p-3 text-xs"
+          data-testid="aura-switch-pending"
+          role="alertdialog"
+          aria-label={t("Changes waiting to deploy")}
+        >
+          <span className="font-semibold text-neutral-strong">
+            {t("{{game}} has changes waiting to deploy", { replace: { game: activeName } })}
+          </span>
+          <span className="text-neutral-subdued">
+            {t("They'll still be waiting when you come back.")}
+          </span>
+          <div className="flex flex-wrap gap-1.5">
+            <Button
+              appearance="strong"
+              brand="warning"
+              size="sm"
+              onClick={() => {
+                close();
+                deploy();
+              }}
+            >
+              {t("Deploy first")}
+            </Button>
+            <Button
+              appearance="subdued"
+              brand="neutral"
+              size="sm"
+              onClick={() => switchTo(leavingFor)}
+            >
+              {t("Switch anyway")}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {open && leavingFor === undefined && (
         <div
           className="flex flex-col gap-0.5 rounded-xl border border-stroke-weak bg-surface-low p-1"
           role="menu"
@@ -148,7 +224,14 @@ const GameSwitcher: FC = () => {
             >
               <GameCover game={game} size="size-7" />
               {!menuIsCollapsed && (
-                <span className="truncate">{formatGameDisplayName(game.name)}</span>
+                <span className="min-w-0">
+                  <span className="block truncate">{formatGameDisplayName(game.name)}</span>
+                  {counts[game.id] !== undefined && (
+                    <span className="block truncate text-xs text-neutral-subdued">
+                      {enabledLabel(t, counts[game.id])}
+                    </span>
+                  )}
+                </span>
               )}
             </button>
           ))}
@@ -157,7 +240,7 @@ const GameSwitcher: FC = () => {
             className="flex items-center gap-x-2.5 rounded-lg p-1.5 text-left text-sm text-neutral-subdued transition-colors hover:bg-surface-mid"
             role="menuitem"
             onClick={() => {
-              setOpen(false);
+              close();
               dispatch(setOpenMainPage("Games", false));
             }}
           >

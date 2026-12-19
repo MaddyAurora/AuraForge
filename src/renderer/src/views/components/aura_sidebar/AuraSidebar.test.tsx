@@ -10,6 +10,9 @@ const nav = vi.hoisted(() => ({
   dispatch: vi.fn(),
   selectDownloads: vi.fn(),
   selectGame: vi.fn(),
+  deploy: vi.fn(),
+  needToDeploy: false,
+  autoDeploy: false,
 }));
 
 vi.mock("../Spine/SpineContext", () => ({
@@ -28,7 +31,20 @@ vi.mock("@/extensions/profile_management/selectors", () => ({
   activeProfile: () => nav.profile,
 }));
 vi.mock("./useManagedGames", () => ({
-  useManagedGames: () => [{ id: "cyberpunk2077", name: "Cyberpunk 2077" }],
+  useManagedGames: () => [
+    { id: "cyberpunk2077", name: "Cyberpunk 2077" },
+    { id: "starfield", name: "Starfield" },
+  ],
+}));
+vi.mock("./useModCounts", () => ({
+  useModCounts: () => ({ cyberpunk2077: { enabled: 6, total: 8 } }),
+}));
+vi.mock("@/extensions/mod_management/hooks/useDeployMods.hook", () => ({
+  useDeployMods: () => ({
+    needToDeploy: nav.needToDeploy,
+    autoDeploy: nav.autoDeploy,
+    deploy: nav.deploy,
+  }),
 }));
 vi.mock("../Spine/utils", () => ({
   formatGameDisplayName: (name: string) => name,
@@ -40,7 +56,12 @@ vi.mock("react-redux", () => ({
   useSelector: (selector: (state: unknown) => unknown) => selector({}),
   useDispatch: () => nav.dispatch,
 }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (text: string) => text }) }));
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({
+    t: (text: string, options?: { replace?: Record<string, string | number> }) =>
+      text.replace(/{{(\w+)}}/g, (_match, key: string) => String(options?.replace?.[key] ?? "")),
+  }),
+}));
 vi.mock("../Spine/notifications/Notifications", () => ({ Notifications: () => null }));
 vi.mock("@/views/layout/menu/components/game_actions/GameActions", () => ({
   GameActions: () => null,
@@ -56,6 +77,9 @@ describe("AuraSidebar", () => {
     nav.dispatch.mockClear();
     nav.selectDownloads.mockClear();
     nav.selectGame.mockClear();
+    nav.deploy.mockClear();
+    nav.needToDeploy = false;
+    nav.autoDeploy = false;
     nav.profile = { id: "p1", name: "Default", gameId: "cyberpunk2077" };
     nav.mainPage = "Mods";
   });
@@ -70,7 +94,7 @@ describe("AuraSidebar", () => {
     }
     const switcher = screen.getByTestId("aura-game-switcher");
     expect(switcher).toHaveTextContent("Cyberpunk 2077");
-    expect(switcher).toHaveTextContent("Default");
+    expect(switcher).toHaveTextContent("Default6 of 8 enabled");
   });
 
   it("says which page is showing, for a screen reader as well as by colour", () => {
@@ -113,7 +137,60 @@ describe("AuraSidebar", () => {
     render(<AuraSidebar />);
 
     fireEvent.click(screen.getByRole("button", { name: /Cyberpunk 2077/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Cyberpunk 2077" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: /Cyberpunk 2077/ }));
     expect(nav.selectGame).toHaveBeenCalledWith("cyberpunk2077");
+  });
+
+  it("says how many mods each game in the list enables", () => {
+    render(<AuraSidebar />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Cyberpunk 2077/ }));
+    expect(screen.getByRole("menuitem", { name: /Cyberpunk 2077/ })).toHaveTextContent(
+      "6 of 8 enabled",
+    );
+    expect(screen.getByRole("menuitem", { name: "Starfield" })).not.toHaveTextContent("enabled");
+  });
+
+  describe("leaving a game with changes still to deploy", () => {
+    const pickStarfield = () => {
+      fireEvent.click(screen.getByRole("button", { name: /Cyberpunk 2077/ }));
+      fireEvent.click(screen.getByRole("menuitem", { name: "Starfield" }));
+    };
+
+    it("asks first, and switches when told to", () => {
+      nav.needToDeploy = true;
+      render(<AuraSidebar />);
+
+      pickStarfield();
+      expect(nav.selectGame).not.toHaveBeenCalled();
+      expect(screen.getByTestId("aura-switch-pending")).toHaveTextContent(
+        "Cyberpunk 2077 has changes waiting to deploy",
+      );
+
+      fireEvent.click(screen.getByRole("button", { name: "Switch anyway" }));
+      expect(nav.selectGame).toHaveBeenCalledWith("starfield");
+      expect(screen.queryByTestId("aura-switch-pending")).toBeNull();
+    });
+
+    it("deploys and stays when asked to deploy first", () => {
+      nav.needToDeploy = true;
+      render(<AuraSidebar />);
+
+      pickStarfield();
+      fireEvent.click(screen.getByRole("button", { name: "Deploy first" }));
+
+      expect(nav.deploy).toHaveBeenCalledTimes(1);
+      expect(nav.selectGame).not.toHaveBeenCalled();
+      expect(screen.queryByTestId("aura-switch-pending")).toBeNull();
+    });
+
+    it("doesn't ask when changes deploy on their own, or for the same game", () => {
+      nav.needToDeploy = true;
+      nav.autoDeploy = true;
+      render(<AuraSidebar />);
+
+      pickStarfield();
+      expect(nav.selectGame).toHaveBeenCalledWith("starfield");
+    });
   });
 });
