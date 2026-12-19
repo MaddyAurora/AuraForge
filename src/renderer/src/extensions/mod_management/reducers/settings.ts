@@ -4,7 +4,7 @@ import { actionsToPartialReducerSpec } from "../../../reducers/builder";
 import * as actions from "../actions/settings";
 
 /** The newest of AuraForge's one-time Mods page defaults; see applyAuraForgeModsDefaults. */
-export const AURAFORGE_MODS_DEFAULTS = 1;
+export const AURAFORGE_MODS_DEFAULTS = 2;
 
 declare module "@/types/IState" {
   interface ISettingsMods {

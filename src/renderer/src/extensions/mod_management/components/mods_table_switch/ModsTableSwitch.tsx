@@ -459,7 +459,7 @@ export const ModsTableSwitch = ({
         header: t("modsTable::columns::version"),
         // AuraForge: narrow by default, as a version is a short number; the versions dropdown
         // truncates, and dragging widens it.
-        width: "80px",
+        width: "72px",
         minWidth: 64,
         isToggleable: true,
         position: 40,
