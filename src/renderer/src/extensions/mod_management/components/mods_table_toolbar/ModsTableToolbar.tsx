@@ -27,6 +27,11 @@ import type {
   IModsTableFilters,
 } from "../../util/mods_table_filters/modsTableFilters";
 import type { IModsTableView } from "../../util/mods_table_views/modsTableViews";
+import {
+  activeQuickFilter,
+  type IModsQuickFilter,
+  ModsQuickFilters,
+} from "../mods_quick_filters/ModsQuickFilters";
 
 /** Where the new Mods table's users tell us what they think of it, while it's in beta. */
 export const MODS_TABLE_FEEDBACK_URL =
@@ -57,6 +62,8 @@ interface IModsTableToolbarProps {
   isEdited: boolean;
   /** Changes some of the open view's filters. */
   onFiltersChange: (change: Partial<IModsTableFilters>) => void;
+  /** AuraForge: how many mods each quick filter chip would show; unset, there are no chips. */
+  quickFilterCounts?: Record<IModsQuickFilter["id"], number>;
   /** Saves the filters showing to the open view, one of the user's own; `source` says how. */
   onUpdateView: (source: ModsTableViewSource) => void;
   /** Puts the given filters, or all of them, back as the open view has them; `source` says how. */
@@ -95,6 +102,7 @@ export const ModsTableToolbar = ({
   onFiltersChange,
   onResetFilters,
   onUpdateView,
+  quickFilterCounts,
   displayOptions,
   search,
   onSearchChange,
@@ -122,9 +130,10 @@ export const ModsTableToolbar = ({
 
   const open = views.find((view) => view.id === selectedView);
   const changedCount = changedFilters.length;
+  const quickFilter = activeQuickFilter(filters);
   const {
     menuItems: filterMenuItems,
-    chips: filterChips,
+    chips: allFilterChips,
     clearFilters,
   } = useModsTableFilterControls({
     mods,
@@ -135,6 +144,17 @@ export const ModsTableToolbar = ({
     onResetFilters,
     isOwnView: !!open?.isCustom,
   });
+  // A quick filter chip that's picked says the status and update filters itself, so they need
+  // neither chips of their own nor the bar that says the view was edited: a chip is a quick look,
+  // put back with All, not an edit to save.
+  const quickOnly =
+    !!quickFilterCounts &&
+    quickFilter !== undefined &&
+    changedFilters.every((key) => key === "status" || key === "update");
+  const filterChips =
+    quickFilterCounts && quickFilter !== undefined
+      ? allFilterChips.filter(({ id }) => id !== "status" && id !== "update")
+      : allFilterChips;
 
   const actions: IToolbarAction[] = [
     {
@@ -296,7 +316,15 @@ export const ModsTableToolbar = ({
           </Toolbar>
         </div>
 
-        {isEdited && !!open && (
+        {!!quickFilterCounts && (
+          <ModsQuickFilters
+            active={quickFilter}
+            counts={quickFilterCounts}
+            onPick={({ status, update }) => onFiltersChange({ status, update })}
+          />
+        )}
+
+        {isEdited && !quickOnly && !!open && (
           <div className="rounded-sm bg-surface-mid px-3 py-2">
             {open.isCustom ? (
               <EditedViewStrip

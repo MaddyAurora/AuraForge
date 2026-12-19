@@ -1772,18 +1772,58 @@ describe("ModsTableSwitch", () => {
       await userEvent.type(screen.getByTestId("mods-table-search-input"), text);
     };
 
-    it("shows only the ticked statuses, editing the view until reset from the bar", async () => {
+    it("shows only the ticked statuses until All is picked again", async () => {
       renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
 
       await tickStatus(0);
 
       expect(shownIds()).toEqual(["a"]);
-      expect(screen.getByTestId("filter-chip-status")).toBeInTheDocument();
+      // the Enabled quick filter says so, in place of a chip of its own
+      expect(screen.getByTestId("mods-quick-filter-enabled")).toHaveAttribute(
+        "aria-pressed",
+        "true",
+      );
 
-      await userEvent.click(screen.getByTestId("edited-view-reset"));
+      await userEvent.click(screen.getByTestId("mods-quick-filter-all"));
 
       expect(shownIds()).toEqual(["a", "b"]);
-      expect(screen.queryByTestId("filter-chip-status")).toBeNull();
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("keeps its chip when it's more than a quick filter shows", async () => {
+      renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
+
+      await tickStatus(0);
+      await tickStatus(1);
+
+      expect(screen.getByTestId("filter-chip-status")).toBeInTheDocument();
+      expect(
+        screen
+          .getAllByRole("button", { pressed: true })
+          .filter((chip) => chip.dataset.testid?.startsWith("mods-quick-filter-")),
+      ).toEqual([]);
+    });
+
+    it("counts what each quick filter shows, and shows it in one click", async () => {
+      renderSwitch({
+        a: mod("a", "Alpha", true),
+        b: mod("b", "Beta", false),
+        c: mod("c", "Gamma", false),
+      });
+
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveTextContent("3");
+      expect(screen.getByTestId("mods-quick-filter-enabled")).toHaveTextContent("1");
+      expect(screen.getByTestId("mods-quick-filter-disabled")).toHaveTextContent("2");
+
+      await userEvent.click(screen.getByTestId("mods-quick-filter-disabled"));
+
+      expect(shownIds()).toEqual(["b", "c"]);
+      // a quick look, not an edit to save
+      expect(screen.queryByTestId("edited-view-reset")).toBeNull();
+
+      await userEvent.click(screen.getByTestId("mods-quick-filter-all"));
+
+      expect(shownIds()).toEqual(["a", "b", "c"]);
     });
 
     it("deselects a selected mod the filter hides", async () => {
@@ -1791,7 +1831,7 @@ describe("ModsTableSwitch", () => {
       await userEvent.click(screen.getByTestId("table-row-b"));
 
       await tickStatus(0);
-      await userEvent.click(screen.getByTestId("edited-view-reset"));
+      await userEvent.click(screen.getByTestId("mods-quick-filter-all"));
 
       expect(screen.getByTestId("table-row-b")).toHaveAttribute("aria-selected", "false");
     });

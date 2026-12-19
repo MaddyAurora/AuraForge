@@ -99,6 +99,7 @@ import {
   modVersionGroupName,
   modVersionText,
 } from "../mod_version/ModVersion";
+import { type IModsQuickFilter, MODS_QUICK_FILTERS } from "../mods_quick_filters/ModsQuickFilters";
 import { ModsTableColumnToggles } from "../mods_table_column_toggles/ModsTableColumnToggles";
 import { ModsTableGroupBy } from "../mods_table_group_by/ModsTableGroupBy";
 import {
@@ -568,6 +569,25 @@ export const ModsTableSwitch = ({
     () => filterMods({ mods: tableMods, filters, isEnabled, categories, memberships }),
     [categories, filters, isEnabled, memberships, tableMods],
   );
+  // AuraForge: how many mods each quick filter chip would show, with the other filters as set.
+  const quickFilterCounts = useMemo(
+    () =>
+      Object.fromEntries(
+        MODS_QUICK_FILTERS.map(({ id, status, update }) => [
+          id,
+          Object.keys(
+            filterMods({
+              mods: tableMods,
+              filters: { ...filters, status, update },
+              isEnabled,
+              categories,
+              memberships,
+            }),
+          ).length,
+        ]),
+      ) as Record<IModsQuickFilter["id"], number>,
+    [categories, filters, isEnabled, memberships, tableMods],
+  );
   const [rowCache] = useState(makeModRowCache);
   // oxlint-disable react/exhaustive-deps -- anew as sorted or grouped-by values change
   const rowFor = useCallback(
@@ -704,6 +724,7 @@ export const ModsTableSwitch = ({
         views={views}
         onAddView={addView}
         onFiltersChange={setFilters}
+        quickFilterCounts={quickFilterCounts}
         onRemoveView={removeView}
         onRenameView={renameView}
         onResetFilters={resetFilters}

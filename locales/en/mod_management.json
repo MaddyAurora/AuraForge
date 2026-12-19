@@ -352,5 +352,13 @@
     "title": "Drop files to add mods",
     "archives": "Archives (.zip, .rar, .7z) are added as mods to your list.",
     "files": "Individual files and folders are packaged into mods before being added."
+  },
+  "quickFilters": {
+    "label": "Show mods",
+    "all": "All",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "updates": "Updates",
+    "uninstalled": "Not installed"
   }
 }
