@@ -20,6 +20,7 @@ import { activeGameId } from "../../../profile_management/selectors";
 import { installPathForGame } from "../../selectors";
 import type { IModWithState } from "../../types/IModProps";
 import { modHasUpdate } from "../../util/mod_has_update/modHasUpdate";
+import { updateUnknown } from "../../util/modUpdateState";
 import { ModRelations } from "./ModRelations";
 import { ModRevertUpdate } from "./ModRevertUpdate";
 
@@ -151,6 +152,7 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
       : t("modsTable::status::disabled");
   const version = mod.attributes?.version ?? t("modsTable::status::unknownVersion");
   const newest = modHasUpdate(mod) ? mod.attributes?.newestVersion : undefined;
+  const unknown = installed ? updateUnknown(mod) : undefined;
 
   const install = () => {
     if (mod.archiveId) {
@@ -165,6 +167,17 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
         <Row label={t("modsTable::status::installedVersion")} value={version} />
         {!!newest && (
           <Row label={t("modsTable::status::available")} value={String(newest)} warn={true} />
+        )}
+        {unknown !== undefined && (
+          <Row
+            label={t("modsTable::status::update")}
+            value={
+              unknown === "failed"
+                ? t("modsTable::status::updateFailed")
+                : t("modsTable::status::updateUnchecked")
+            }
+            warn={unknown === "failed"}
+          />
         )}
         {installed && (
           <Row

@@ -1652,8 +1652,16 @@ function checkForModUpdatesImpl(
         return;
       }
 
+      // AuraForge: each mod keeps whether its last check answered, so the Mods page can say its
+      // update state is unknown when it failed rather than look up to date.
+      const checkFailed = () =>
+        store.dispatch(setModAttribute(gameId, mod.id, "updateCheckFailed", Date.now()));
       return checkModVersion(store, nexus, gameId, mod)
         .then(() => {
+          batchDispatch(store, [
+            setModAttribute(gameId, mod.id, "updateCheckedAt", Date.now()),
+            setModAttribute(gameId, mod.id, "updateCheckFailed", undefined),
+          ]);
           const modNew = getSafe(
             store.getState(),
             ["persistent", "mods", gameId, mod.id],
@@ -1699,11 +1707,13 @@ function checkForModUpdatesImpl(
           }
         })
         .catch(TimeoutError, (err) => {
+          checkFailed();
           const name = modName(mod, { version: true });
           return BluebirdPromise.resolve(`${name}:\nRequest timeout`);
         })
         .catch((err) => {
           const detail = processErrorMessage(err);
+          checkFailed();
           if (detail.fatal) {
             return BluebirdPromise.reject(detail);
           }

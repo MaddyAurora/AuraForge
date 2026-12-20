@@ -92,4 +92,34 @@ function updateState(attributes: { [id: string]: any }): UpdateState {
   }
 }
 
+/**
+ * AuraForge: why a Nexus Mods mod's update state isn't known, when it isn't: its last check
+ * failed, or it hasn't been checked. Undefined when a check answered, an update is known, or
+ * the mod isn't one the check looks at.
+ */
+export type UpdateUnknown = "failed" | "unchecked";
+
+export function updateUnknown(mod: IMod): UpdateUnknown | undefined {
+  const attributes = mod.attributes ?? {};
+  if (
+    mod.type === "collection" ||
+    attributes.source !== "nexus" ||
+    attributes.modId === undefined ||
+    updateState(attributes) !== "current"
+  ) {
+    return undefined;
+  }
+  if (attributes.updateCheckFailed) {
+    return "failed";
+  }
+  if (
+    attributes.updateCheckedAt === undefined &&
+    attributes.newestVersion === undefined &&
+    attributes.newestFileId === undefined
+  ) {
+    return "unchecked";
+  }
+  return undefined;
+}
+
 export default updateState;

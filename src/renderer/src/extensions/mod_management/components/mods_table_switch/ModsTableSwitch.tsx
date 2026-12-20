@@ -832,7 +832,15 @@ export const ModsTableSwitch = ({
     columnWidths,
     onColumnWidthsChange: setColumnWidths,
     getRowId: ({ mod }: IModRow) => mod.id,
-    getRowClassName: (row: IModRow) => registered.rowClassName(row, isColumnShown),
+    // AuraForge: a mod being switched on or off, or installed, shows as busy across its row, not
+    // only on its switch.
+    getRowClassName: (row: IModRow) =>
+      [
+        registered.rowClassName(row, isColumnShown),
+        row.changing || row.mod.state === "installing" ? "aura-row-busy" : undefined,
+      ]
+        .filter(Boolean)
+        .join(" ") || undefined,
     label: t("modsTable::label"),
     selectable: true,
     getRowLabel: ({ name }: IModRow) => name,

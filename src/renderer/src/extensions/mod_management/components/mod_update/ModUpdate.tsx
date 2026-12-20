@@ -1,8 +1,10 @@
 import { VortexGameId } from "@vortex/shared";
 import React from "react";
 import { useTranslation } from "react-i18next";
+import { useSelector } from "react-redux";
 
 import { useMainContext } from "@/contexts";
+import type { IState } from "@/types/IState";
 import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
 import { Html } from "@/ui/components/prose/html/Html";
@@ -14,8 +16,8 @@ import { activeGameId } from "@/util/selectors";
 
 import type { IMod } from "../../types/IMod";
 import { offersUpdate } from "../../util/mod_has_update/modHasUpdate";
-import type { UpdateState } from "../../util/modUpdateState";
-import updateState, { isIdValid } from "../../util/modUpdateState";
+import type { UpdateState, UpdateUnknown } from "../../util/modUpdateState";
+import updateState, { isIdValid, updateUnknown } from "../../util/modUpdateState";
 import { updateMod } from "../../util/update_mod/updateMod";
 import { ChangelogButton } from "../changelog_button/ChangelogButton";
 
@@ -44,6 +46,8 @@ export interface IModUpdateDetails {
   hasUpdate: boolean;
   /** The newest version's changelog, unless it's up to date, as a check leaves the last behind. */
   changelog?: IChangelog;
+  /** AuraForge: why its update state isn't known, when its check failed or hasn't run. */
+  unknown?: UpdateUnknown;
   /** Whether `ModUpdate` shows anything: a warning, a button or a changelog. */
   shows: boolean;
 }
@@ -56,7 +60,56 @@ export const modUpdateDetails = (mod: IMod): IModUpdateDetails => {
   const changelog: IChangelog | undefined =
     state === "current" ? undefined : attributes.newestChangelog;
 
-  return { valid, state, hasUpdate, changelog, shows: !valid || hasUpdate || !!changelog?.content };
+  const unknown = valid ? updateUnknown(mod) : undefined;
+
+  return {
+    valid,
+    state,
+    hasUpdate,
+    changelog,
+    unknown,
+    shows: !valid || hasUpdate || !!changelog?.content || unknown !== undefined,
+  };
+};
+
+/**
+ * AuraForge: a mod whose update state isn't known, with why: being checked now, its last check
+ * failed, or it hasn't been checked.
+ */
+const UpdateUnknownIcon = ({ unknown }: { unknown: UpdateUnknown }) => {
+  const { t } = useTranslation("mod_management");
+  const checking = useSelector(
+    (state: IState) => !!state.session.mods.updatingMods?.[activeGameId(state)],
+  );
+  const [title, body] = checking
+    ? [
+        t("modsTable::update::unknown::checking::title"),
+        t("modsTable::update::unknown::checking::body"),
+      ]
+    : unknown === "failed"
+      ? [
+          t("modsTable::update::unknown::failed::title"),
+          t("modsTable::update::unknown::failed::body"),
+        ]
+      : [
+          t("modsTable::update::unknown::unchecked::title"),
+          t("modsTable::update::unknown::unchecked::body"),
+        ];
+
+  return (
+    <Tooltip customContent={<TitledTooltip body={body} title={title} />}>
+      <span
+        aria-description={body}
+        aria-label={title}
+        className="flex size-6 shrink-0 items-center justify-center text-translucent-moderate"
+        data-testid="mod-update-unknown"
+        role="img"
+        tabIndex={0}
+      >
+        <Icon name={checking ? "progress_activity" : "help"} size="sm" />
+      </span>
+    </Tooltip>
+  );
 };
 
 /**
@@ -70,7 +123,7 @@ export const ModUpdate = ({ mod, details = modUpdateDetails(mod) }: IModUpdatePr
   const { t } = useTranslation("mod_management");
   const { api } = useMainContext();
   const { attributes = {} } = mod;
-  const { valid, state, changelog, shows } = details;
+  const { valid, state, changelog, shows, unknown } = details;
 
   if (!valid) {
     const [title, body, testId] =
@@ -104,6 +157,10 @@ export const ModUpdate = ({ mod, details = modUpdateDetails(mod) }: IModUpdatePr
 
   if (!shows) {
     return null;
+  }
+
+  if (unknown !== undefined) {
+    return <UpdateUnknownIcon unknown={unknown} />;
   }
 
   const gameId = () => VortexGameId(attributes.downloadGame ?? activeGameId(api.getState()));

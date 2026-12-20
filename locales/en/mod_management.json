@@ -146,6 +146,20 @@
       "chooseFile": {
         "title": "Choose update file",
         "body": "Vortex can't determine the correct update automatically."
+      },
+      "unknown": {
+        "failed": {
+          "title": "Update unknown",
+          "body": "The last check for updates couldn't reach Nexus Mods for this mod. Check for updates again to find out."
+        },
+        "unchecked": {
+          "title": "Update unknown",
+          "body": "This mod hasn't been checked for updates yet."
+        },
+        "checking": {
+          "title": "Checking for updates",
+          "body": "Checking Nexus Mods for a newer version of this mod."
+        }
       }
     },
     "collectionRevision": {
@@ -256,6 +270,9 @@
       "installedVersion": "Installed version",
       "unknownVersion": "Unknown",
       "available": "Update available",
+      "update": "Update",
+      "updateFailed": "Unknown: the last check failed",
+      "updateUnchecked": "Unknown: not checked yet",
       "stagedFiles": "Staged files",
       "staged_present": "Present",
       "staged_missing": "Missing",

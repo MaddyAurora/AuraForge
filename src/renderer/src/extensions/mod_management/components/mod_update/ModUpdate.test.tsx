@@ -13,6 +13,8 @@ const api = vi.hoisted(() => ({
 const confirm = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
 
 vi.mock("@/contexts", () => ({ useMainContext: () => ({ api }) }));
+const updating = vi.hoisted(() => ({ now: false }));
+vi.mock("react-redux", () => ({ useSelector: () => updating.now }));
 vi.mock("../../util/collection_update_warning/collectionUpdateWarning", () => ({
   confirmCollectionModUpdate: confirm,
 }));
@@ -42,6 +44,37 @@ describe("ModUpdate", () => {
     expect(shows({ newestVersion: "1.0" })).toBe(false);
     expect(shows({ newestVersion: "1.1", newestFileId: 101 })).toBe(true);
     expect(shows({ source: undefined })).toBe(true);
+  });
+
+  it("says the update state is unknown when the last check failed or none has run", () => {
+    expect(modUpdateDetails(mod({ newestVersion: "1.0", updateCheckFailed: 1 })).unknown).toBe(
+      "failed",
+    );
+    expect(modUpdateDetails(mod({})).unknown).toBe("unchecked");
+    expect(modUpdateDetails(mod({ updateCheckedAt: 1 })).unknown).toBeUndefined();
+    expect(modUpdateDetails(mod({ newestVersion: "1.0" })).unknown).toBeUndefined();
+    // a known update says so instead
+    expect(
+      modUpdateDetails(mod({ newestVersion: "1.1", newestFileId: 101, updateCheckFailed: 1 }))
+        .unknown,
+    ).toBeUndefined();
+    // and a mod from elsewhere isn't checked on Nexus Mods
+    expect(modUpdateDetails(mod({ source: "other" })).unknown).toBeUndefined();
+  });
+
+  it("shows an unknown state, and that it's being checked while a check runs", () => {
+    updating.now = false;
+    const { rerender } = render(<ModUpdate mod={mod({ updateCheckFailed: 1 })} />);
+    expect(screen.getByTestId("mod-update-unknown")).toHaveAccessibleName(
+      "modsTable::update::unknown::failed::title",
+    );
+
+    updating.now = true;
+    rerender(<ModUpdate mod={mod({ updateCheckFailed: 2 })} />);
+    expect(screen.getByTestId("mod-update-unknown")).toHaveAccessibleName(
+      "modsTable::update::unknown::checking::title",
+    );
+    updating.now = false;
   });
 
   it("says nothing while the mod is up to date", () => {
