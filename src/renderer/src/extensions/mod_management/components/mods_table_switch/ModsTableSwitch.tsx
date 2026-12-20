@@ -250,6 +250,23 @@ export const ModsTableSwitch = ({
   const { changing, setEnabled, isEnabled } = useModsEnabled(onSetModsEnabled);
 
   const enableInstalled = useCallback((ids: string[]) => setEnabled(ids, true), [setEnabled]);
+  // AuraForge: switching several mods at once leaves a bar under the table that switches exactly
+  // those mods back, there and then, as well as from History. It goes after 20 seconds.
+  const [lastBulk, setLastBulk] = useState<{ ids: string[]; enabled: boolean }>();
+  useEffect(() => {
+    if (lastBulk === undefined) {
+      return undefined;
+    }
+    const timer = setTimeout(() => setLastBulk(undefined), 20_000);
+    return () => clearTimeout(timer);
+  }, [lastBulk]);
+  const setManyEnabled = useCallback(
+    (ids: string[], enabled: boolean) => {
+      setEnabled(ids, enabled);
+      setLastBulk(ids.length > 1 ? { ids, enabled } : undefined);
+    },
+    [setEnabled],
+  );
   // AuraForge: what switching several selected mods would do, shown before it's done.
   const [bulkPreview, setBulkPreview] = useState<{ enable: boolean; plan: IBulkEnablePlan }>();
   const installMods = useInstallMods(enableInstalled);
@@ -271,7 +288,7 @@ export const ModsTableSwitch = ({
     pending: pendingDisable,
     disablePending,
     cancelPending,
-  } = useGroupEnabled({ memberships, groups: groupsNow, setEnabled });
+  } = useGroupEnabled({ memberships, groups: groupsNow, setEnabled: setManyEnabled });
 
   const dataColumns = useModsTableDataColumns(memberships);
 
@@ -710,12 +727,41 @@ export const ModsTableSwitch = ({
       onClose={() => setBulkPreview(undefined)}
       onConfirm={(ids) => {
         setBulkPreview(undefined);
-        setEnabled(ids, bulkPreview.enable);
+        setManyEnabled(ids, bulkPreview.enable);
       }}
     />
   );
 
-  const footer = multiSelected && (
+  const undoBar = lastBulk && (
+    <div
+      className="flex items-center gap-x-3 border-t border-stroke-weak bg-surface-mid py-2 pr-14 pl-4 text-sm"
+      data-testid="mods-bulk-undo"
+      role="status"
+    >
+      <span className="grow">
+        {lastBulk.enabled
+          ? t("modsTable::bulkUndo::enabled", { count: lastBulk.ids.length })
+          : t("modsTable::bulkUndo::disabled", { count: lastBulk.ids.length })}
+      </span>
+      <Button
+        appearance="moderate"
+        brand="primary"
+        data-testid="mods-bulk-undo-button"
+        size="sm"
+        onClick={() => {
+          setEnabled(lastBulk.ids, !lastBulk.enabled);
+          setLastBulk(undefined);
+        }}
+      >
+        {t("modsTable::bulkUndo::undo")}
+      </Button>
+      <Button appearance="weak" brand="neutral" size="sm" onClick={() => setLastBulk(undefined)}>
+        {t("modsTable::bulkUndo::dismiss")}
+      </Button>
+    </div>
+  );
+
+  const selectionBar = multiSelected && (
     <TableSelectionBar count={selectedIds.length} onClear={() => setSelected(new Set())}>
       <Toolbar
         className="min-w-0 flex-1 justify-end"
@@ -896,7 +942,8 @@ export const ModsTableSwitch = ({
     onSortChange: setSort,
     collapsed,
     onCollapsedChange: setCollapsed,
-    footer,
+    // The undo bar takes the footer while it's there; the selection bar is back once it's gone.
+    footer: undoBar || selectionBar || undefined,
     empty: emptyState(),
   };
 

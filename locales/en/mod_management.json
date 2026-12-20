@@ -133,6 +133,14 @@
       "versions": "Versions",
       "removeVersion": "Remove version"
     },
+    "bulkUndo": {
+      "enabled": "Enabled {{count}} mod",
+      "enabled_plural": "Enabled {{count}} mods",
+      "disabled": "Disabled {{count}} mod",
+      "disabled_plural": "Disabled {{count}} mods",
+      "undo": "Undo",
+      "dismiss": "Dismiss"
+    },
     "update": {
       "updateTo": "Update to {{version}}",
       "sourceUnknown": {

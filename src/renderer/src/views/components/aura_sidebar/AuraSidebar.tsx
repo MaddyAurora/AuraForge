@@ -303,7 +303,7 @@ export const AuraSidebar: FC = () => {
         ])}
         data-testid="aura-sidebar"
       >
-        <div className="flex min-h-0 grow flex-col overflow-y-auto px-3 pt-3 pb-2">
+        <div className="flex min-h-0 grow [scrollbar-width:none] flex-col overflow-y-auto px-3 pt-3 pb-2">
           <div
             className={joinClasses("flex items-center gap-x-2.5 pb-3", {
               "justify-center": menuIsCollapsed,

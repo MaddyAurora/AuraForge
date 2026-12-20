@@ -8,6 +8,7 @@ import { ProcessCanceled, UserCanceled } from "../../util/CustomErrors";
 import Debouncer from "../../util/Debouncer";
 import getVortexPath from "../../util/getVortexPath";
 import local from "../../util/local";
+import { activeGameId } from "../../util/selectors";
 import { batchDispatch } from "../../util/util";
 import { addHistoryEvent, markHistoryReverted, setHistoryEvent, showHistory } from "./actions";
 import HistoryDialog from "./HistoryDialog";
@@ -15,6 +16,7 @@ import HistoryPage from "./HistoryPage";
 import { expiredNotice } from "./progressNotice";
 import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
 import { persistentReducer, sessionReducer } from "./reducers";
+import StoragePage from "./StoragePage";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
 interface IHistoryStacks {
@@ -151,6 +153,17 @@ function init(context: IExtensionContext): boolean {
     menuIcon: "timer",
     newLayout: true,
     props: () => ({ api: context.api, stacks, onReverted, onError }),
+  });
+
+  // AuraForge: where this game's archives, installed mods and backups are kept, and their size.
+  context.registerMainPage("storage", "Storage", StoragePage, {
+    id: "auraforge-storage",
+    priority: 65,
+    group: "per-game",
+    menuIcon: "storage",
+    newLayout: true,
+    visible: () => activeGameId(context.api.getState()) !== undefined,
+    props: () => ({}),
   });
 
   context.registerDialog("history-dialog", HistoryDialog, () => {
