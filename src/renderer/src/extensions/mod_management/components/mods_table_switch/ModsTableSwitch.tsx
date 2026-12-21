@@ -78,6 +78,7 @@ import {
 } from "../../hooks/use_registered_mods_columns/useRegisteredModsColumns.hook";
 import { useRemoveMods } from "../../hooks/use_remove_mods/useRemoveMods.hook";
 import type { IModWithState } from "../../types/IModProps";
+import groupMods from "../../util/modGrouping";
 import { filterMods, isFilteringMods } from "../../util/mods_table_filters/modsTableFilters";
 import {
   allModRows,
@@ -247,12 +248,56 @@ export const ModsTableSwitch = ({
   // The legacy table builds its own rows and groups, so build none for it.
   const tableMods = newTable ? mods : NO_MODS;
   const memberships = useCollectionMemberships(mods);
-  const { changing, setEnabled, isEnabled } = useModsEnabled(onSetModsEnabled);
+  // AuraForge: each version has a row of its own, so switching one version on switches the mod's
+  // other versions off first, as the version dropdown did: two versions of one mod would clash.
+  const versionSets = useMemo(() => {
+    const sets = new Map<string, string[]>();
+    for (const set of groupMods(Object.values(tableMods), {
+      groupBy: "file",
+      multipleEnabled: true,
+    })) {
+      for (const mod of set) {
+        sets.set(
+          mod.id,
+          set.map((other) => other.id),
+        );
+      }
+    }
+    return sets;
+  }, [tableMods]);
+  const otherVersionsOn = useCallback(
+    (ids: string[]) =>
+      Object.values(tableMods)
+        .filter(
+          (mod) =>
+            mod.enabled &&
+            !ids.includes(mod.id) &&
+            versionSets.get(mod.id)?.some((id) => ids.includes(id)),
+        )
+        .map((mod) => mod.id),
+    [tableMods, versionSets],
+  );
+  const setModsEnabledOneVersion = useCallback(
+    async (ids: string[], enabled: boolean) => {
+      const others = enabled ? otherVersionsOn(ids) : [];
+      if (others.length > 0) {
+        await onSetModsEnabled(others, false);
+      }
+      return onSetModsEnabled(ids, enabled);
+    },
+    [onSetModsEnabled, otherVersionsOn],
+  );
+  const { changing, setEnabled, isEnabled } = useModsEnabled(setModsEnabledOneVersion);
 
   const enableInstalled = useCallback((ids: string[]) => setEnabled(ids, true), [setEnabled]);
   // AuraForge: switching several mods at once leaves a bar under the table that switches exactly
   // those mods back, there and then, as well as from History. It goes after 20 seconds.
-  const [lastBulk, setLastBulk] = useState<{ ids: string[]; enabled: boolean }>();
+  const [lastBulk, setLastBulk] = useState<{
+    ids: string[];
+    enabled: boolean;
+    /** The other versions it switched off, for undo to switch back on. */
+    replaced: string[];
+  }>();
   useEffect(() => {
     if (lastBulk === undefined) {
       return undefined;
@@ -262,10 +307,11 @@ export const ModsTableSwitch = ({
   }, [lastBulk]);
   const setManyEnabled = useCallback(
     (ids: string[], enabled: boolean) => {
+      const replaced = enabled ? otherVersionsOn(ids) : [];
       setEnabled(ids, enabled);
-      setLastBulk(ids.length > 1 ? { ids, enabled } : undefined);
+      setLastBulk(ids.length > 1 ? { ids, enabled, replaced } : undefined);
     },
-    [setEnabled],
+    [otherVersionsOn, setEnabled],
   );
   // AuraForge: what switching several selected mods would do, shown before it's done.
   const [bulkPreview, setBulkPreview] = useState<{ enable: boolean; plan: IBulkEnablePlan }>();
@@ -750,6 +796,7 @@ export const ModsTableSwitch = ({
         size="sm"
         onClick={() => {
           setEnabled(lastBulk.ids, !lastBulk.enabled);
+          setEnabled(lastBulk.replaced, true);
           setLastBulk(undefined);
         }}
       >

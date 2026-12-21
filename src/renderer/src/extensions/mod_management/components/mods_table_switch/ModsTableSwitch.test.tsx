@@ -806,6 +806,48 @@ describe("ModsTableSwitch", () => {
       expect(onSetModsEnabled).toHaveBeenCalledWith(["a"], false);
     });
 
+    describe("with several versions of a mod", () => {
+      const version = (id: string, name: string, file: string, enabled: boolean) =>
+        mod(id, name, enabled, {
+          attributes: { name, modId: 7, logicalFileName: file, version: "1.0.0" },
+        });
+      const enableRow = async (index: number) => {
+        const row = bodyRows(screen.getByRole("grid"))[index];
+        await hoverRow(row);
+        await userEvent.click(
+          within(row).getByRole("checkbox", { name: "modsTable::rowActions::enabled" }),
+        );
+      };
+
+      it("switches the mod's other version off before the one asked for goes on", async () => {
+        const onSetModsEnabled = renderSwitch({
+          old: version("old", "Alpha", "Alpha", false),
+          current: version("current", "Beta", "Alpha", true),
+          lite: version("lite", "Lite", "Lite", true),
+        });
+
+        await enableRow(0);
+
+        await waitFor(() =>
+          expect(onSetModsEnabled.mock.calls).toEqual([
+            [["current"], false],
+            [["old"], true],
+          ]),
+        );
+      });
+
+      it("leaves the other versions alone when one is switched off", async () => {
+        const onSetModsEnabled = renderSwitch({
+          old: version("old", "Alpha", "Alpha", true),
+          current: version("current", "Beta", "Alpha", true),
+        });
+
+        await enableRow(0);
+
+        await waitFor(() => expect(onSetModsEnabled.mock.calls).toEqual([[["old"], false]]));
+      });
+    });
+
     // The change never settles, so each switch keeps the state it was pressed to.
     const renderUnsettled = (mods: { [id: string]: IModWithState }) =>
       render(
@@ -2171,6 +2213,39 @@ describe("ModsTableSwitch", () => {
         screen.getByRole("button", { name: "modsTable::bulkPreview::confirmEnable" }),
       );
       expect(onSetModsEnabled).toHaveBeenCalledWith(["b"], true);
+    });
+
+    it("undoes a bulk switch from the bar, and the versions it switched off come back", async () => {
+      const version = (id: string, file: string, number: string, enabled: boolean) =>
+        mod(id, file, enabled, {
+          attributes: { modId: 7, logicalFileName: `${file} ${number}`, version: number },
+        });
+      const onSetModsEnabled = renderSwitch({
+        a: version("a", "One", "1.0.0", false),
+        b: version("b", "Two", "1.0.0", false),
+        c: version("c", "One", "2.0.0", true),
+      });
+
+      await selectWithCtrl("One 1.0.0", "Two 1.0.0");
+      await userEvent.click(barSwitch());
+      await userEvent.click(
+        screen.getByRole("button", { name: "modsTable::bulkPreview::confirmEnable" }),
+      );
+      await waitFor(() =>
+        expect(onSetModsEnabled.mock.calls).toEqual([
+          [["c"], false],
+          [["a", "b"], true],
+        ]),
+      );
+
+      onSetModsEnabled.mockClear();
+      await userEvent.click(screen.getByTestId("mods-bulk-undo-button"));
+
+      await waitFor(() => {
+        expect(onSetModsEnabled).toHaveBeenCalledWith(["a", "b"], false);
+        expect(onSetModsEnabled).toHaveBeenLastCalledWith(["c"], true);
+      });
+      expect(screen.queryByTestId("mods-bulk-undo")).toBeNull();
     });
 
     it("changes nothing when the bulk preview is cancelled", async () => {
