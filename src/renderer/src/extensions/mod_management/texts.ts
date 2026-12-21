@@ -103,34 +103,17 @@ function getText(id: string, t: TFunction) {
         "The downloads folder holds all mod archives you have downloaded with Vortex. It is shared across all " +
           "games and includes a subfolder for each of them. e.g. if your downloads folder is set to\n" +
           '"D:\\Vortex Downloads\\", archive files for Skyrim will be stored in: "D:\\Vortex Downloads\\skyrim\\".\n' +
-          "By default Vortex will select a user data directory that is guaranteed to have write access.\n" +
-          "When changing the Downloads Folder, the downloads for all your games will be moved to the new location " +
-          "automatically. Make sure the new location has plenty of available space and that you have permission " +
-          "to write files to it.\n" +
-          'You can use "variables" to save yourself some typing:\n' +
-          " - {USERDATA} is replaced with your user data directory.\n" +
-          "e.g. if your Windows account name is Mike," +
-          '\n "{USERDATA}\\Downloads\\" will be converted to:\n' +
-          '"C:\\Users\\Mike\\AppData\\Roaming\\Vortex\\Downloads\\"',
+          "Move takes the downloads of all your games to the new folder and keeps them linked to their mods. " +
+          "The old folder is deleted once every file is in the new one.",
       );
     }
     case "modspath": {
       return t(
-        "Vortex uses default paths to store mods you download and install.\n" +
-          "If you don't like these defaults or can't use them (i.e. because you need to use " +
-          "the hard link deployment method and the game is on a different drive) " +
-          "then use this input box to change the directories. Existing files will be " +
-          "moved to the new location automatically once you confirm the new paths.\n" +
-          "Please make sure you have write permission to the new directories. Do NOT use your " +
-          "Vortex application directory!\n\n" +
-          'You can use "variables" to save yourself some typing:\n' +
-          " - {GAME} is replaced with the id of the game\n" +
-          " - {USERDATA} is replaced with a platform dependent data directory that is guaranteed " +
-          "to have write access.\n" +
-          "\n" +
-          'Example: If you change the path to "d:\\vortex_mods\\{GAME}" and your active ' +
-          "game is Skyrim then all your extracted mods will be in " +
-          '"d:\\vortex_mods\\skyrim".',
+        "The staging folder holds the files of each installed mod. They're put into the game from there.\n\n" +
+          "With hardlink or move deployment it has to be on the same drive as the game. Pick any folder on " +
+          "that drive: if it isn't empty, a new folder is made inside it.\n\n" +
+          "Move takes your mods out of the game first, so deploy again afterwards. The old folder is " +
+          "deleted once every file is in the new one.",
       );
     }
     case "conflicts": {

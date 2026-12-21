@@ -60,15 +60,8 @@
 }
 
 #settings-tab-pane-Download {
-    .download-path-input {
-        min-width: 40em;
-    }
     .input-group-btn {
         width: initial;
-    }
-    .download-path-row {
-        align-items: center;
-        gap: 8px;
     }
     #download-bandwidth-limit input {
         margin-right: 0.5em;

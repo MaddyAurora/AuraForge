@@ -153,6 +153,17 @@ describe("moveFolder", () => {
     expect(progress).toHaveBeenCalledWith("Checking the moved files", 100);
   });
 
+  it("moves downloads without a game open, and tells extensions", async () => {
+    const moved = vi.fn();
+    harness.api.events.on("did-move-downloads", moved);
+    const move = await planMove(harness.api.getState(), "downloads", undefined, at("new"));
+
+    await moveFolder(harness.api, move, vi.fn());
+
+    expect(moved).toHaveBeenCalledTimes(1);
+    expect(existsSync(at("new", GAME, "archive.zip"))).toBe(true);
+  });
+
   it("keeps a folder in the app's data folder relative to it", async () => {
     await moveFolder(harness.api, await plan("downloads", at("data", "elsewhere")), vi.fn());
 

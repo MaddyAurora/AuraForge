@@ -40,7 +40,7 @@ const Folder = ({ label, value }: { label: string; value: string }) => (
 
 interface IMoveFolderProps {
   kind: MovableFolder;
-  gameId: VortexGameId;
+  gameId: VortexGameId | undefined;
   title: string;
 }
 

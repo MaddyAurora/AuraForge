@@ -33,7 +33,8 @@ export type MovableFolder = "downloads" | "staging";
 /** A move that passed every check that can be made before it starts. */
 export interface IFolderMove {
   readonly kind: MovableFolder;
-  readonly gameId: VortexGameId;
+  /** Only unset for downloads, which belong to all games. */
+  readonly gameId: VortexGameId | undefined;
   readonly from: string;
   readonly to: string;
 }
@@ -49,13 +50,17 @@ const ACTIVITY = "moving-folder";
 const refuse = (reason: string) => new ProcessCanceled(reason);
 
 /** Where a folder is now. Downloads are moved for all games at once, so theirs is the shared one. */
-export const currentFolder = (state: IState, kind: MovableFolder, gameId: VortexGameId): string =>
+export const currentFolder = (
+  state: IState,
+  kind: MovableFolder,
+  gameId: VortexGameId | undefined,
+): string =>
   kind === "downloads"
     ? getDownloadPath(state.settings.downloads.path)
     : installPathForGame(state, gameId);
 
 /** Where a folder is unless the user moves it: inside the app's own data folder. */
-export const defaultFolder = (kind: MovableFolder, gameId: VortexGameId): string =>
+export const defaultFolder = (kind: MovableFolder, gameId: VortexGameId | undefined): string =>
   kind === "downloads" ? getDownloadPath("") : getInstallPath("", gameId);
 
 const isInside = (inner: string, outer: string) => {
@@ -125,7 +130,7 @@ export function moveBlocked(state: IState, kind: MovableFolder): string | undefi
 export async function planMove(
   state: IState,
   kind: MovableFolder,
-  gameId: VortexGameId,
+  gameId: VortexGameId | undefined,
   chosen: string,
 ): Promise<IFolderMove> {
   const blocked = moveBlocked(state, kind);
@@ -171,7 +176,7 @@ export async function planMove(
     }
   }
   const games = new Set([
-    gameId,
+    ...(gameId === undefined ? [] : [gameId]),
     ...Object.keys(state.persistent.mods ?? {}),
     ...Object.keys(state.settings.mods.installPath ?? {}),
   ]);
@@ -336,6 +341,9 @@ export async function moveFolder(
         await verifyCopy(from, to);
         await commit(api, move);
         committed = true;
+        if (kind === "downloads") {
+          api.events.emit("did-move-downloads");
+        }
         onProgress("Removing the old folder", 100);
       },
     );
