@@ -1,6 +1,15 @@
 # AuraForge
 
-AuraForge is a Windows mod manager fork of [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). For this checkout, start with the [AuraForge development status and guarded launcher](docs/auraforge-status.md) and [Phase 3 desktop plan](docs/auraforge-phase-3.md).
+AuraForge is a Windows mod manager fork of [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). It is in development, and there is no release to download.
+
+What it changes:
+
+- **Portable.** The app, its settings and its data stay in one folder. Installed mods can live beside a game on another drive, which hardlink deployment needs.
+- **Undo and backups.** History undoes recent changes, and removing or updating a mod keeps a backup to restore.
+- **Changes wait for Deploy.** The Deploy button shows what's waiting and previews it first.
+- **A new interface.** One sidebar, a new Mods table with a details panel, and pages for Games, Profiles, Downloads, Storage and History.
+
+Start with the [development status and guarded launcher](docs/auraforge-status.md), then the [roadmap](docs/auraforge-roadmap.md).
 
 The original Vortex project information follows. Its feature descriptions and build instructions refer to upstream Vortex.
 
@@ -9,14 +18,6 @@ The original Vortex project information follows. Its feature descriptions and bu
 <p align="center">
   <img src=".github/assets/github_readme_title.png" alt="Vortex Mod Manager title banner"/>
 </p>
-
-# AuraForge
-
-AuraForge is a Windows mod manager fork of [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). For this checkout, start with the [AuraForge development status and guarded launcher](docs/auraforge-status.md) and [Phase 3 desktop plan](docs/auraforge-phase-3.md).
-
-The original Vortex project information follows. Its feature descriptions and build instructions refer to upstream Vortex.
-
----
 
 <p align="center">  
 <a href="https://discord.gg/nexusmods"><img src="https://img.shields.io/badge/Discord-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Discord"></a>

@@ -8,7 +8,9 @@ Project and coding documentation. To set up and build Vortex, start with
 ## AuraForge
 
 - [auraforge-status.md](auraforge-status.md) - What works in the fork, how to run guarded development checks and what still needs live acceptance.
-- [auraforge-phase-3.md](auraforge-phase-3.md) - How the desktop redesign is sequenced, which interactions to preserve and how to review each milestone.
+- [auraforge-roadmap.md](auraforge-roadmap.md) - What each phase covers, what is done, and the Phase 4 outline.
+- [auraforge-phase-3.md](auraforge-phase-3.md) - What the desktop redesign set out to do, what was built and how each part was checked.
+- [auraforge-phase-3-inventory.md](auraforge-phase-3-inventory.md) - The app before the redesign, and the test profiles.
 
 ## Start here
 
