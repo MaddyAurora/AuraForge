@@ -11,8 +11,9 @@ export const modToFileData = (
   modName: mod.modName || mod.modUrl || "",
   modDescription: mainFile?.modSummary ?? "",
   modImageSrc: mainFile?.thumbnailUrl ?? "",
+  // the page's newest file may not be the one that's installed, so that one goes by its state
   fileName: mainFile?.name ?? "",
-  fileVersion: mainFile?.version ?? "",
-  installed: false,
+  fileVersion: mod.installedModId === undefined ? (mainFile?.version ?? "") : "",
+  installed: mod.installedModId !== undefined,
   enabled: false,
 });

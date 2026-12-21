@@ -30,7 +30,7 @@ export const modRequirementsContent: IHealthCheckContent = {
       sourceModUID: mod.requiredBy.modUID,
       checkId: MOD_REQUIREMENTS_CHECK_ID,
       severity: "suggestion",
-      resolutionType: "install",
+      resolutionType: mod.installedModId === undefined ? "install" : "enable",
       data: mod,
     })),
   ListingRow,
@@ -43,10 +43,13 @@ export const modRequirementsContent: IHealthCheckContent = {
     api.store?.dispatch(setModRequirementHidden(mod.requiredBy.modId, mod.id, !hidden));
   },
   // Active (non-hidden) Nexus requirements that can be downloaded in-app; external
-  // requirements have no auto-download and are excluded.
+  // requirements have no auto-download and are excluded, as is a mod that only needs switching on.
   collectInstallAll: (state: IState, api: IExtensionApi): IBulkInstallItem[] =>
     allModRequirements(state)
-      .filter((mod) => !isModHidden(state, mod) && !mod.externalRequirement)
+      .filter(
+        (mod) =>
+          !isModHidden(state, mod) && !mod.externalRequirement && mod.installedModId === undefined,
+      )
       .map((mod) => ({
         key: mod.uid || `${mod.gameId}-${mod.modId}`,
         requiredFor: [mod.requiredBy.modName],

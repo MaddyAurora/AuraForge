@@ -26,10 +26,14 @@ export const ListingRow = ({ api, entry, isHidden, onOpen, onToggleHide }: IList
     openModPage,
     openFilePage,
     installInApp,
+    switchOn,
     markFeedback,
   } = useModRequirementActions(api, mod, identity);
 
-  const { trackOneClickInstallClicked, trackIssueHidden, trackIssueUnhidden } = useIssueTracking();
+  const isOff = mod.installedModId !== undefined;
+
+  const { trackEnableClicked, trackOneClickInstallClicked, trackIssueHidden, trackIssueUnhidden } =
+    useIssueTracking();
 
   const handleInstall = () => {
     trackOneClickInstallClicked({
@@ -39,6 +43,11 @@ export const ListingRow = ({ api, entry, isHidden, onOpen, onToggleHide }: IList
     });
 
     void installInApp();
+  };
+
+  const handleSwitchOn = () => {
+    trackEnableClicked({ mod_uid: mod.uid, mod_version: mod.mainFile?.version ?? "" });
+    switchOn();
   };
 
   const handleToggleHide = () => {
@@ -69,6 +78,18 @@ export const ListingRow = ({ api, entry, isHidden, onOpen, onToggleHide }: IList
             >
               {t("listing::external_mod_install")}
             </Button>
+          ) : isOff ? (
+            <Button
+              appearance="moderate"
+              brand="neutral"
+              size="sm"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleSwitchOn();
+              }}
+            >
+              {t("detail::item::switch_on")}
+            </Button>
           ) : (
             <Button
               appearance="moderate"
@@ -85,7 +106,7 @@ export const ListingRow = ({ api, entry, isHidden, onOpen, onToggleHide }: IList
             </Button>
           )
         }
-        detail={t("listing::item::description", {
+        detail={t(isOff ? "listing::item::switched_off" : "listing::item::description", {
           dependencyModName: mod.modName || mod.modUrl || mod.notes,
         })}
         entryActions={
@@ -102,9 +123,14 @@ export const ListingRow = ({ api, entry, isHidden, onOpen, onToggleHide }: IList
         summary={
           mod.notes
             ? t("detail::item::author_note", { note: mod.notes })
-            : t("detail::item::may_require_file")
+            : t(isOff ? "detail::item::may_require_on" : "detail::item::may_require_file")
         }
-        title={t("shared::mod_may_be_required_for", { modName: mod.requiredBy.modName })}
+        title={t(
+          isOff ? "shared::off_mod_may_be_required_for" : "shared::mod_may_be_required_for",
+          {
+            modName: mod.requiredBy.modName,
+          },
+        )}
         onOpen={onOpen}
       />
 

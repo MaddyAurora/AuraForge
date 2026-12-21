@@ -10,11 +10,9 @@ import { laterT } from "@/util/i18n";
 
 import { downloadsForGame } from "../../../download_management/selectors";
 import { getGame } from "../../../gamemode_management/util/getGame";
-import { resolveModUID } from "../../../health_check/checks/modRequirementsCheck";
 import type { IModRequirementExt } from "../../../health_check/types";
 import { findUnmetNexusRequirements } from "../../../health_check/utils/modRequirements/unmetRequirements";
 import { nexusGameId } from "../../../nexus_integration/util/convertGameId";
-import type { IProfile } from "../../../profile_management/types/IProfile";
 import { installPathForGame } from "../../selectors";
 import type { IMod, IModRule } from "../../types/IMod";
 import { getManifest } from "../activationStore";
@@ -308,19 +306,12 @@ const requirementProblem = (
 /** A requirement from Nexus Mods; undefined when a rule of the mod is about the same one. */
 const nexusRequirementProblem = (
   state: IState,
-  profile: IProfile,
   gameId: VortexGameId,
   mods: { [id: string]: IMod },
   known: IDeployProblem[],
   { modId, requirement }: { modId: string; requirement: IModRequirementExt },
 ): IRequirementProblem | undefined => {
-  const { modState } = profile;
-  // of several versions, the one that was on last
-  const [installed, ...others] = Object.values(mods)
-    .filter((mod) => mod.state === "installed" && resolveModUID(mod, gameId) === requirement.uid)
-    .sort(
-      (lhs, rhs) => (modState[rhs.id]?.enabledTime ?? 0) - (modState[lhs.id]?.enabledTime ?? 0),
-    );
+  const installed = mods[requirement.installedModId ?? ""];
   const nexusModId = String(requirement.modId);
   // stored with the mod it's reported already, or it was ignored
   const rules = [
@@ -333,7 +324,7 @@ const nexusRequirementProblem = (
     rules.some(
       ({ reference }) =>
         (reference.repo?.repository === "nexus" && reference.repo.modId === nexusModId) ||
-        [installed, ...others].some((mod) => testModReference(mod, reference)),
+        testModReference(installed, reference),
     )
   ) {
     return undefined;
@@ -434,7 +425,7 @@ export async function findDeployProblems(
   }
   await attempt(async () =>
     (await online).flatMap(
-      (unmet) => nexusRequirementProblem(state, profile, gameId, mods, problems, unmet) ?? [],
+      (unmet) => nexusRequirementProblem(state, gameId, mods, problems, unmet) ?? [],
     ),
   );
   await attempt(() => stagedProblems(api, gameId, Object.values(enabled)));

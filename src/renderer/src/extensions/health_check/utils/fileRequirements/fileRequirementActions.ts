@@ -178,7 +178,7 @@ export async function installDownloadedFile(
 }
 
 /** Enable an owned-but-disabled file so it satisfies the requirement. */
-export function enableInstalledFile(api: IExtensionApi, file: IInstalledFile): void {
+export function enableInstalledFile(api: IExtensionApi, file: Pick<IInstalledFile, "modId">): void {
   const profile = activeProfile(api.getState());
   if (!profile) {
     log("warn", "cannot enable installed file: no active profile", { modId: file.modId });
@@ -264,7 +264,7 @@ export function openFilePage(_api: IExtensionApi, ref: INexusFileRef): void {
  * versions into one row (the enabled one), so a disabled version has no row of its own;
  * fall back to the enabled sibling of the same mod so the scroll / highlight lands.
  */
-function loadoutRowModId(api: IExtensionApi, file: IInstalledFile): string {
+function loadoutRowModId(api: IExtensionApi, file: Pick<IInstalledFile, "modId">): string {
   const state = api.getState();
   const profile = activeProfile(state);
   const gameId = profile?.gameId;
@@ -333,7 +333,7 @@ export function viewDownloadInMods(api: IExtensionApi, file: IDownloadedFile): v
  * Reveal the mod in the Mods view: navigate, then scroll to and highlight its row (as the
  * collections "Show in Mods" action does). The delay lets the mods table mount first.
  */
-export function viewInLoadout(api: IExtensionApi, file: IInstalledFile): void {
+export function viewInLoadout(api: IExtensionApi, file: Pick<IInstalledFile, "modId">): void {
   const rowModId = loadoutRowModId(api, file);
   api.events.emit("show-main-page", "Mods");
   setTimeout(() => {

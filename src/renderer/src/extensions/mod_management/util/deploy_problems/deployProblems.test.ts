@@ -17,12 +17,6 @@ const mocks = vi.hoisted(() => ({ online: [] as unknown[] }));
 vi.mock("../../../health_check/utils/modRequirements/unmetRequirements", () => ({
   findUnmetNexusRequirements: () => Promise.resolve(mocks.online),
 }));
-// the games list that turns a game into its number comes from Nexus Mods
-vi.mock("../../../nexus_integration/util/UIDs", async (original) => ({
-  ...(await original<object>()),
-  makeModUID: ({ gameId, modId }: { gameId: string; modId: string }) => `${gameId}-${modId}`,
-}));
-
 const METHOD = "problem-test-method";
 let game: IDeployedGameHarness;
 // why the method can't be used, if it can't
@@ -65,7 +59,7 @@ const rule = (type: IModRule["type"], id: string): IModRule =>
   ({ type, reference: { id, versionMatch: "*" } }) as IModRule;
 
 /** Mod a needs mod 7 of this game by its page on Nexus Mods. */
-const needsOnline = (notes = "") => [
+const needsOnline = (extra: { notes?: string; installedModId?: string } = {}) => [
   {
     modId: "a",
     requirement: {
@@ -74,21 +68,12 @@ const needsOnline = (notes = "") => [
       modId: 7,
       gameId: game.gameId,
       modName: "Framework",
-      notes,
       requiredBy: { modId: 100 },
       mainFile: { fileId: 70 },
+      ...extra,
     },
   },
 ];
-
-const fromNexus = (id: string, modId: number) =>
-  game.setState((draft) => {
-    Object.assign(draft.persistent.mods[game.gameId][id].attributes, {
-      source: "nexus",
-      modId,
-      downloadGame: game.gameId,
-    });
-  });
 
 beforeEach(async () => {
   mocks.online = [];
@@ -157,16 +142,10 @@ describe("findDeployProblems", () => {
     expect(await find()).toMatchObject([{ kind: "requirement", downloadId: "done" }]);
   });
 
-  it("lists a requirement from Nexus Mods, with the version that was on last to switch on", async () => {
+  it("lists a requirement from Nexus Mods, with the installed mod to switch on", async () => {
     await stage("a");
-    await stage("old", { enabled: false });
-    await stage("new", { enabled: false });
-    fromNexus("old", 7);
-    fromNexus("new", 7);
-    game.setState((draft) => {
-      draft.persistent.profiles[game.profileId].modState.new.enabledTime = 5;
-    });
-    mocks.online = needsOnline(" Version 2 or later ");
+    await stage("off", { enabled: false });
+    mocks.online = needsOnline({ notes: " Version 2 or later ", installedModId: "off" });
 
     const problems = await find();
 
@@ -174,8 +153,8 @@ describe("findDeployProblems", () => {
       {
         kind: "requirement",
         modId: "a",
-        name: "new",
-        installedId: "new",
+        name: "off",
+        installedId: "off",
         nexus: { modId: 100, requirementId: "entry-1", notes: "Version 2 or later" },
       },
     ]);
@@ -213,8 +192,7 @@ describe("findDeployProblems", () => {
   ])("leaves a requirement from Nexus Mods to a rule that %s", async (_name, stored) => {
     await stage("a", { rules: [{ type: "requires", ...stored() } as IModRule] });
     await stage("off", { enabled: false });
-    fromNexus("off", 7);
-    mocks.online = needsOnline();
+    mocks.online = needsOnline({ installedModId: "off" });
 
     expect(await find()).toEqual([]);
   });

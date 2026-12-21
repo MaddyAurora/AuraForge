@@ -45,6 +45,7 @@ import type { IExtensionApi } from "@/types/IExtensionContext";
 import type { IModRequirementsCheckMetadata } from "../types";
 import {
   checkModRequirements,
+  installedModsByUid,
   partitionNexusMods,
   resolveRequirementTarget,
 } from "./modRequirementsCheck";
@@ -114,6 +115,33 @@ describe("checkModRequirements", () => {
       "https://www.nexusmods.com/skyrimspecialedition/mods/100",
     );
     expect(missing.modUrl).toBe("https://www.nexusmods.com/skyrimspecialedition/mods/2");
+  });
+});
+
+describe("installedModsByUid", () => {
+  const mod = (id: string, extra: object = {}, attributes: object = {}) =>
+    ({
+      id,
+      state: "installed",
+      attributes: { modId: 7, source: "nexus", downloadGame: "skyrimse", ...attributes },
+      ...extra,
+    }) as unknown as IMod;
+
+  it("gives the version that was on last, and only installed mods from Nexus Mods", () => {
+    const mods = {
+      old: mod("old"),
+      last: mod("last"),
+      older: mod("older"),
+      half: mod("half", { state: "installing" }, { modId: 8 }),
+      manual: mod("manual", {}, { modId: 9, source: "manual" }),
+    };
+    const profile = {
+      modState: { old: { enabledTime: 1 }, last: { enabledTime: 5 } },
+    } as unknown as IProfile;
+
+    const found = installedModsByUid(mods, profile, "skyrimse");
+
+    expect([...found].map(([uid, { id }]) => [uid, id])).toEqual([["skyrimse-7", "last"]]);
   });
 });
 

@@ -42,6 +42,8 @@ export interface IModRequirementExt extends Omit<IModRequirement, "modId" | "gam
    * view needs no separate fetch. Undefined for external requirements.
    */
   mainFile?: IModFileInfo;
+  /** Vortex's id of the required mod when it's installed and only switched off. */
+  installedModId?: string;
 }
 
 /**

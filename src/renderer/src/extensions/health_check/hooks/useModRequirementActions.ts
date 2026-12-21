@@ -1,7 +1,11 @@
 import { useCallback, useMemo, useState } from "react";
 import { useSelector } from "react-redux";
 
-import { openFilePage as openNexusFilePage } from "@/extensions/health_check/utils/fileRequirements/fileRequirementActions";
+import {
+  enableInstalledFile,
+  openFilePage as openNexusFilePage,
+  viewInLoadout,
+} from "@/extensions/health_check/utils/fileRequirements/fileRequirementActions";
 import { onDownloadRequirement } from "@/extensions/health_check/utils/modRequirements/onDownloadRequirement";
 import { shouldShowPremiumAd } from "@/extensions/nexus_integration/selectors";
 import { withVortexSource } from "@/extensions/nexus_integration/util/nexus_urls/nexusUrls";
@@ -74,6 +78,21 @@ export function useModRequirementActions(
     }
   }, [api, mod, identity, showPremiumAd, onInstalled]);
 
+  // AuraForge: an installed mod that's off needs no download, so these take the install's place.
+  const { installedModId } = mod;
+  const switchOn = useCallback(() => {
+    if (installedModId !== undefined) {
+      enableInstalledFile(api, { modId: installedModId });
+      onInstalled?.();
+    }
+  }, [api, installedModId, onInstalled]);
+
+  const viewInMods = useCallback(() => {
+    if (installedModId !== undefined) {
+      viewInLoadout(api, { modId: installedModId });
+    }
+  }, [api, installedModId]);
+
   // Persistence only — EntryActions owns the feedback analytics, so both thumbs record
   // the same thing here.
   const markFeedback = useCallback(() => {
@@ -88,6 +107,8 @@ export function useModRequirementActions(
     openModPage,
     openFilePage,
     installInApp,
+    switchOn,
+    viewInMods,
     markFeedback,
   };
 }

@@ -19,6 +19,7 @@ import { Icon } from "@/ui/components/icon/Icon";
 import { getIconProps } from "@/ui/components/icon/utils/icon_props/iconProps.util";
 import { Typography } from "@/ui/components/typography/Typography";
 import { TypographyLink } from "@/ui/components/typography/TypographyLink";
+import { nxmModOutline } from "@/ui/icon-paths";
 
 import { Divider } from "../divider/Divider";
 import { EntryActions } from "../entry_actions/EntryActions";
@@ -39,8 +40,12 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
     openModPage,
     openFilePage,
     installInApp,
+    switchOn,
+    viewInMods,
     markFeedback,
   } = useModRequirementActions(api, mod, identity, onBack);
+
+  const isOff = mod.installedModId !== undefined;
 
   const hiddenRequirementMap = useSelector(hiddenModRequirements);
   const isHidden = useMemo(
@@ -50,6 +55,7 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
 
   const {
     trackDetailViewed,
+    trackEnableClicked,
     trackOneClickInstallClicked,
     trackInstallViaModPageClicked,
     trackViewModPageClicked,
@@ -79,6 +85,11 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
     });
 
     void installInApp();
+  };
+
+  const handleSwitchOn = () => {
+    trackEnableClicked({ mod_uid: mod.uid, mod_version: modVersion });
+    switchOn();
   };
 
   // Free users are routed to the website to install (a resolution action); premium users
@@ -149,7 +160,10 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
             <Icon {...getIconProps(severityStyle.icon)} className={severityStyle.textClassName} />
 
             <Typography as="div" className="font-semibold">
-              {t("shared::mod_may_be_required_for", { modName: mod.requiredBy.modName })}
+              {t(
+                isOff ? "shared::off_mod_may_be_required_for" : "shared::mod_may_be_required_for",
+                { modName: mod.requiredBy.modName },
+              )}
             </Typography>
           </div>
 
@@ -166,7 +180,7 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
 
         <div className="space-y-4 pt-4 pb-6">
           <Typography appearance="subdued" as="div" className="mb-4 space-y-4 px-6">
-            <p>{t("detail::item::may_require_file")}</p>
+            <p>{t(isOff ? "detail::item::may_require_on" : "detail::item::may_require_file")}</p>
 
             {!!mod.notes && <p>{t("detail::item::author_note", { note: mod.notes })}</p>}
           </Typography>
@@ -184,6 +198,21 @@ export const DetailView = ({ entry, api, onBack }: IDetailViewProps) => {
                     {t("detail::item::open_external_mod_page")}
                   </Button>
                 )
+              ) : isOff ? (
+                <>
+                  <Button
+                    appearance="subdued"
+                    brand="neutral"
+                    leftIcon={{ path: nxmModOutline }}
+                    onClick={viewInMods}
+                  >
+                    {t("detail::item::view_in_mods")}
+                  </Button>
+
+                  <Button appearance="strong" brand="neutral" size="sm" onClick={handleSwitchOn}>
+                    {t("detail::item::switch_on")}
+                  </Button>
+                </>
               ) : (
                 <>
                   {!!mod.modUrl && (

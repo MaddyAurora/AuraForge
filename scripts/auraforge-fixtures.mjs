@@ -11,6 +11,8 @@
 //   node scripts/auraforge-fixtures.mjs clean                 delete every fixture
 //
 // `run` needs a built app (the guarded "B" stages) and no other AuraForge open on the debug port.
+// Don't press Refresh on the Games page in a fixture: it looks for real installs, and points the
+// profile at the real game's folder if it finds one. `create` again to undo that.
 // `seed` and `time` talk to the app over the Chrome DevTools Protocol on 127.0.0.1:9222.
 
 import { spawn, spawnSync } from "node:child_process";

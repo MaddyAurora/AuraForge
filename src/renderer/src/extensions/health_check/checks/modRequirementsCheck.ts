@@ -178,7 +178,7 @@ export function resolveRequirementTarget(
  * Resolve a mod's Nexus mod UID (the game id + game-scoped mod id composite)
  * Returns undefined when the mod has no usable Nexus mod id.
  */
-export function resolveModUID(mod: IMod, gameId: string): string | undefined {
+function resolveModUID(mod: IMod, gameId: string): string | undefined {
   const modId = mod.attributes?.modId;
   if (modId === undefined) {
     return undefined;
@@ -190,6 +190,28 @@ export function resolveModUID(mod: IMod, gameId: string): string | undefined {
       fileId: "0",
     }) ?? undefined
   );
+}
+
+/**
+ * AuraForge: per mod page, the installed mod that would meet a requirement for it once switched
+ * on. Of several versions that's the one that was on last.
+ */
+export function installedModsByUid(
+  mods: { [modId: string]: IMod },
+  profile: IProfile,
+  gameId: string,
+): Map<string, IMod> {
+  const lastOn = (mod: IMod) => profile.modState?.[mod.id]?.enabledTime ?? 0;
+  const found = new Map<string, IMod>();
+  for (const mod of Object.values(mods)) {
+    if (mod.state !== "installed" || mod.attributes?.source !== "nexus") continue;
+    const uid = resolveModUID(mod, gameId);
+    const other = uid === undefined ? undefined : found.get(uid);
+    if (uid !== undefined && (other === undefined || lastOn(mod) > lastOn(other))) {
+      found.set(uid, mod);
+    }
+  }
+  return found;
 }
 
 /**
@@ -388,6 +410,8 @@ export async function checkModRequirements(
       }
     }
 
+    const switchedOff = installedModsByUid(mods, profile, gameId);
+
     // Second pass: process requirements and check for missing dependencies
     for (const [uid, mod] of checkedModsByUid) {
       const modId = mod.attributes?.modId;
@@ -480,6 +504,7 @@ export async function checkModRequirements(
             uid: requiredUid,
             // Denormalized for the detail view; see IModRequirementExt.mainFile.
             mainFile: mainFiles[0],
+            installedModId: switchedOff.get(requiredUid)?.id,
             requiredBy,
             modUrl:
               (req.url && req.url.trim()) ||

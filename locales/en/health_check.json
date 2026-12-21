@@ -8,6 +8,7 @@
   },
   "shared": {
     "mod_may_be_required_for": "Missing mod may be required for: {{modName}}",
+    "off_mod_may_be_required_for": "Switched-off mod may be required for: {{modName}}",
     "requires_files": "Requires {{ count }} additional mod file to be installed to work correctly:",
     "requires_files_plural": "Requires {{ count }} additional mod files to be installed to work correctly:",
     "requires_pick": "Requires {{ count }} additional mod file to be picked to work correctly:",
@@ -37,6 +38,7 @@
     },
     "item": {
       "description": "Missing mod: {{dependencyModName}}",
+      "switched_off": "Switched off: {{dependencyModName}}",
       "more_count": "+{{ count }} more",
       "missing_for": "Missing required mod for: {{modName}}",
       "missing_for_plural": "Missing required mods for: {{modName}}",
@@ -80,6 +82,8 @@
     },
     "item": {
       "may_require_file": "May require this additional mod file to be installed to work correctly:",
+      "may_require_on": "May require this installed mod to be switched on to work correctly:",
+      "switch_on": "Switch on",
       "author_note": "Author note: {{note}}",
       "mod_page_source_note": "This requirement was identified from the mod page rather than the file-level requirement system, so it may not be required for your specific configuration. <modLink>View the mod page to get full details</modLink>.",
       "open_external_mod_page": "Open external mod page",
