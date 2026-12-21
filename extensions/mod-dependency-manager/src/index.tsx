@@ -14,7 +14,7 @@ import {
   types,
   util,
 } from "@nexusmods/vortex-api";
-import { VortexModId } from "@vortex/shared";
+import { type VortexGameId, VortexModId } from "@vortex/shared";
 import Bluebird from "bluebird";
 import I18next, { WithT } from "i18next";
 import * as _ from "lodash";
@@ -1050,7 +1050,10 @@ function changeMayAffectRules(before: types.IMod, after: types.IMod): boolean {
   }
 
   return (
-    before.rules !== after.rules || before.attributes["version"] !== after.attributes["version"]
+    before.rules !== after.rules ||
+    before.attributes["version"] !== after.attributes["version"] ||
+    // AuraForge: accepting a conflict settles it as a rule does
+    before.attributes["acceptedConflicts"] !== after.attributes["acceptedConflicts"]
   );
 }
 
@@ -1471,6 +1474,11 @@ function once(api: types.IExtensionApi) {
     updateRulesDebouncer.schedule(() => {
       updateConflictDebouncer.schedule(undefined, false);
     }, gameMode);
+  });
+
+  // AuraForge: the Mod order page has a mod's shared files decided one by one here
+  api.events.on("edit-file-conflicts", (gameId: VortexGameId, modId: string) => {
+    store.dispatch(setFileOverrideDialog(gameId, modId));
   });
 
   api.onAsync("check-deploy", (profileId: string) => checkDeploy(api, profileId));

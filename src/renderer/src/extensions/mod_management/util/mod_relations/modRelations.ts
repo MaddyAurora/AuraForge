@@ -1,4 +1,5 @@
 import type { IMod, IModReference, IModRule } from "../../types/IMod";
+import { isConflictAccepted } from "../mod_order/acceptedConflict";
 import { renderModReference } from "../modName";
 import { testModReference } from "../testModReference";
 
@@ -11,11 +12,14 @@ export interface IConflictInfo {
 /** Who provides the shared files: this mod, the other one, or nobody has decided. */
 export type ConflictOutcome = "wins" | "loses" | "unresolved";
 
+/** The same, or accepted as the files are identical in both. */
+export type ConflictState = ConflictOutcome | "accepted";
+
 export interface IModConflict {
   otherId: string;
   name: string;
   files: number;
-  outcome: ConflictOutcome;
+  outcome: ConflictState;
 }
 
 const refers = (target: IMod | IConflictInfo["otherMod"] | undefined, reference: IModReference) =>
@@ -51,8 +55,9 @@ export const modConflicts = (
   mods: { [id: string]: IMod },
 ): IModConflict[] =>
   (conflicts ?? [])
-    .map((conflict) => {
+    .map((conflict): IModConflict => {
       const other = mods[conflict.otherMod.id] ?? conflict.otherMod;
+      const outcome = conflictOutcome(mod, other);
       return {
         otherId: conflict.otherMod.id,
         name:
@@ -60,7 +65,10 @@ export const modConflicts = (
             ? String(renderModReference(undefined, mods[conflict.otherMod.id], { version: false }))
             : (conflict.otherMod.name ?? conflict.otherMod.id),
         files: conflict.files.length,
-        outcome: conflictOutcome(mod, other),
+        outcome:
+          outcome === "unresolved" && isConflictAccepted(mod, mods[conflict.otherMod.id])
+            ? "accepted"
+            : outcome,
       };
     })
     .sort(

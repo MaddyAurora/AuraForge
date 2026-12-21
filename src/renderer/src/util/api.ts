@@ -37,6 +37,7 @@ import {
 } from "../extensions/mod_management/util/deploymentMethods";
 import { findModByRef } from "../extensions/mod_management/util/findModByRef";
 import { isFuzzyVersion } from "../extensions/mod_management/util/isFuzzyVersion";
+import { isConflictAccepted } from "../extensions/mod_management/util/mod_order/acceptedConflict";
 import renderModName, { renderModReference } from "../extensions/mod_management/util/modName";
 import { makeModReference } from "../extensions/mod_management/util/modReference";
 import { getModSource, getModSources } from "../extensions/mod_management/util/modSource";
@@ -297,6 +298,7 @@ export {
   sortMods,
   StarterInfo,
   terminate,
+  isConflictAccepted,
   testModReference,
   testRefByIdentifiers,
   toBlue,

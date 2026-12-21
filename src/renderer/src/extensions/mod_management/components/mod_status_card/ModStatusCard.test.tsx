@@ -234,6 +234,7 @@ describe("ModRelations", () => {
 
     expect(listed("mod-conflicts")).toEqual([
       "modsTable::relations::conflicts",
+      "modsTable::relations::openOrder",
       "Beta",
       "modsTable::relations::unresolved · modsTable::relations::files",
       "Gamma",

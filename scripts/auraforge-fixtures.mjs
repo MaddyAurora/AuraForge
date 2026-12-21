@@ -105,6 +105,34 @@ const FIXTURE_LIST = {
       mod("loop-b", "Loop B", "1.0.0", { enabled: true, rules: [rule("after", "loop-a")] }),
     ],
   },
+  "shared-files": {
+    description: "Mods sharing files, identical and not, decided and not: the Mod order page.",
+    game: CYBERPUNK,
+    mods: [
+      mod("same-a", "Same Files A", "1.0.0", {
+        enabled: true,
+        files: { "same.archive": "same", "same_too.archive": "same too" },
+      }),
+      mod("same-b", "Same Files B", "1.0.0", {
+        enabled: true,
+        files: { "same.archive": "same", "same_too.archive": "same too", "own.archive": "own" },
+      }),
+      mod("textures", "Textures", "1.0.0", {
+        enabled: true,
+        files: { "skin.archive": "textures", "hair.archive": "same hair" },
+      }),
+      mod("textures-hd", "Textures HD", "2.0.0", {
+        enabled: true,
+        files: { "skin.archive": "hd textures", "hair.archive": "same hair" },
+      }),
+      mod("textures-patch", "Textures Patch", "1.0.0", {
+        enabled: true,
+        files: { "skin.archive": "patched textures" },
+        rules: [rule("after", "textures-hd")],
+      }),
+      mod("alone", "Shares Nothing", "1.0.0", { enabled: true }),
+    ],
+  },
   "manual-archives": {
     description: "ZIP and 7z archives with no Nexus data, to install by hand: the Manual source.",
     game: CYBERPUNK,
@@ -279,13 +307,18 @@ const create = (names) => {
       seed.staging = path.join(dir, "profile", CYBERPUNK, "mods");
 
       for (const entry of fixture.mods ?? []) {
-        // `file` names the mod's one file, or is null for a mod whose files are gone
+        // `file` names the mod's one file, or is null for a mod whose files are gone; `files` gives
+        // each file's contents, for mods that have the same one
         const files =
-          entry.file === undefined
-            ? modFiles(entry.name)
-            : entry.file === null
-              ? {}
-              : { [`archive/pc/mod/${entry.file}`]: `${entry.file} from ${entry.name}\n` };
+          entry.files !== undefined
+            ? Object.fromEntries(
+                Object.entries(entry.files).map(([file, text]) => [`archive/pc/mod/${file}`, text]),
+              )
+            : entry.file === undefined
+              ? modFiles(entry.name)
+              : entry.file === null
+                ? {}
+                : { [`archive/pc/mod/${entry.file}`]: `${entry.file} from ${entry.name}\n` };
         for (const [file, text] of Object.entries(files)) {
           writeFile(path.join(seed.staging, entry.id, file), text);
         }

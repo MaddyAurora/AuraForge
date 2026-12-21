@@ -268,7 +268,9 @@
       "showFiles": "Show files",
       "fileCount": "{{files}} files",
       "moreFiles": "and {{files}} more",
-      "filesFailed": "Couldn't read the staged folder."
+      "filesFailed": "Couldn't read the staged folder.",
+      "accepted": "Identical, accepted",
+      "openOrder": "Mod order"
     },
     "status": {
       "state": "Status",
@@ -482,7 +484,10 @@
         "title": "Undecided file conflict",
         "text": "Both mods contain the same files ({{files}}). Choose whose files the game gets.",
         "win": "Use its files",
-        "winLabel": "Use the files of {{mod}}"
+        "winLabel": "Use the files of {{mod}}",
+        "accept": "Accept if identical",
+        "acceptHint": "Compares the shared files. If they're all identical it doesn't matter which mod wins, and the conflict is settled.",
+        "differ": "Files that differ: {{differing}} of {{files}}. Choose whose files the game gets."
       },
       "requirement": {
         "title": "Missing required mod",
@@ -556,5 +561,55 @@
     "updates": "Updates",
     "uninstalled": "Not installed",
     "issues": "Issues"
+  },
+  "modOrder": {
+    "title": "Mod order",
+    "subtitle": "Whose files the game gets when mods contain the same ones.",
+    "separate": "This is about files only. The order the game loads plugins or mods in is set separately, under {{page}}.",
+    "openPage": "Open {{page}}",
+    "search": "Search mods...",
+    "filters": {
+      "label": "Show mods",
+      "sharing": "Sharing files",
+      "undecided": "Not decided",
+      "all": "All enabled"
+    },
+    "firstEdge": "Deployed first: any mod further down replaces the files they share",
+    "lastEdge": "Deployed last: these files win over every mod above, except where you chose file by file",
+    "arbitrary": "The place of a mod that shares no files doesn't matter.",
+    "first": "First",
+    "last": "Last",
+    "noneShared": "Shares no files",
+    "sharedWith": "Shares files with {{mods}}",
+    "won": "Wins {{won}} of {{shared}} shared files",
+    "state": {
+      "settled": "Files of {{mod}} win",
+      "split": "Chosen file by file",
+      "accepted": "Identical files, accepted",
+      "undecided": "Not decided"
+    },
+    "undecidedNow": "Nobody has decided. The list below shows whose copy the game gets as it stands.",
+    "files": "{{files}} shared files",
+    "file": "1 shared file",
+    "from": "from {{mod}}",
+    "moreFiles": "and {{files}} more",
+    "useLabel": "Use the files of {{mod}} over those of {{other}}",
+    "byFile": "Choose file by file",
+    "accept": "Accept if identical",
+    "acceptHint": "Compares the shared files. If they're all identical it doesn't matter which mod wins, and the conflict is settled.",
+    "comparing": "Comparing...",
+    "withdraw": "Take back",
+    "different": "different",
+    "differ": "Files that differ: {{differing}} of {{files}}. Choose whose files the game gets.",
+    "waiting": "Working out which mods share files...",
+    "noProfile": "This game has no profile in use.",
+    "failed": "The order couldn't be worked out: {{error}}",
+    "failedHint": "Press Deploy to see what's in the way and fix it.",
+    "separateFolders": "Each mod for this game gets a folder of its own, so their files never replace each other.",
+    "emptyNone": "No enabled mods.",
+    "emptySharing": "No two enabled mods contain the same file, so the order doesn't matter.",
+    "emptyUndecided": "Nothing left to decide.",
+    "emptySearch": "No mods here match “{{search}}”.",
+    "use": "Use files of {{mod}}"
   }
 }

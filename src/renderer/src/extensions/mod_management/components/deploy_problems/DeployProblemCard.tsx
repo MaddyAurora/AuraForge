@@ -22,6 +22,7 @@ import {
   nameWithVersion,
 } from "../../util/deploy_problems/deployProblems";
 import { nexusPageOf, nexusPageOfRequired } from "../../util/deploy_problems/describeProblems";
+import { acceptIfIdentical } from "../../util/mod_order/modOrderFixes";
 
 /** How many files of one conflict a card lists before it only counts them. */
 export const CONFLICT_FILES_SHOWN = 5;
@@ -245,6 +246,34 @@ export const DeployProblemCard = ({
                   text={nameOf(modId)}
                 />
               ))}
+
+              <Fixes
+                {...fixing}
+                list={[
+                  {
+                    id: `accept/${problem.id}`,
+                    label: t("modsTable::problems::conflict::accept"),
+                    title: t("modsTable::problems::conflict::acceptHint"),
+                    tried: `Compared the files ${nameOf(lhs)} and ${nameOf(rhs)} share, to accept them if identical`,
+                    run: async () => {
+                      const differing = await acceptIfIdentical(
+                        api,
+                        { gameId, profile: api.getState().persistent.profiles[profileId] },
+                        lhs,
+                        rhs,
+                        problem.files,
+                      );
+                      if (differing.length > 0) {
+                        throw new Error(
+                          t("modsTable::problems::conflict::differ", {
+                            replace: { differing: differing.length, files: problem.files.length },
+                          }),
+                        );
+                      }
+                    },
+                  },
+                ]}
+              />
 
               <ul className="flex flex-col gap-y-0.5 select-text">
                 {problem.files.slice(0, CONFLICT_FILES_SHOWN).map((file) => (

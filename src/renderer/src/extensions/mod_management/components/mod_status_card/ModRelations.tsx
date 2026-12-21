@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
 
+import { useMainContext } from "@/contexts";
 import type { IState } from "@/types/IState";
 import { Button } from "@/ui/components/button/Button";
 import { Typography } from "@/ui/components/typography/Typography";
@@ -12,6 +13,7 @@ import { Typography } from "@/ui/components/typography/Typography";
 import { activeGameId, activeProfile } from "../../../profile_management/selectors";
 import type { IMod } from "../../types/IMod";
 import type { IModWithState } from "../../types/IModProps";
+import { MOD_ORDER_PAGE } from "../../util/mod_order/modOrder";
 import {
   type IConflictInfo,
   modConflicts,
@@ -72,6 +74,7 @@ export const ModRelations = ({
   listStagedFiles?: (folder: string) => Promise<string[]>;
 }) => {
   const { t } = useTranslation("mod_management");
+  const { api } = useMainContext();
   const gameId = useSelector(activeGameId);
   const mods = useSelector(
     (state: IState) => (gameId ? state.persistent.mods[gameId] : undefined) ?? NO_MODS,
@@ -109,6 +112,7 @@ export const ModRelations = ({
     wins: t("modsTable::relations::wins"),
     loses: t("modsTable::relations::loses"),
     unresolved: t("modsTable::relations::unresolved"),
+    accepted: t("modsTable::relations::accepted"),
   };
   const requirementText = {
     met: t("modsTable::relations::met"),
@@ -120,7 +124,17 @@ export const ModRelations = ({
     <div className="flex flex-col gap-y-4 pb-4" data-testid="mod-relations">
       {conflictRows.length > 0 && (
         <div className="flex flex-col gap-y-1.5" data-testid="mod-conflicts">
-          <Heading>{t("modsTable::relations::conflicts")}</Heading>
+          <div className="flex items-center justify-between">
+            <Heading>{t("modsTable::relations::conflicts")}</Heading>
+            <Button
+              appearance="weak"
+              brand="neutral"
+              size="sm"
+              onClick={() => api.events.emit("show-main-page", MOD_ORDER_PAGE)}
+            >
+              {t("modsTable::relations::openOrder")}
+            </Button>
+          </div>
           {conflictRows.map((row) => (
             <Line
               key={row.otherId}

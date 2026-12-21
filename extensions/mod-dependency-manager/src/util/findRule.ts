@@ -43,6 +43,11 @@ export function isConflictResolved(
   modId: string,
   otherMod: IModLookupInfo,
 ): boolean {
+  // AuraForge: accepted, as the files are identical in both, so it doesn't matter which wins
+  if (util.isConflictAccepted(mods[modId], mods[otherMod.id])) {
+    return true;
+  }
+
   // Check if modId has a rule referencing otherMod
   const modRules = mods[modId]?.rules ?? [];
   if (

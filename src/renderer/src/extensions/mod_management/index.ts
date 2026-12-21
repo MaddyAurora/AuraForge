@@ -164,6 +164,7 @@ import { attributeExtractor, upgradeExtractor } from "./util/extractors";
 import { registerAttributeExtractor } from "./util/filterModInfo";
 import { findModByRef } from "./util/findModByRef";
 import { modAttributeActions } from "./util/mod_attribute_actions/modAttributeActions";
+import { MOD_ORDER_PAGE } from "./util/mod_order/modOrder";
 import ModHistory from "./util/ModHistory";
 import renderModName from "./util/modName";
 import { getModSources, registerModSource } from "./util/modSource";
@@ -2213,6 +2214,22 @@ function init(context: IExtensionContext): boolean {
       }
     });
   };
+
+  // AuraForge: whose files win where mods share them. The order plugins load in is another matter,
+  // and has a page of its own for the games that have one.
+  context.registerMainPage(
+    "low_priority",
+    "Mod order",
+    LazyComponent(() => require("./components/mod_order_page/ModOrderPage")),
+    {
+      id: MOD_ORDER_PAGE,
+      priority: 28,
+      group: "per-game",
+      menuIcon: "low_priority",
+      newLayout: true,
+      visible: () => activeGameId(context.api.store.getState()) !== undefined,
+    },
+  );
 
   context.registerMainPage(
     "mods",
