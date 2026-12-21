@@ -4,7 +4,13 @@ import { generate as shortid } from "shortid";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
 import { setDeploymentNecessary } from "../mod_management/actions/deployment";
+import {
+  type IDeployProblem,
+  problemMods,
+} from "../mod_management/util/deploy_problems/deployProblems";
+import modName from "../mod_management/util/modName";
 import { setModEnabled } from "../profile_management/actions/profiles";
+import type { IProfile } from "../profile_management/types/IProfile";
 import { addHistoryEvent } from "./actions";
 import { canRestoreDeployment, type Checkpoint } from "./deploymentCheckpoint";
 import type { IHistoryEvent } from "./types";
@@ -54,6 +60,34 @@ export function recordDeployment(
   );
 }
 
+/** AuraForge: notes the problems a deployment went ahead with, beside that deployment. */
+export function recordAcceptedProblems(
+  api: IExtensionApi,
+  profile: IProfile,
+  problems: IDeployProblem[],
+) {
+  if (problems.length === 0) return;
+  const mods = api.getState().persistent.mods[profile.gameId] ?? {};
+  const ids = [...new Set(problems.flatMap(problemMods))];
+  api.store.dispatch(
+    addHistoryEvent(
+      "mods",
+      {
+        id: shortid(),
+        gameId: profile.gameId,
+        timestamp: Date.now(),
+        type: "deployed-anyway",
+        data: {
+          count: problems.length,
+          mods: ids.map((id) => (mods[id] ? modName(mods[id]) : id)),
+          profileName: profile.name,
+        },
+      },
+      20,
+    ),
+  );
+}
+
 let restoring = false;
 
 export function eligible(state: IState, event: IHistoryEvent) {
@@ -90,7 +124,11 @@ export async function restoreDeployment(api: IExtensionApi, event: IHistoryEvent
       const done = (error?: Error) => (error ? reject(error) : resolve());
       const handled = target.purged
         ? api.events.emit("purge-mods", false, done)
-        : api.events.emit("deploy-mods", done, target.profileId, undefined, { manual: true });
+        : api.events.emit("deploy-mods", done, target.profileId, undefined, {
+            manual: true,
+            // back to what was deployed before, whatever was wrong with it
+            skipProblemCheck: true,
+          });
       if (!handled) reject(new Error("Deployment service unavailable"));
     });
     const result = latest(api.getState(), event.gameId);

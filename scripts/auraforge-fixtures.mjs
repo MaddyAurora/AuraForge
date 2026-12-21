@@ -31,6 +31,12 @@ const CYBERPUNK = "cyberpunk2077";
 /** A synthetic mod: what the archive holds and how the app should know it. */
 const mod = (id, name, version, extra = {}) => ({ id, name, version, ...extra });
 
+/** A rule from one synthetic mod to another, as the app stores one made by hand. */
+const rule = (type, id, description) => ({
+  type,
+  reference: { id, versionMatch: "*", ...(description === undefined ? {} : { description }) },
+});
+
 const cyberpunkMods = (count, enabledEvery = 0) =>
   Array.from({ length: count }, (_, index) => {
     const n = String(index + 1).padStart(4, "0");
@@ -72,6 +78,30 @@ const FIXTURE_LIST = {
       name: `Versioned Mod-${version}.zip`,
       kind: "zip",
     })),
+  },
+  "deploy-problems": {
+    description:
+      "One of each problem that stops a deploy: a conflict, requirements, files gone, a rule loop.",
+    game: CYBERPUNK,
+    mods: [
+      mod("sound", "Sound Mod", "1.0.0", { enabled: true }),
+      mod("conflict-a", "Conflict A", "1.0.0", { enabled: true, file: "shared.archive" }),
+      mod("conflict-b", "Conflict B", "1.0.0", { enabled: true, file: "shared.archive" }),
+      mod("needs-off", "Needs Switched Off", "1.0.0", {
+        enabled: true,
+        rules: [rule("requires", "helper")],
+      }),
+      mod("helper", "Helper", "1.0.0"),
+      mod("needs-missing", "Needs Missing", "1.0.0", {
+        enabled: true,
+        rules: [rule("requires", "not-installed", "Mod Nobody Has")],
+      }),
+      mod("gone", "Files Gone", "1.0.0", { enabled: true, file: null }),
+      mod("clash-a", "Clash A", "1.0.0", { enabled: true, rules: [rule("conflicts", "clash-b")] }),
+      mod("clash-b", "Clash B", "1.0.0", { enabled: true }),
+      mod("loop-a", "Loop A", "1.0.0", { enabled: true, rules: [rule("after", "loop-b")] }),
+      mod("loop-b", "Loop B", "1.0.0", { enabled: true, rules: [rule("after", "loop-a")] }),
+    ],
   },
   "manual-archives": {
     description: "ZIP and 7z archives with no Nexus data, to install by hand: the Manual source.",
@@ -247,7 +277,14 @@ const create = (names) => {
       seed.staging = path.join(dir, "profile", CYBERPUNK, "mods");
 
       for (const entry of fixture.mods ?? []) {
-        for (const [file, text] of Object.entries(modFiles(entry.name))) {
+        // `file` names the mod's one file, or is null for a mod whose files are gone
+        const files =
+          entry.file === undefined
+            ? modFiles(entry.name)
+            : entry.file === null
+              ? {}
+              : { [`archive/pc/mod/${entry.file}`]: `${entry.file} from ${entry.name}\n` };
+        for (const [file, text] of Object.entries(files)) {
           writeFile(path.join(seed.staging, entry.id, file), text);
         }
         seed.mods.push(entry);
@@ -414,6 +451,7 @@ const seed = async (name) => {
       state: "installed",
       type: "",
       installationPath: entry.id,
+      rules: entry.rules ?? [],
       attributes: {
         name: entry.name,
         logicalFileName: entry.name,

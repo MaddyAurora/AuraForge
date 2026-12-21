@@ -802,12 +802,19 @@ function undeployMods(
       .then((result) => {
         if (result.action === "Deploy") {
           return new Promise<void>((resolve, reject) => {
-            api.events.emit("deploy-mods", (deployErr) => {
-              if (deployErr !== null) {
-                return reject(deployErr);
-              }
-              return resolve();
-            });
+            // cleaning up after a mod that's gone, so a problem with another one can't stop it
+            api.events.emit(
+              "deploy-mods",
+              (deployErr) => {
+                if (deployErr !== null) {
+                  return reject(deployErr);
+                }
+                return resolve();
+              },
+              undefined,
+              undefined,
+              { skipProblemCheck: true },
+            );
           });
         }
       });

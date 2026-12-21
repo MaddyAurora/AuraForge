@@ -62,7 +62,7 @@ import { emitModStateChanged } from "../analytics/mixpanel/modChangeAnalytics";
 import { emitModListSnapshot } from "../analytics/utils/modListSnapshot";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
-import { recordDeployment } from "../history_management/deploymentActions";
+import { recordAcceptedProblems, recordDeployment } from "../history_management/deploymentActions";
 import { checkpoint } from "../history_management/deploymentCheckpoint";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import {
@@ -81,6 +81,7 @@ import { cacheModReference, removeMod } from "./actions/mods";
 import { setDeploymentProblem } from "./actions/session";
 import { setTransferMods } from "./actions/transactions";
 import { CollectionUpdateWarning } from "./components/collection_update_warning/CollectionUpdateWarning";
+import { DeployProblemsDialog } from "./components/deploy_problems/DeployProblemsDialog";
 import {
   onAddMod,
   onGameModeActivated,
@@ -145,6 +146,8 @@ import {
   deployPendingOnAutoApply,
   scheduleAutoDeploy,
 } from "./util/deploy_pending_on_auto_apply/deployPendingOnAutoApply";
+import { passDeployGate } from "./util/deploy_problems/deployGate";
+import type { IDeployProblem } from "./util/deploy_problems/deployProblems";
 import { reportRecordedFailures, resetDeploymentFailures } from "./util/deploymentFailures";
 import {
   getAllActivators,
@@ -663,13 +666,48 @@ function deployableModTypes(modPaths: { [typeId: string]: string }) {
 }
 
 function genUpdateModDeployment(installManager: InstallManager) {
-  return (
+  const deploy = genDeploy(installManager);
+  return async (
     api: IExtensionApi,
     manual: boolean,
     profileId?: string,
     progressCB?: (text: string, percent: number) => void,
     deployOptions?: IDeployOptions,
   ): Promise<void> => {
+    const { persistent } = api.getState();
+    const profile = persistent.profiles?.[profileId] ?? activeProfile(api.getState());
+    if (profile === undefined) {
+      return deploy(api, manual, profileId, progressCB, deployOptions);
+    }
+    // half-installed mods would read as missing their files
+    if (installManager.getActiveInstallationCount() > 0) {
+      await installManager.waitForIdle();
+    }
+    const accepted = await passDeployGate(
+      api,
+      profile.id,
+      { ...deployOptions, manual },
+      progressCB,
+    );
+    // starts from the state as it is now, as the problems may have been fixed meanwhile
+    return deploy(api, manual, profileId, progressCB, deployOptions, accepted);
+  };
+}
+
+function genDeploy(installManager: InstallManager) {
+  return (
+    api: IExtensionApi,
+    manual: boolean,
+    profileId?: string,
+    progressCB?: (text: string, percent: number) => void,
+    deployOptions?: IDeployOptions,
+    accepted: IDeployProblem[] = [],
+  ): Promise<void> => {
+    // AuraForge: a deploy that didn't happen must not read as one that did, or Play starts the
+    // game with the old files. The reason is on screen already, so it's a plain cancellation. A
+    // profile switch goes on without: a game without a deployment method must stay reachable.
+    const notDeployed = () =>
+      deployOptions?.failOnError ? Promise.resolve() : Promise.reject(new UserCanceled());
     const t = api.translate;
 
     const notification: INotification = {
@@ -700,7 +738,7 @@ function genUpdateModDeployment(installManager: InstallManager) {
         message: "Can't deploy while the game or a tool is running",
         displayMS: 5000,
       });
-      return Promise.resolve();
+      return notDeployed();
     }
 
     if (profile === undefined) {
@@ -759,7 +797,7 @@ function genUpdateModDeployment(installManager: InstallManager) {
           });
         }
       } // otherwise there should already be a notification
-      return Promise.resolve();
+      return notDeployed();
     }
 
     const newDeployment: { [typeId: string]: IDeployedFile[] } = {};
@@ -934,6 +972,7 @@ function genUpdateModDeployment(installManager: InstallManager) {
                 gameId,
                 checkpoint(profile, state.persistent.mods[gameId] ?? {}, newDeployment),
               );
+              recordAcceptedProblems(api, profile, accepted);
             }
             emitModsDeployed(api, {
               gameId,
@@ -1001,6 +1040,13 @@ function genUpdateModDeployment(installManager: InstallManager) {
             api.store.dispatch(setDeploymentNecessary(gameId, true));
             if (deployOptions?.failOnError) {
               throw err;
+            }
+            if (
+              err instanceof UserCanceled ||
+              err instanceof ProcessCanceled ||
+              err instanceof CycleError
+            ) {
+              return await notDeployed();
             }
           } finally {
             api.store.dispatch(stopActivity("mods", "deployment"));
@@ -2288,6 +2334,7 @@ function init(context: IExtensionContext): boolean {
   context.registerSettings("Workarounds", Workarounds, undefined, undefined, 1000);
 
   context.registerDialog("collection-update-warning", CollectionUpdateWarning);
+  context.registerDialog("deploy-problems", DeployProblemsDialog);
 
   // one function, as the dialog loads the manifest again whenever it changes
   const loadManifest = (gameId: VortexGameId) => getManifest(context.api, "", gameId);

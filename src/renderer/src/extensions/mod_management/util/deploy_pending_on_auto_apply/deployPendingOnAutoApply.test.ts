@@ -33,7 +33,9 @@ describe("deployPendingOnAutoApply", () => {
     onChange(false, true);
 
     expect(schedule).toHaveBeenCalledTimes(1);
-    expect(schedule).toHaveBeenCalledWith(expect.any(Function), false);
+    expect(schedule).toHaveBeenCalledWith(expect.any(Function), false, undefined, undefined, {
+      automatic: true,
+    });
     expect(activities(dispatch)).toContainEqual({
       group: "mods",
       activityId: "deployment_pending",

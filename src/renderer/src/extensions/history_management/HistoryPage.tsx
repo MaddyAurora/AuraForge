@@ -34,7 +34,12 @@ export default function HistoryPage(props: {
     .filter(({ event }) => !DEPLOY_NOTES.has(event.type))
     .filter(({ key, event }) => {
       if (filter === "backups" && event.data?.recoveryId === undefined) return false;
-      if (filter === "deployments" && event.type !== "deployment-checkpoint") return false;
+      if (
+        filter === "deployments" &&
+        event.type !== "deployment-checkpoint" &&
+        event.type !== "deployed-anyway"
+      )
+        return false;
       if (filter === "orders" && event.type !== "plugins-sorted") return false;
       if (filter === "mods" && key !== "mods") return false;
       if (filter === "plugins" && key !== "plugins") return false;

@@ -76,7 +76,12 @@ class FileBasedLoadOrderPage extends ComponentEx<IProps, Record<string, never>> 
             text: "Deploy Mods",
             className: this.props.needToDeploy ? "toolbar-flash-button" : undefined,
             onClick: async () => {
-              await toPromise((cb) => this.context.api.events.emit("deploy-mods", cb));
+              try {
+                await toPromise((cb) => this.context.api.events.emit("deploy-mods", cb));
+              } catch {
+                // called off, or failed with a notice of its own: the changes are still waiting
+                return;
+              }
               const gameId = activeGameId(this.context.api.getState());
               this.props.onSetDeploymentNecessary(gameId, false);
             },

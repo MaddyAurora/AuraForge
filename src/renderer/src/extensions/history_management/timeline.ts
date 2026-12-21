@@ -50,6 +50,7 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
     "mod-version-changed",
     "will-deploy",
     "did-deploy",
+    "deployed-anyway",
     "plugins-sorted",
   ]);
   if (notes.has(event.type)) return result;

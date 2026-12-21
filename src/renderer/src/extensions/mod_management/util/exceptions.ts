@@ -1,3 +1,5 @@
+import { UserCanceled } from "@/util/CustomErrors";
+
 export class NoDeployment extends Error {
   constructor() {
     super("No supported deployment method");
@@ -17,3 +19,6 @@ export class InstallationTimeoutError extends Error {
     this.name = "InstallationTimeoutError";
   }
 }
+
+/** AuraForge: a deploy with problems the owner turned down; nothing in the game folder changed. */
+export class DeployBlocked extends UserCanceled {}

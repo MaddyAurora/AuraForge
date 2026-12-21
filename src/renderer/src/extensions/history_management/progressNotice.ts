@@ -2,6 +2,7 @@ import { getErrorMessageOrDefault } from "@vortex/shared";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { INotification } from "../../types/INotification";
+import { UserCanceled } from "../../util/CustomErrors";
 import modName from "../mod_management/util/modName";
 import type { RecoveryBatch, RecoveryProgress } from "./recoveryStore";
 import { MAX_OPERATIONS } from "./timeline";
@@ -47,7 +48,7 @@ export function offerDeploy(api: IExtensionApi, count: number) {
         action: (dismiss) => {
           dismiss();
           api.events.emit("deploy-mods", (error: Error | null) => {
-            if (error) {
+            if (error && !(error instanceof UserCanceled)) {
               api.showErrorNotification?.("Deployment failed", getErrorMessageOrDefault(error), {
                 allowReport: false,
               });

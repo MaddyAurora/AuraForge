@@ -455,6 +455,89 @@
       "saveHint": "Saves your current filters, sort, grouping and columns as a view you can return to.",
       "clearHint": "Discards your changes to the filters and returns this view to how you last saved it.",
       "updateHint": "Saves your current filters to this view."
+    },
+    "problems": {
+      "title": "Deploy stopped: {{count}} problem",
+      "title_plural": "Deploy stopped: {{count}} problems",
+      "titleClear": "Ready to deploy",
+      "intro": "Nothing in the game folder has changed yet. Fix what's listed for the profile {{profile}}, then deploy.",
+      "clear": "No problems are left. Deploy puts the enabled mods of the profile {{profile}} into the game folder.",
+      "checking": "Checking…",
+      "checkAgain": "Check again",
+      "grew": "Something new turned up since the last check, so nothing was deployed. It's in the list.",
+      "more": "and {{problems}} more, listed as you fix these",
+      "moreFiles": "and {{files}} more files",
+      "failed": "That didn't work: {{error}}",
+      "cancel": "Not now",
+      "deploy": "Deploy",
+      "back": "Back",
+      "deployAnyway": "Deploy anyway",
+      "confirmAnyway": "Deploy with {{count}} problem still open? It's allowed this once, and History notes it. The game may crash or miss content.",
+      "confirmAnyway_plural": "Deploy with {{count}} problems still open? They're allowed this once, and History notes them. The game may crash or miss content.",
+      "mustFix": "A deploy can't go ahead until the ones marked \"Must be fixed\" are solved.",
+      "mustFixTag": "Must be fixed",
+      "switchOff": "Switch off",
+      "switchOffLabel": "Switch off {{mod}}",
+      "conflict": {
+        "title": "Undecided file conflict",
+        "text": "Both mods contain the same files ({{files}}). Choose whose files the game gets.",
+        "win": "Use its files",
+        "winLabel": "Use the files of {{mod}}"
+      },
+      "requirement": {
+        "title": "Missing required mod",
+        "off": "{{mod}} needs {{required}}, which is switched off.",
+        "downloaded": "{{mod}} needs {{required}}, which is downloaded but not installed.",
+        "missing": "{{mod}} needs {{required}}, which isn't installed. Get it, install it, then check again.",
+        "enable": "Switch on {{required}}",
+        "install": "Install {{required}}",
+        "open": "Open its page",
+        "openOwner": "Open the page of {{mod}}",
+        "ignore": "Ignore this requirement"
+      },
+      "staged": {
+        "title": "Missing mod files",
+        "text": "{{mod}} is switched on, but its files are gone from the mods folder. Deploying would take it out of the game.",
+        "reinstall": "Install again",
+        "restore": "Restore from backup"
+      },
+      "incompatible": {
+        "title": "Incompatible mods",
+        "text": "A rule says these mods don't work together. Switch one off, or remove the rule if it's wrong.",
+        "removeRule": "Remove the rule"
+      },
+      "cycle": {
+        "title": "Load order rules that loop",
+        "text": "These rules lead back to where they start, so no order satisfies them all. Remove one.",
+        "after": "{{mod}} loads after {{other}}",
+        "before": "{{mod}} loads before {{other}}",
+        "remove": "Remove rule"
+      },
+      "running": {
+        "title": "A game or tool is running",
+        "text": "Close {{tools}}, then check again. The game's files can't be replaced while it runs."
+      },
+      "method": {
+        "title": "Deployment method not available",
+        "text": "The deployment method can't be used for this game. {{reason}}",
+        "open": "Open settings"
+      },
+      "folder": {
+        "title": "Game folder not found",
+        "text": "The game's folder isn't there. If it's on another drive, connect it, then check again."
+      },
+      "check": {
+        "title": "The check didn't finish",
+        "text": "AuraForge couldn't look for every problem, so there may be some it doesn't know about: {{error}}"
+      },
+      "describe": {
+        "open": "Description for AI",
+        "title": "Copy this into an AI assistant. It leaves out your account, your user name and where your folders are. Nothing is sent from here.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "label": "Description of the problems",
+        "back": "Back to the problems"
+      }
     }
   },
   "modsDropTarget": {

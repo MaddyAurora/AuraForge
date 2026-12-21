@@ -19,6 +19,9 @@ export const scheduleAutoDeploy = (api: IAutoDeployApi, deploymentTimer: Deploym
   deploymentTimer.schedule(
     () => api.store.dispatch(stopActivity("mods", "deployment_pending")),
     false,
+    undefined,
+    undefined,
+    { automatic: true },
   );
 };
 

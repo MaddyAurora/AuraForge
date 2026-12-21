@@ -54,11 +54,15 @@ function checkDeploy(api: IExtensionApi): Promise<void> {
           "deploy-mods",
           onceCB((err) => {
             if (err !== null) {
-              reject(err);
+              // the deployment has said what went wrong; the game must not start without it
+              reject(new UserCanceled());
             } else {
               resolve();
             }
           }),
+          undefined,
+          undefined,
+          { failOnError: true },
         );
       });
     } else if (shouldDeploy === "auto") {

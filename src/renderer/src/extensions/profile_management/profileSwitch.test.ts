@@ -12,6 +12,7 @@ import type {
 import { test } from "../../test-utils/profileSwitchTest";
 import type { INotification } from "../../types/INotification";
 import type { MixpanelEvent } from "../analytics/mixpanel/MixpanelEvents";
+import { DeployBlocked } from "../mod_management/util/exceptions";
 import { PROFILE_SWITCH_FAILED_NOTIFICATION_ID } from "./constants";
 
 const isNotification = (
@@ -143,6 +144,27 @@ describe("profile switch", () => {
 
     expect(harness.getState().settings.profiles.activeProfileId).toBeUndefined();
     expect(harness.dispatched.filter(isNotification)).toEqual([]);
+  });
+
+  test("opens a profile whose deploy was blocked, its changes still pending", async ({
+    makeProfileSwitch,
+  }) => {
+    const harness = await makeProfileSwitch(skyrim1Failing({ [skyrim2]: new DeployBlocked() }));
+
+    await harness.switchTo("skyrim2");
+
+    expect(harness.getState().settings.profiles.activeProfileId).toBe("skyrim2");
+    expect(harness.getState().persistent.deployment.needToDeploy.skyrimse).toBe(true);
+    expect(harness.dispatched.filter(isNotification)).toEqual([]);
+  });
+
+  test("leaves a profile whose deploy was blocked", async ({ makeProfileSwitch }) => {
+    const harness = await makeProfileSwitch(skyrim1Failing({ [skyrim1]: new DeployBlocked() }));
+
+    await harness.switchTo("skyrim2");
+
+    expect(harness.deployed).toEqual(["skyrim1", "skyrim2"]);
+    expect(harness.getState().settings.profiles.activeProfileId).toBe("skyrim2");
   });
 
   test("a failed switch offers to switch back to the previous profile", async ({

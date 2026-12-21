@@ -256,6 +256,17 @@ class ModHistory implements IHistoryStack {
           do: (evt) => restoreDeployment(api, evt),
         },
       },
+      "deployed-anyway": {
+        describe: (evt) => {
+          const names: string[] = evt.data.mods ?? [];
+          const shown = names.slice(0, 3).join(", ");
+          const more = names.length > 3 ? ` +${names.length - 3}` : "";
+          return api.translate("Deployed despite {{count}} open problem: {{mods}}", {
+            count: evt.data.count,
+            replace: { mods: shown + more },
+          });
+        },
+      },
       "will-deploy": {
         describe: (evt) => api.translate("Deployment started"),
       },

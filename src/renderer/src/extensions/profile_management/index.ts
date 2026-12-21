@@ -74,7 +74,7 @@ import {
 } from "../gamemode_management/util/getGame";
 import { ensureStagingDirectory } from "../mod_management/stagingDirectory";
 import { purgeMods } from "../mod_management/util/deploy";
-import { NoDeployment } from "../mod_management/util/exceptions";
+import { DeployBlocked, NoDeployment } from "../mod_management/util/exceptions";
 import {
   removeProfile,
   setProfile,
@@ -311,6 +311,10 @@ function deploy(
         if (err === null) {
           log("info", `did deploy ${what}`, profileId);
           resolve();
+        } else if (err instanceof DeployBlocked) {
+          // the switch goes on, as its mods can only be fixed in a profile that's open
+          log("info", `did not deploy ${what}`, profileId);
+          resolve();
         } else if (err instanceof UserCanceled) {
           reject(err);
         } else {
@@ -331,7 +335,8 @@ function deploy(
         lastProgress = Date.now();
         api.store.dispatch(setProgress("profile", "deploying", text, percent));
       },
-      { failOnError: true },
+      // only the profile being opened is worth a question; the deploy of another is replaced by it
+      { failOnError: true, skipIfBlocked: step !== ProfileSwitchStep.NextProfile },
     );
   });
 }

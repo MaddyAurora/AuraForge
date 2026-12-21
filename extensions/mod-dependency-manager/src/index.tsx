@@ -45,7 +45,6 @@ import {
 import { IBiDirRule } from "./types/IBiDirRule";
 import { IConflict } from "./types/IConflict";
 import { IModLookupInfo } from "./types/IModLookupInfo";
-import unsolvedConflictsCheck from "./unsolvedConflictsCheck";
 import determineConflicts from "./util/conflicts";
 import DependenciesFilter from "./util/DependenciesFilter";
 import { disableModTypeConflictsDialog } from "./util/disableModTypeConflicts";
@@ -137,6 +136,7 @@ function updateMetaRules(
   api: types.IExtensionApi,
   gameId: string,
   mods: { [modId: string]: types.IMod },
+  lookupModMeta: types.IExtensionApi["lookupModMeta"] = api.lookupModMeta,
 ): Bluebird<IBiDirRule[]> {
   let rules: IBiDirRule[] = [];
   return Bluebird.map(Object.keys(mods || {}), (modId) => {
@@ -166,13 +166,12 @@ function updateMetaRules(
     const fileName = mod.attributes?.fileName;
     const filePath = fileName !== undefined ? path.join(downloadPath, fileName) : undefined;
 
-    return api
-      .lookupModMeta({
-        fileMD5: mod.attributes?.fileMD5,
-        fileSize: mod.attributes?.fileSize,
-        filePath,
-        gameId: downloadGame,
-      })
+    return lookupModMeta({
+      fileMD5: mod.attributes?.fileMD5,
+      fileSize: mod.attributes?.fileSize,
+      filePath,
+      gameId: downloadGame,
+    })
       .then((meta: ILookupResult[]) => {
         if (meta.length > 0 && meta[0].value !== undefined) {
           rules = rules.concat(mapRules(makeReference(meta[0].value), meta[0].value.rules));
@@ -347,24 +346,13 @@ let loadOrder: ILoadOrderState = {};
 let loadOrderChanged: () => void = () => undefined;
 let dependenciesChanged: () => void = () => undefined;
 
-async function updateConflictInfo(
-  api: types.IExtensionApi,
-  gameId: string,
+/** The file conflicts nobody has decided: each pair once, by the mod it was found from. */
+function findUnsolvedConflicts(
+  mods: { [modId: string]: types.IMod },
   conflicts: { [modId: string]: IConflict[] },
-) {
-  const t: typeof I18next.t = api.translate;
-  const store: any = api.store;
-
-  const mods = store.getState().persistent.mods[gameId];
+  modRules: IBiDirRule[],
+): { [modId: string]: IConflict[] } {
   const unsolved: { [modId: string]: IConflict[] } = {};
-
-  if (mods === undefined) {
-    // normal before the first mod for a game is installed
-    store.dispatch(actions.dismissNotification(CONFLICT_NOTIFICATION_ID));
-    store.dispatch(setModIssues("conflicts", []));
-    return;
-  }
-
   const encountered = new Set<string>();
   const mapEnc = (lhs: string, rhs: string) => [lhs, rhs].sort().join(":");
 
@@ -378,7 +366,7 @@ async function updateConflictInfo(
       encountered.add(encKey);
       return (
         !isConflictResolved(mods, modId, conflict.otherMod) &&
-        findRuleBiDir(dependencyState.modRules, mods[modId], conflict.otherMod) === undefined
+        findRuleBiDir(modRules, mods[modId], conflict.otherMod) === undefined
       );
     });
 
@@ -386,6 +374,26 @@ async function updateConflictInfo(
       unsolved[modId] = filtered;
     }
   });
+  return unsolved;
+}
+
+async function updateConflictInfo(
+  api: types.IExtensionApi,
+  gameId: string,
+  conflicts: { [modId: string]: IConflict[] },
+) {
+  const t: typeof I18next.t = api.translate;
+  const store: any = api.store;
+
+  const mods = store.getState().persistent.mods[gameId];
+  if (mods === undefined) {
+    // normal before the first mod for a game is installed
+    store.dispatch(actions.dismissNotification(CONFLICT_NOTIFICATION_ID));
+    store.dispatch(setModIssues("conflicts", []));
+    return;
+  }
+
+  const unsolved = findUnsolvedConflicts(mods, conflicts, dependencyState.modRules);
 
   store.dispatch(
     setModIssues("conflicts", [
@@ -484,17 +492,36 @@ function renderRuleType(t: typeof I18next.t, type: RuleType): string {
   }
 }
 
-function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
-  const t = api.translate;
+/** How long a deploy waits for what's known online of its mods. */
+const META_PATIENCE_MS = 5000;
+
+/**
+ * Looks up what's known of mods for a deploy, which can't wait on a slow or dead connection: once
+ * the time is up, or if a lookup fails, only the rules stored with the mods count.
+ */
+function makePatientLookup(api: types.IExtensionApi): types.IExtensionApi["lookupModMeta"] {
+  const giveUp = Bluebird.delay(META_PATIENCE_MS).then((): ILookupResult[] => []);
+  return (detail) =>
+    Bluebird.race([api.lookupModMeta(detail), giveUp]).catch((err) => {
+      log("warn", "no mod details for the deploy check", err.message);
+      return [];
+    });
+}
+
+/** The enabled mods of a profile whose rules aren't met, with those rules. */
+function findUnfulfilledRules(
+  api: types.IExtensionApi,
+  profile: types.IProfile,
+  lookupModMeta: types.IExtensionApi["lookupModMeta"] = api.lookupModMeta,
+): Bluebird<Array<{ modId: string; rules: types.IModRule[] }>> {
   const store: any = api.store;
   const state = store.getState();
-  const enabledMods: IModLookupInfo[] = enabledModKeys(state);
-  const activeProfile = selectors.activeProfile(state);
-  if (activeProfile === undefined) {
-    return Bluebird.resolve();
-  }
-  const gameMode = activeProfile.gameId;
-  const mods = state.persistent.mods[gameMode];
+  const gameMode = profile.gameId;
+  const mods = state.persistent.mods[gameMode] ?? {};
+  // everything known of the mod, not only the lookup info, as a reference may name its Nexus ids
+  const enabledMods: IModLookupInfo[] = Object.values<types.IMod>(mods)
+    .filter((mod) => profile.modState?.[mod.id]?.enabled === true)
+    .map((mod) => ({ ...mod.attributes, id: mod.id }) as unknown as IModLookupInfo);
 
   return Bluebird.map(enabledMods, (modLookup) => {
     const mod: types.IMod = mods[modLookup.id];
@@ -508,47 +535,43 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
     const fileName = mod.attributes?.fileName;
     const filePath = fileName !== undefined ? path.join(downloadPath, fileName) : undefined;
 
-    return api
-      .lookupModMeta({
-        fileMD5: mod.attributes?.fileMD5,
-        fileSize: mod.attributes?.fileSize,
-        filePath,
-        gameId: downloadGame,
-      })
-      .then((meta: ILookupResult[]) => {
-        if (meta.length > 0 && mod.attributes?.fileMD5 === undefined) {
-          api.store.dispatch(
-            actions.setModAttribute(gameMode, mod.id, "fileMD5", meta[0].value.fileMD5),
-          );
-        }
-        // get both the rules from the meta server and the ones stored with the mod
-        const rules: IRule[] = [].concat(
-          meta.length > 0 && meta[0].value !== undefined ? meta[0].value.rules || [] : [],
-          util.getSafe(mods[modLookup.id], ["rules"], []),
+    return lookupModMeta({
+      fileMD5: mod.attributes?.fileMD5,
+      fileSize: mod.attributes?.fileSize,
+      filePath,
+      gameId: downloadGame,
+    }).then((meta: ILookupResult[]) => {
+      if (meta.length > 0 && mod.attributes?.fileMD5 === undefined) {
+        api.store.dispatch(
+          actions.setModAttribute(gameMode, mod.id, "fileMD5", meta[0].value.fileMD5),
         );
-        const rulesUnfulfilled = rules.filter(
-          (rule) =>
-            ruleFulfilled(enabledMods, rule, {
-              gameId: gameMode,
+      }
+      // get both the rules from the meta server and the ones stored with the mod
+      const rules: IRule[] = [].concat(
+        meta.length > 0 && meta[0].value !== undefined ? meta[0].value.rules || [] : [],
+        util.getSafe(mods[modLookup.id], ["rules"], []),
+      );
+      const rulesUnfulfilled = rules.filter(
+        (rule) =>
+          ruleFulfilled(enabledMods, rule, {
+            gameId: gameMode,
+            modId: mod.id,
+          }) === false,
+      );
+      const res: { modId: string; rules: IRule[] } =
+        rulesUnfulfilled.length === 0
+          ? null
+          : {
               modId: mod.id,
-            }) === false,
-        );
-        const res: { modId: string; rules: IRule[] } =
-          rulesUnfulfilled.length === 0
-            ? null
-            : {
-                modId: mod.id,
-                rules: rulesUnfulfilled,
-              };
+              rules: rulesUnfulfilled,
+            };
 
-        if (mod.attributes?.fileMD5 === undefined && meta?.[0]?.value !== undefined) {
-          store.dispatch(
-            actions.setModAttribute(gameMode, mod.id, "fileMD5", meta[0].value.fileMD5),
-          );
-        }
+      if (mod.attributes?.fileMD5 === undefined && meta?.[0]?.value !== undefined) {
+        store.dispatch(actions.setModAttribute(gameMode, mod.id, "fileMD5", meta[0].value.fileMD5));
+      }
 
-        return Promise.resolve(res);
-      });
+      return Promise.resolve(res);
+    });
   })
     .then((unfulfilled: Array<{ modId: string; rules: types.IModRule[] }>) => {
       // allow anyone else handle this to give more specific notifications, e.g.
@@ -557,12 +580,28 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
         unfulfilled.filter((iter) => iter !== null),
         (iter) =>
           api
-            .emitAndAwait("unfulfilled-rules", activeProfile.id, iter.modId, iter.rules)
+            .emitAndAwait("unfulfilled-rules", profile.id, iter.modId, iter.rules)
             .then((result: boolean[]) => Promise.resolve(result[0] ? undefined : iter)),
       ).filter((iter) => iter !== undefined);
     })
-    .then((unfulfilled: Array<{ modId: string; rules: types.IModRule[] }>) => {
-      const modsUnfulfilled = unfulfilled.filter((iter) => iter !== null);
+    .then((unfulfilled: Array<{ modId: string; rules: types.IModRule[] }>) =>
+      unfulfilled.filter((iter) => iter !== null),
+    );
+}
+
+function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
+  const t = api.translate;
+  const store: any = api.store;
+  const state = store.getState();
+  const activeProfile = selectors.activeProfile(state);
+  if (activeProfile === undefined) {
+    return Bluebird.resolve();
+  }
+  const gameMode = activeProfile.gameId;
+  const mods = state.persistent.mods[gameMode];
+
+  return findUnfulfilledRules(api, activeProfile).then(
+    (modsUnfulfilled: Array<{ modId: string; rules: types.IModRule[] }>) => {
       store.dispatch(
         setModIssues(
           "requirements",
@@ -644,7 +683,8 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
           }),
         );
       }
-    });
+    },
+  );
 }
 
 const shouldSuppressUpdate = (api: types.IExtensionApi) => {
@@ -665,10 +705,103 @@ const shouldSuppressUpdate = (api: types.IExtensionApi) => {
   return suppressing;
 };
 
+/** The file conflicts between a profile's enabled mods, read from their staging folders. */
+function findProfileConflicts(
+  api: types.IExtensionApi,
+  game: types.IGame,
+  profile: types.IProfile,
+): Promise<{ [modId: string]: IConflict[] }> {
+  if (game.mergeMods === false) {
+    // in the case mergeMods === false, conflicts aren't possible because
+    // each mod is deployed into a unique subdirectory.
+    // we did *not* forget the case where mergeMods is a function!
+    // If mergeMods is a function we don't expect conflicts but they are
+    // technically possible if the name generated by mergeMods isn't unique.
+    return Promise.resolve({});
+  }
+  const state = api.getState();
+  const gameMods = state.persistent.mods[game.id] ?? {};
+  const mods = Object.values(gameMods).filter(
+    (mod) =>
+      profile.modState?.[mod.id]?.enabled === true &&
+      util.getModType(mod.type)?.options?.["noConflicts"] !== true,
+  );
+  return determineConflicts(
+    api,
+    game,
+    selectors.installPathForGame(state, game.id),
+    mods,
+    util.getCurrentActivator(state, game.id, true),
+  );
+}
+
+/** What stands in the way of deploying a profile, as the deployment asks for it. */
+interface IDeployCheck {
+  conflicts?: Array<{ modId: string; otherId: string; files: string[] }>;
+  requirements?: Array<{ modId: string; rule: types.IModRule }>;
+  /** The check itself failed, so nothing is known. */
+  error?: string;
+}
+
+/**
+ * AuraForge: works out a profile's undecided conflicts and missing requirements from scratch, as
+ * the ones kept in the session follow a change only a moment later, and only for the active
+ * profile. A failure is part of the answer: no answer must never read as no problems.
+ */
+async function checkDeploy(api: types.IExtensionApi, profileId: string): Promise<IDeployCheck> {
+  try {
+    const state = api.getState();
+    const profile = selectors.profileById(state, profileId);
+    const game = profile !== undefined ? util.getGame(profile.gameId) : undefined;
+    if (game === undefined || selectors.discoveryByGame(state, game.id)?.path === undefined) {
+      return { conflicts: [], requirements: [] };
+    }
+    const mods = state.persistent.mods[game.id] ?? {};
+    const lookupModMeta = makePatientLookup(api);
+    const modRules = await updateMetaRules(api, game.id, mods, lookupModMeta);
+    const conflicts = await findProfileConflicts(api, game, profile);
+    const unfulfilled = await findUnfulfilledRules(api, profile, lookupModMeta);
+
+    if (selectors.activeProfile(api.getState())?.id === profileId) {
+      // what the Mods page shows follows, so it never disagrees with the check
+      dependencyState.modRules = modRules;
+      if (!_.isEqual(conflicts, api.getState().session["dependencies"].conflicts)) {
+        api.store.dispatch(setConflictInfo(conflicts));
+      }
+      updateConflictInfo(api, game.id, conflicts);
+      api.store.dispatch(
+        setModIssues(
+          "requirements",
+          unfulfilled.map((iter) => iter.modId),
+        ),
+      );
+    }
+
+    return {
+      conflicts: Object.entries(findUnsolvedConflicts(mods, conflicts, modRules)).flatMap(
+        ([modId, found]) =>
+          found.map((conflict) => ({
+            modId,
+            otherId: conflict.otherMod.id,
+            files: conflict.files,
+          })),
+      ),
+      // a collection says itself what it's missing, and may be used without all of it
+      requirements: unfulfilled
+        .filter(({ modId }) => mods[modId]?.type !== "collection")
+        .flatMap(({ modId, rules }) =>
+          rules.filter((rule) => rule.type === "requires").map((rule) => ({ modId, rule })),
+        ),
+    };
+  } catch (err) {
+    log("error", "failed to check a profile before deploying", { profileId, error: err.message });
+    return { error: err.message };
+  }
+}
+
 // determine all conflicts and check if they are fulfilled or not
 function checkConflictsAndRules(api: types.IExtensionApi): Promise<void> {
   const state = api.getState();
-  const stagingPath = selectors.installPath(state);
   const gameMode = selectors.activeGameId(state);
   log("debug", "check conflicts and rules", { gameMode });
   if (gameMode === undefined) {
@@ -676,12 +809,7 @@ function checkConflictsAndRules(api: types.IExtensionApi): Promise<void> {
   }
 
   const game = util.getGame(gameMode);
-  if (game === undefined || game.mergeMods === false) {
-    // in the case mergeMods === false, conflicts aren't possible because
-    // each mod is deployed into a unique subdirectory.
-    // we did *not* forget the case where mergeMods is a function!
-    // If mergeMods is a function we don't expect conflicts but they are
-    // technically possible if the name generated by mergeMods isn't unique.
+  if (game === undefined) {
     return Promise.resolve();
   }
 
@@ -690,16 +818,8 @@ function checkConflictsAndRules(api: types.IExtensionApi): Promise<void> {
     return Promise.resolve();
   }
 
-  const modState = selectors.activeProfile(state).modState;
-  const gameMods = state.persistent.mods[gameMode] ?? {};
-  const mods = Object.keys(gameMods)
-    .filter((modId) => util.getSafe(modState, [modId, "enabled"], false))
-    .filter((modId) => util.getModType(gameMods[modId].type)?.options?.["noConflicts"] !== true)
-    .map((modId) => state.persistent.mods[gameMode][modId]);
-  const activator = util.getCurrentActivator(state, gameMode, true);
-
   api.store.dispatch(actions.startActivity("mods", "conflicts"));
-  return determineConflicts(api, game, stagingPath, mods, activator)
+  return findProfileConflicts(api, game, selectors.activeProfile(state))
     .then((conflictMap) => {
       if (!_.isEqual(conflictMap, state.session["dependencies"].conflicts)) {
         api.store.dispatch(setConflictInfo(conflictMap));
@@ -1353,6 +1473,8 @@ function once(api: types.IExtensionApi) {
     }, gameMode);
   });
 
+  api.onAsync("check-deploy", (profileId: string) => checkDeploy(api, profileId));
+
   api.events.on("edit-mod-cycle", (gameId: string, cycle: string[]) => {
     store.dispatch(setEditCycle(gameId, cycle));
   });
@@ -1667,12 +1789,6 @@ function main(context: types.IExtensionContext) {
       updateConflictDebouncer.schedule(undefined, true);
     },
   }));
-  context.registerStartHook(50, "check-unsolved-conflicts", (input: types.IRunParameters) =>
-    input.options.suggestDeploy !== false
-      ? unsolvedConflictsCheck(context.api, dependencyState.modRules, input)
-      : Bluebird.resolve(input),
-  );
-
   context.once(() => once(context.api));
 
   return true;
