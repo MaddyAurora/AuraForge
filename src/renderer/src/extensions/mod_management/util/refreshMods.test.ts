@@ -57,6 +57,7 @@ import refreshMods from "./refreshMods";
 
 const STAGING = "D:\\Vortex Mods\\skyrimse";
 const GAME = "skyrimse";
+const kept = vi.fn();
 
 /**
  * Drives refreshMods the way eventHandlers does: the staging folder holds
@@ -64,12 +65,17 @@ const GAME = "skyrimse";
  * dispatches the real removeMod so the harness's real mods reducer applies it,
  * mirroring production rather than restating the outcome.
  */
-function run(knownMods: Record<string, IMod>, onDisk: string[] | undefined, downloads = {}) {
+function run(
+  knownMods: Record<string, IMod>,
+  onDisk: string[] | undefined,
+  downloads = {},
+  answer = "Forget them",
+) {
   if (onDisk !== undefined) {
     stagingEntries.set(STAGING, onDisk);
   }
   const harness = makeApiHarness({ mods: { [GAME]: knownMods }, downloads });
-  harness.setNextDialog({ action: "Apply Changes", input: {} });
+  harness.setNextDialog({ action: answer, input: {} });
 
   return refreshMods(
     harness.api,
@@ -80,6 +86,7 @@ function run(knownMods: Record<string, IMod>, onDisk: string[] | undefined, down
     (modNames: string[]) => {
       modNames.forEach((name) => harness.api.store.dispatch(removeMod(GAME, name)));
     },
+    kept,
   ).then(() => harness);
 }
 
@@ -88,6 +95,7 @@ describe("refreshMods", () => {
     stagingEntries.clear();
     createdDirs.length = 0;
     quit.mockClear();
+    kept.mockClear();
   });
 
   it("rebinds a mod whose archive reference went stale", async () => {
@@ -131,6 +139,40 @@ describe("refreshMods", () => {
     const remaining = harness.getState().persistent.mods[GAME];
     expect(remaining).not.toHaveProperty("SkyUI_5_2_SE-12604-5-2SE");
     expect(remaining).toHaveProperty("Survivor-1-0-0");
+  });
+
+  // "" is what closing the question without an answer gives
+  it.each(["Keep and fix", ""])(
+    "keeps a mod whose folder is gone when answered %j",
+    async (answer) => {
+      const mods = {
+        gone: makeMod({ id: "gone", installationPath: "gone" }),
+        here: makeMod({ id: "here", installationPath: "here" }),
+      };
+
+      const harness = await run(mods, ["here", "new"], {}, answer);
+
+      expect(Object.keys(harness.getState().persistent.mods[GAME])).toEqual([
+        "gone",
+        "here",
+        "new",
+      ]);
+      expect(kept).toHaveBeenCalledWith(["gone"]);
+      expect(quit).not.toHaveBeenCalled();
+    },
+  );
+
+  it("changes nothing when answered with quitting", async () => {
+    const mods = {
+      gone: makeMod({ id: "gone", installationPath: "gone" }),
+      here: makeMod({ id: "here", installationPath: "here" }),
+    };
+
+    const harness = await run(mods, ["here"], {}, "Quit Vortex");
+
+    expect(Object.keys(harness.getState().persistent.mods[GAME])).toEqual(["gone", "here"]);
+    expect(kept).not.toHaveBeenCalled();
+    expect(quit).toHaveBeenCalled();
   });
 
   it("keeps every record when the staging folder reads empty", async () => {

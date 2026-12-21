@@ -17,6 +17,8 @@ import type { IMod } from "../types/IMod";
  *
  * @param {string} installPath
  * @param {(mod: IMod) => void} onAddMod
+ * @param onRemoveMods called with the mods whose folder is gone, when they're to be forgotten
+ * @param onKeepMods called with the mods whose folder is gone, when they're to be kept and fixed
  */
 function refreshMods(
   api: IExtensionApi,
@@ -25,6 +27,7 @@ function refreshMods(
   knownMods: { [modId: string]: IMod },
   onAddMod: (mod: IMod) => void,
   onRemoveMods: (names: string[]) => void,
+  onKeepMods: (names: string[]) => void,
 ) {
   const knownModNames: string[] = Object.keys(knownMods).filter((modId) =>
     IGNORABLE_PREFIXES.every((prefix) => !modId.toLowerCase().startsWith(prefix)),
@@ -102,8 +105,9 @@ function refreshMods(
 
       if (removedMods.length > 0) {
         bbcode += t(
-          "If you continue now, Vortex will lose all meta information about the deleted " +
-            "mods [b]irreversibly[/b]",
+          "[br][/br]The mods listed as removed can be kept: the ones that are switched on can then be " +
+            "installed again or restored from a backup. Forgetting them takes them off the list " +
+            "with their rules and settings, and can't be undone.",
         );
       }
 
@@ -118,10 +122,12 @@ function refreshMods(
               translated: true,
             },
           },
-          [{ label: "Quit Vortex" }, { label: "Apply Changes" }],
+          removedMods.length > 0
+            ? [{ label: "Quit Vortex" }, { label: "Forget them" }, { label: "Keep and fix" }]
+            : [{ label: "Quit Vortex" }, { label: "Apply Changes" }],
         )
         .then((res) => {
-          if (res.action === "Apply Changes") {
+          if (res.action !== "Quit Vortex") {
             return Promise.all(
               addedMods.map((modName: string) => {
                 const fullPath: string = path.join(installPath, modName);
@@ -169,7 +175,15 @@ function refreshMods(
                     );
                   });
               }),
-            ).then(() => onRemoveMods(removedMods));
+            ).then(() => {
+              if (removedMods.length === 0) {
+                return undefined;
+              }
+              // only a clear answer forgets a mod
+              return res.action === "Forget them"
+                ? onRemoveMods(removedMods)
+                : onKeepMods(removedMods);
+            });
           } else {
             getApplication().quit();
           }

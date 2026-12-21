@@ -1,6 +1,7 @@
 import type { VortexGameId } from "@vortex/shared";
 
 import type { IExtensionApi } from "@/types/IExtensionContext";
+import { getBatchContext, withBatchContext } from "@/util/BatchContext";
 
 import { setModsEnabled } from "../../../profile_management/actions/profiles";
 import { setDeploymentNecessary } from "../../actions/deployment";
@@ -93,9 +94,14 @@ export const reinstall = async (
     throw new Error("The mod has no archive to install it from.");
   }
   const { installerChoices: choices } = mod.attributes ?? {};
-  const installed = await install(api, mod.archiveId, {
-    ...(choices === undefined ? {} : { choices }),
-    allowAutoEnable: false,
+  const { archiveId } = mod;
+  const installed = await withBatchContext("install-mod", [archiveId], () => {
+    // its files are gone, so there's no second copy to ask about: the new one takes its place
+    getBatchContext("install-mod", archiveId)?.set("replace-or-variant", "replace");
+    return install(api, archiveId, {
+      ...(choices === undefined ? {} : { choices }),
+      allowAutoEnable: false,
+    });
   });
   if (installed !== undefined) {
     await switchMod(api, target, installed, true);

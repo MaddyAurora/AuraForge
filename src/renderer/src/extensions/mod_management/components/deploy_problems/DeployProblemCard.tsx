@@ -83,9 +83,10 @@ const Row = ({ text, ...rest }: IFixing & { text: string; list: IFix[] }) => (
 const StagedFixes = ({
   mod,
   gameId,
+  profileId,
   list,
   ...rest
-}: IFixing & { mod: IMod; gameId: VortexGameId; list: IFix[] }) => {
+}: IFixing & { mod: IMod; gameId: VortexGameId; profileId: string; list: IFix[] }) => {
   const { t } = useTranslation("mod_management");
   const { api } = useMainContext();
   const recovery = useRecovery(api);
@@ -112,7 +113,11 @@ const StagedFixes = ({
             label: t("modsTable::problems::staged::restore"),
             tried: `Restored ${nameWithVersion(mod, mod.id)} from a backup`,
             strong: true,
-            run: () => recovery.restore(backup.record, backup.index),
+            run: async () => {
+              await recovery.restore(backup.record, backup.index);
+              // the backup may be from when it was switched off
+              await fixes.switchMod(api, { profileId, gameId }, mod.id, true);
+            },
           },
         ];
 
@@ -297,7 +302,13 @@ export const DeployProblemCard = ({
           text: t("modsTable::problems::staged::text", { replace: { mod: nameOf(modId) } }),
           body:
             mod !== undefined && canInstall ? (
-              <StagedFixes {...fixing} gameId={gameId} list={list} mod={mod} />
+              <StagedFixes
+                {...fixing}
+                gameId={gameId}
+                list={list}
+                mod={mod}
+                profileId={profileId}
+              />
             ) : (
               <Fixes {...fixing} list={list} />
             ),

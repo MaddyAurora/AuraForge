@@ -82,6 +82,7 @@ import {
   getSupportedActivators,
 } from "./util/deploymentMethods";
 import { dropMissingMods } from "./util/dropMissingMods";
+import { keepMissingMods } from "./util/keepMissingMods";
 import modName from "./util/modName";
 import queryGameId from "./util/queryGameId";
 import refreshMods from "./util/refreshMods";
@@ -506,6 +507,7 @@ export function onGameModeActivated(
           api.store.dispatch(addMod(gameId, mod));
         },
         (modNames: string[]) => dropMissingMods(api, gameId, knownMods, modNames),
+        (modNames: string[]) => keepMissingMods(api, VortexGameId(gameId), modNames),
       ),
     )
     .then(() => {
@@ -549,6 +551,7 @@ export function onPathsChanged(
       knownMods,
       (mod: IMod) => store.dispatch(addMod(gameMode, mod)),
       (modNames: string[]) => dropMissingMods(api, gameMode, knownMods, modNames),
+      (modNames: string[]) => keepMissingMods(api, VortexGameId(gameMode), modNames),
     )
       .then(() => updateDeploymentMethod(api, profile))
       .catch((err: Error) => {
