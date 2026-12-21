@@ -27,11 +27,16 @@ const FIXTURES = path.join(SCRATCH, "fixtures");
 const PERSONAL_PROFILE = path.join(ROOT, "AuraForgeData", "Profile");
 const PORT = Number(process.env.AURAFORGE_DEBUG_PORT ?? 9222);
 const CYBERPUNK = "cyberpunk2077";
+const SKYRIM_VR = "skyrimvr";
 
 // --- The fixtures -------------------------------------------------------------------------------
 
 /** A synthetic mod: what the archive holds and how the app should know it. */
 const mod = (id, name, version, extra = {}) => ({ id, name, version, ...extra });
+
+/** A synthetic Skyrim mod holding one plugin, which needs the plugins named in `masters`. */
+const pluginMod = (id, plugin, extra = {}) =>
+  mod(id, plugin.replace(/\.es[pm]$/i, ""), "1.0.0", { enabled: true, plugin, ...extra });
 
 /** A rule from one synthetic mod to another, as the app stores one made by hand. */
 const rule = (type, id, description) => ({
@@ -131,6 +136,19 @@ const FIXTURE_LIST = {
         rules: [rule("after", "textures-hd")],
       }),
       mod("alone", "Shares Nothing", "1.0.0", { enabled: true }),
+    ],
+  },
+  "plugin-order": {
+    description: "A fake Skyrim VR with 12 plugin mods, some needing others: the Plugins page.",
+    game: SKYRIM_VR,
+    mods: [
+      pluginMod("patch", "Aura Patch.esp", { masters: ["Aura Towns.esp", "Aura Weather.esp"] }),
+      pluginMod("towns", "Aura Towns.esp", { masters: ["Aura Library.esm"] }),
+      pluginMod("weather", "Aura Weather.esp"),
+      pluginMod("library", "Aura Library.esm"),
+      ...Array.from({ length: 8 }, (_, index) =>
+        pluginMod(`filler-${index + 1}`, `Aura Filler ${index + 1}.esp`),
+      ),
     ],
   },
   "manual-archives": {
@@ -267,6 +285,33 @@ const writeArchive = (dir, archive) => {
   return true;
 };
 
+/** A plugin with nothing in it but its header, as Skyrim SE and VR write one. */
+const pluginFile = (name, masters = []) => {
+  const field = (type, data) => {
+    const head = Buffer.alloc(6);
+    head.write(type, 0, "latin1");
+    head.writeUInt16LE(data.length, 4);
+    return Buffer.concat([head, data]);
+  };
+  const stats = Buffer.alloc(12);
+  stats.writeFloatLE(1.7, 0);
+  stats.writeUInt32LE(0x800, 8);
+  const body = Buffer.concat([
+    field("HEDR", stats),
+    field("CNAM", Buffer.from("AuraForge fixture\0", "latin1")),
+    ...masters.flatMap((master) => [
+      field("MAST", Buffer.from(`${master}\0`, "latin1")),
+      field("DATA", Buffer.alloc(8)),
+    ]),
+  ]);
+  const head = Buffer.alloc(24);
+  head.write("TES4", 0, "latin1");
+  head.writeUInt32LE(body.length, 4);
+  head.writeUInt32LE(/\.esm$/i.test(name) ? 1 : 0, 8);
+  head.writeUInt16LE(44, 20);
+  return Buffer.concat([head, body]);
+};
+
 // --- create -------------------------------------------------------------------------------------
 
 /** The Cyberpunk support extension from the personal profile, copied in read-only. */
@@ -284,7 +329,7 @@ const create = (names) => {
     const fixture = FIXTURE_LIST[name];
     const dir = fixtureDir(name);
     fs.rmSync(dir, { recursive: true, force: true });
-    for (const sub of ["appdata", "profile"])
+    for (const sub of ["appdata", "documents", "localappdata", "profile"])
       fs.mkdirSync(path.join(dir, sub), { recursive: true });
 
     const seed = { name, description: fixture.description, game: fixture.game, mods: [] };
@@ -322,6 +367,34 @@ const create = (names) => {
         for (const [file, text] of Object.entries(files)) {
           writeFile(path.join(seed.staging, entry.id, file), text);
         }
+        seed.mods.push(entry);
+      }
+    }
+
+    if (fixture.game === SKYRIM_VR) {
+      const gameFolder = path.join(dir, "games", "SkyrimVR");
+      writeFile(path.join(gameFolder, "SkyrimVR.exe"), "");
+      const base = "Skyrim.esm";
+      for (const native of [
+        base,
+        "Update.esm",
+        "Dawnguard.esm",
+        "HearthFires.esm",
+        "Dragonborn.esm",
+        "SkyrimVR.esm",
+      ]) {
+        writeFile(
+          path.join(gameFolder, "Data", native),
+          pluginFile(native, native === base ? [] : [base]),
+        );
+      }
+      seed.gamePath = gameFolder;
+      seed.staging = path.join(dir, "profile", SKYRIM_VR, "mods");
+      for (const entry of fixture.mods) {
+        writeFile(
+          path.join(seed.staging, entry.id, entry.plugin),
+          pluginFile(entry.plugin, ["Skyrim.esm", ...(entry.masters ?? [])]),
+        );
         seed.mods.push(entry);
       }
     }
@@ -371,6 +444,9 @@ const run = (name) => {
     VORTEX_E2E: "1",
     ELECTRON_APPDATA: path.join(dir, "appdata"),
     ELECTRON_USERDATA: path.join(dir, "profile"),
+    // where the Bethesda games keep their plugin order, settings and saves
+    ELECTRON_DOCUMENTS: path.join(dir, "documents"),
+    LOCALAPPDATA: path.join(dir, "localappdata"),
   };
   console.log(`Starting AuraForge on "${name}", debug port ${PORT}. Close the window to stop.`);
   const child = spawn(electronExe(), [`--remote-debugging-port=${PORT}`, main], {

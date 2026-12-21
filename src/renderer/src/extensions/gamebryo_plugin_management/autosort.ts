@@ -21,10 +21,8 @@ import { getSafe } from "../../util/storeHelper";
 import { batchDispatch } from "../../util/util";
 import { webpackRequireHack } from "../../util/webpack-hacks";
 import { discoveryByGame } from "../gamemode_management/selectors";
-import { clearPendingPluginSort } from "../mod_management/actions/transactions";
 import { activeGameId, activeProfile } from "../profile_management/selectors";
 /* oxlint-disable no-shadow, no-unused-vars, promise/always-return, promise/no-callback-in-promise, promise/valid-params, typescript/consistent-return, typescript/consistent-type-imports, typescript/no-explicit-any, typescript/no-floating-promises, typescript/no-misused-promises, typescript/no-unnecessary-boolean-literal-compare, typescript/no-unsafe-argument, typescript/no-unsafe-assignment, typescript/no-unsafe-call, typescript/no-unsafe-enum-comparison, typescript/no-unsafe-member-access, typescript/no-unsafe-return, typescript/no-unsafe-type-assertion, typescript/prefer-promise-reject-errors, unicorn/consistent-function-scoping, unicorn/no-array-sort */
-import { updatePluginOrder } from "./actions/loadOrder";
 import { removeGroupRule, removeRule, setGroup } from "./actions/userlist";
 import { NAMESPACE } from "./statics";
 import { EdgeType, groupsPath } from "./types/ILoot";
@@ -45,6 +43,7 @@ import { toLootError } from "./util/lootErrors";
 import { downloadMasterlist, downloadPrelude } from "./util/masterlist";
 import { listPaths, MetadataLists } from "./util/metadataLists";
 import { explainMasterNotLoaded } from "./util/missingMasters";
+import { commitPluginSort, planPluginSort, showSortPreview } from "./util/sortPreview";
 import { definedAttributes, SpanAttribute, type SpanAttributes } from "./util/spanAttributes";
 import toPluginId from "./util/toPluginId";
 
@@ -59,7 +58,7 @@ const basename = (filePath: string) => path.basename(filePath);
 type SortOutcome =
   | { result: "sorted"; sorted: string[] }
   | { result: "deferred" | "skipped" | "nothing-to-sort" | "interrupted" }
-  | { result: "failed"; error: VortexError };
+  | { result: "failed"; error: VortexError; reported?: boolean };
 
 const failed = (error: VortexError): SortOutcome => ({ result: "failed", error });
 
@@ -74,6 +73,8 @@ declare module "../../types/IExtensionContext" {
       profileId: string | undefined,
       result: FinishedSortResult,
     ) => void;
+    /** work out the order LOOT wants and show it; the callback runs once it's worked out */
+    "preview-plugin-sort": (callback?: () => void) => void;
   }
 }
 
@@ -139,6 +140,7 @@ class LootInterface {
   private mRestarts: number = MAX_RESTARTS;
   // a sort requested while an activity blocked it, run once the activity ends
   private mDeferredSort: { manual: boolean } | undefined;
+  private mPreviewing = false;
 
   constructor(api: IExtensionApi) {
     const store = api.store;
@@ -165,6 +167,7 @@ class LootInterface {
 
     // on demand, re-sort the plugin list
     api.events.on("autosort-plugins", this.onSort);
+    api.events.on("preview-plugin-sort", this.onPreview);
     api.onStateChange(["session", "base", "activity"], this.runDeferredSort);
     api.onStateChange(["loadOrder"], (_previous, loadOrder) => {
       // a profile's plugin sync starts from an empty load order before its own arrives
@@ -243,21 +246,8 @@ class LootInterface {
   private onSort = async (manual: boolean, callback?: (err: Error) => void) => {
     const outcome = await this.runSort(manual);
     if (outcome.result === "sorted") {
-      const { store } = this.mExtensionApi;
-      const state = store.getState();
-      store.dispatch(updatePluginOrder(outcome.sorted, false, state.settings.plugins.autoEnable));
-      const sortedProfileId = activeProfile(state)?.id;
-      if (sortedProfileId !== undefined) {
-        store.dispatch(clearPendingPluginSort(sortedProfileId));
-      }
-      this.mExtensionApi.sendNotification({
-        id: "loot-sorted",
-        type: "success",
-        message: "LOOT sorting successful",
-        displayMS: 3000,
-      });
-    }
-    if (outcome.result !== "deferred") {
+      commitPluginSort(this.mExtensionApi, planPluginSort(this.mExtensionApi, outcome.sorted));
+    } else if (outcome.result !== "deferred") {
       const state = this.mExtensionApi.getState();
       this.mExtensionApi.events.emit(
         "did-sort-plugins",
@@ -268,6 +258,46 @@ class LootInterface {
     }
     if (callback !== undefined) {
       callback(outcome.result === "failed" ? outcome.error : null);
+    }
+  };
+
+  /**
+   * AuraForge: works out the order LOOT wants and shows it, changing nothing until the user applies
+   * it. Unlike a sort, this never waits for an activity to end: the answer would come out of nowhere.
+   */
+  private onPreview = async (callback?: () => void) => {
+    if (this.mPreviewing) {
+      return;
+    }
+    this.mPreviewing = true;
+    try {
+      const outcome = await this.runSort(true, undefined, true);
+      const t = this.mExtensionApi.translate;
+      if (outcome.result === "sorted") {
+        const plan = planPluginSort(this.mExtensionApi, outcome.sorted);
+        if (plan.moves.length > 0) {
+          showSortPreview(plan);
+        } else {
+          commitPluginSort(this.mExtensionApi, plan);
+        }
+      } else if (outcome.result !== "failed" || outcome.reported !== true) {
+        this.mExtensionApi.sendNotification({
+          id: "loot-sort-not-run",
+          type: "warning",
+          message: t(
+            outcome.result === "deferred"
+              ? "sortPreview::busy"
+              : outcome.result === "nothing-to-sort"
+                ? "sortPreview::nothing"
+                : "sortPreview::notReady",
+            { ns: NAMESPACE },
+          ),
+          displayMS: 8000,
+        });
+      }
+    } finally {
+      this.mPreviewing = false;
+      callback?.();
     }
   };
 
@@ -298,15 +328,19 @@ class LootInterface {
   }
 
   /** The gates every sort passes before doSort; the API path supplies the files to sort. */
-  private async runSort(manual: boolean, pluginFilePaths?: string[]): Promise<SortOutcome> {
+  private async runSort(
+    manual: boolean,
+    pluginFilePaths?: string[],
+    preview = false,
+  ): Promise<SortOutcome> {
     const { store } = this.mExtensionApi;
     const { activeProfileId, nextProfileId } = store.getState().settings.profiles;
     // a state sort during a profile switch waits for the next profile's load order
     const switchPending = pluginFilePaths === undefined && nextProfileId !== activeProfileId;
     if (this.shouldDeferLootActivities() || switchPending) {
       // only a state sort can run later from the deferred slot: it holds no file list and no
-      // caller to answer, so a file sort is refused instead
-      if (pluginFilePaths === undefined) {
+      // caller to answer, so a file sort is refused instead, and so is a preview
+      if (pluginFilePaths === undefined && !preview) {
         // a manual request stays manual so the deferred run is not gated by the autoSort setting
         this.mDeferredSort = { manual: manual || (this.mDeferredSort?.manual ?? false) };
       }
@@ -598,7 +632,8 @@ class LootInterface {
           lootErrorReporter.report(this.mExtensionApi, err, LootPhase.Sort);
           break;
       }
-      return failed(err);
+      // each case above told the user
+      return { result: "failed", error: err, reported: true };
     } finally {
       store.dispatch(stopActivity("plugins", "sorting"));
     }

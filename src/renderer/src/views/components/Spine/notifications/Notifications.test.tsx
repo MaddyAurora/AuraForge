@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -182,6 +182,29 @@ describe("Notifications trigger", () => {
       expect(document.activeElement).toBe(field);
     },
   );
+
+  it("stays open when a closing window hands focus back to the page", async () => {
+    const waiting = notification("success");
+    mocks.items = [waiting];
+    mocks.notifications = [waiting];
+    render(
+      <main>
+        <button>Sort Now</button>
+
+        <Notifications />
+      </main>,
+    );
+    const button = screen.getByRole("button", { name: "Sort Now" });
+    const bell = screen.getByRole("button", { name: "Notifications" });
+
+    act(() => button.focus());
+    expect(bell).toHaveAttribute("aria-expanded", "false");
+
+    await waitFor(() => {
+      expect(bell).toHaveAttribute("aria-expanded", "true");
+    });
+    expect(document.activeElement).toBe(button);
+  });
 
   it("takes focus when the user opens it themselves", async () => {
     // Only the auto-open leaves focus alone; a click on the bell is the user asking for

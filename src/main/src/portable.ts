@@ -26,6 +26,8 @@ function configurePortable(env: NodeJS.ProcessEnv, argv: string[]) {
     logs: path.join(profile, "Logs"),
     crashDumps: path.join(profile, "temp", "dumps"),
     downloads: path.join(profile, "Downloads"),
+    // a test's fake game must not reach the real game's settings and saves under Documents
+    ...(testing && env.ELECTRON_DOCUMENTS ? { documents: env.ELECTRON_DOCUMENTS } : {}),
   };
 
   // Reject junctions and files before creating descendants outside the portable tree.
@@ -44,7 +46,9 @@ function configurePortable(env: NodeJS.ProcessEnv, argv: string[]) {
 
   app.setName("AuraForge");
   if (process.platform === "win32") app.setAppUserModelId("io.auraforge.manager");
-  for (const key of Object.keys(paths) as (keyof typeof paths)[]) app.setPath(key, paths[key]);
+  for (const [key, dir] of Object.entries(paths)) {
+    app.setPath(key, dir);
+  }
   app.setAppLogsPath(paths.logs);
   app.commandLine.appendSwitch("disk-cache-dir", cache);
   Object.assign(env, {

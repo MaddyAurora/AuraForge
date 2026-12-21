@@ -497,9 +497,9 @@ class PluginList extends ComponentEx<IProps, IComponentState> {
             key: "btn-sort",
             icon: sorting ? "spinner" : "loot-sort",
             text: t("Sort Now", { ns: NAMESPACE }),
-            tooltip: t("Sort your load order using LOOT", { ns: NAMESPACE }),
+            tooltip: t("sortPreview::tooltip", { ns: NAMESPACE }),
             onClick: () =>
-              this.context.api.events.emit("autosort-plugins", true, () => {
+              this.context.api.events.emit("preview-plugin-sort", () => {
                 this.updatePlugins(this.props.plugins, this.props.gameMode)
                   .catch(ProcessCanceled, () => null)
                   .catch((err) => {

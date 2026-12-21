@@ -34,6 +34,9 @@ const openWithoutTakingFocus = (button: HTMLButtonElement) => {
   }
 };
 
+/** Long enough for a closing window to have handed focus back, too short to shut the tray by hand. */
+const REOPEN_DELAY_MS = 50;
+
 /**
  * The pip reports the most serious thing waiting, so severities are ranked rather than
  * counted — one error among a dozen warnings still has to read as an error.
@@ -122,6 +125,13 @@ const NotificationsContent = ({ close, popoverOpen }: INotificationsContentProps
 
     if (hasNew && !popoverOpen && buttonRef.current) {
       openWithoutTakingFocus(buttonRef.current);
+      // AuraForge: an answer to a window arrives as that window closes, and the focus it hands back
+      // to the page shuts the tray again before anyone sees it.
+      setTimeout(() => {
+        if (buttonRef.current?.getAttribute("aria-expanded") === "false") {
+          openWithoutTakingFocus(buttonRef.current);
+        }
+      }, REOPEN_DELAY_MS);
     }
   }, [notifications, popoverOpen]);
 

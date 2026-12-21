@@ -1,7 +1,7 @@
+import type { VortexGameId } from "@vortex/shared";
 import * as React from "react";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
-import type { IState } from "../../types/IState";
 import type { ITableAttribute } from "../../types/ITableAttribute";
 import Debouncer from "../../util/Debouncer";
 import { getSafe } from "../../util/storeHelper";
@@ -40,6 +40,78 @@ export function genLockIndexAttribute(api: IExtensionApi): ITableAttribute<IPlug
   };
 }
 
+/** The ids of the given load order's plugins, with every locked plugin put at its locked index. */
+export function orderWithLocks(
+  state: IStateWithGamebryo,
+  gameId: VortexGameId,
+  newLoadOrder: { [key: string]: IPluginLoadOrderEntry },
+): string[] {
+  const fixed = state.persistent.plugins?.lockedIndices?.[gameId] ?? {};
+  const pluginInfo = state.session.plugins?.pluginInfo ?? {};
+
+  // create sorted order without any locked plugins
+  const sorted = Object.keys(newLoadOrder)
+    .filter((key) => fixed[key] === undefined)
+    .sort((lhs, rhs) => newLoadOrder[lhs].loadOrder - newLoadOrder[rhs].loadOrder);
+
+  // locked index -> locked plugin
+  const toInsert: { [idx: number]: string } = Object.keys(fixed).reduce((prev, key) => {
+    if (newLoadOrder[key] !== undefined) {
+      prev[fixed[key]] = key;
+    }
+    return prev;
+  }, {});
+
+  let currentIndex: number = 0;
+
+  // insert the plugins where the locked index is too low at the beginning
+  // TODO: This is rather inefficient but it should also not run too often
+  // TODO: This code does nothing. It was originally written to insert those
+  //   fixed plugins where the fixed idx was so low it would have had to be inserted before
+  //   native plugins. How is this prevented now?
+  const prependOffset = 0;
+  while (true) {
+    const lowIdx = Object.keys(toInsert)
+      .map((idx) => parseInt(idx, 10))
+      .sort()
+      .find((idx) => idx <= currentIndex);
+    if (lowIdx === undefined) {
+      break;
+    }
+    sorted.splice(prependOffset, 0, toInsert[lowIdx]);
+    delete toInsert[lowIdx];
+    ++currentIndex;
+  }
+
+  const isNative = (id: string) => state.session.plugins?.pluginList?.[id]?.isNative ?? false;
+
+  const isEnabled = (id: string, entry: IPluginLoadOrderEntry) => entry.enabled || isNative(id);
+
+  // this inserts all fixed-index plugins in the middle of the list
+  // tslint:disable-next-line:prefer-for-of
+  for (let idx = 0; idx < sorted.length && Object.keys(toInsert).length > 0; ++idx) {
+    if (
+      newLoadOrder[sorted[idx]] === undefined ||
+      !isEnabled(sorted[idx], newLoadOrder[sorted[idx]]) ||
+      (pluginInfo[sorted[idx]]?.isLight ?? false)
+    ) {
+      continue;
+    }
+
+    ++currentIndex;
+    if (toInsert[currentIndex] !== undefined) {
+      sorted.splice(idx + 1, 0, toInsert[currentIndex]);
+      delete toInsert[currentIndex];
+    }
+  }
+  // finally, append everything that has an index higher than the last regularly sorted one
+  Object.keys(toInsert).forEach((idx) => {
+    sorted.push(toInsert[idx]);
+  });
+
+  return sorted;
+}
+
 function genApplyIndexlock(api: IExtensionApi) {
   let updating: boolean = false;
   return (newLoadOrder: { [key: string]: IPluginLoadOrderEntry }) => {
@@ -47,7 +119,7 @@ function genApplyIndexlock(api: IExtensionApi) {
       return;
     }
 
-    const state: IState = api.store.getState();
+    const state = api.getState<IStateWithGamebryo>();
     const gameMode = activeGameId(state);
     const fixed = getSafe(state, ["persistent", "plugins", "lockedIndices", gameMode], {});
     if (Object.keys(fixed).length === 0) {
@@ -55,72 +127,7 @@ function genApplyIndexlock(api: IExtensionApi) {
       return;
     }
 
-    const pluginInfo: { [id: string]: any } = getSafe(
-      state,
-      ["session", "plugins", "pluginInfo"],
-      {},
-    );
-
-    // create sorted order without any locked plugins
-    const sorted = Object.keys(newLoadOrder)
-      .filter((key) => fixed[key] === undefined)
-      .sort((lhs, rhs) => newLoadOrder[lhs].loadOrder - newLoadOrder[rhs].loadOrder);
-
-    // locked index -> locked plugin
-    const toInsert: { [idx: number]: string } = Object.keys(fixed).reduce((prev, key) => {
-      if (newLoadOrder[key] !== undefined) {
-        prev[fixed[key]] = key;
-      }
-      return prev;
-    }, {});
-
-    let currentIndex: number = 0;
-
-    // insert the plugins where the locked index is too low at the beginning
-    // TODO: This is rather inefficient but it should also not run too often
-    // TODO: This code does nothing. It was originally written to insert those
-    //   fixed plugins where the fixed idx was so low it would have had to be inserted before
-    //   native plugins. How is this prevented now?
-    const prependOffset = 0;
-    while (true) {
-      const lowIdx = Object.keys(toInsert)
-        .map((idx) => parseInt(idx, 10))
-        .sort()
-        .find((idx) => idx <= currentIndex);
-      if (lowIdx === undefined) {
-        break;
-      }
-      sorted.splice(prependOffset, 0, toInsert[lowIdx]);
-      delete toInsert[lowIdx];
-      ++currentIndex;
-    }
-
-    const isNative = (id: string) =>
-      getSafe(state.session, ["plugins", "pluginList", id, "isNative"], false);
-
-    const isEnabled = (id: string, entry: IPluginLoadOrderEntry) => entry.enabled || isNative(id);
-
-    // this inserts all fixed-index plugins in the middle of the list
-    // tslint:disable-next-line:prefer-for-of
-    for (let idx = 0; idx < sorted.length && Object.keys(toInsert).length > 0; ++idx) {
-      if (
-        newLoadOrder[sorted[idx]] === undefined ||
-        !isEnabled(sorted[idx], newLoadOrder[sorted[idx]]) ||
-        getSafe(pluginInfo, [sorted[idx], "isLight"], false)
-      ) {
-        continue;
-      }
-
-      ++currentIndex;
-      if (toInsert[currentIndex] !== undefined) {
-        sorted.splice(idx + 1, 0, toInsert[currentIndex]);
-        delete toInsert[currentIndex];
-      }
-    }
-    // finally, append everything that has an index higher than the last regularly sorted one
-    Object.keys(toInsert).forEach((idx) => {
-      sorted.push(toInsert[idx]);
-    });
+    const sorted = orderWithLocks(state, gameMode, newLoadOrder);
     try {
       updating = true;
       api.events.emit(

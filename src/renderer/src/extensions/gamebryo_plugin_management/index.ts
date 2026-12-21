@@ -92,6 +92,7 @@ import GroupEditor from "./views/GroupEditor";
 import { getPluginFlags } from "./views/PluginFlags";
 import PluginList from "./views/PluginList";
 import Settings from "./views/Settings";
+import { SortPreviewDialog } from "./views/SortPreviewDialog";
 import UserlistEditor from "./views/UserlistEditor";
 
 type TranslationFunction = typeof I18next.t;
@@ -275,6 +276,8 @@ function register(
       Bluebird.resolve([path.join(pluginPath(gameId), "loadorder.txt")]),
     );
   }
+
+  context.registerDialog("plugin-sort-preview", SortPreviewDialog);
 
   context.registerProfileFeature(
     "local_loot_rules",

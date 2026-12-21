@@ -4,5 +4,30 @@
   "{{count}} deleted navmesh": "one deleted navmesh",
   "{{count}} deleted navmesh_plural": "{{ count }} deleted navmeshes",
   "{{count}} deleted reference": "one deleted reference",
-  "{{count}} deleted reference_plural": "{{ count }} deleted references"
+  "{{count}} deleted reference_plural": "{{ count }} deleted references",
+  "sortPreview": {
+    "tooltip": "See the order LOOT suggests, then apply or discard it",
+    "title": "LOOT wants to move {{count}} plugin",
+    "title_plural": "LOOT wants to move {{count}} plugins",
+    "notApplied": "This is only a preview. Your load order hasn't changed.",
+    "outdated": "Your load order changed after this was worked out, so it can't be applied. Sort again to see an up-to-date order.",
+    "after": "Loads right after {{plugin}}",
+    "first": "Loads first",
+    "fromTo": "{{from}} → {{to}}",
+    "new": "New at {{to}}",
+    "rest": "The other plugin keeps its place, moving only to make room.",
+    "rest_plural": "The other {{count}} plugins keep their order, moving only to make room.",
+    "apply": "Apply this order",
+    "discard": "Discard",
+    "again": "Sort again",
+    "sorted": "LOOT moved {{count}} plugin",
+    "sorted_plural": "LOOT moved {{count}} plugins",
+    "unchanged": "Your plugins are already in LOOT's order",
+    "undo": "Undo",
+    "undone": "Your previous plugin order is back",
+    "undoChanged": "The load order changed since that sort, so it can't be undone here. Use History on the Plugins page.",
+    "busy": "Mods are being installed or deployed. Sort again when that's done.",
+    "nothing": "There are no plugins LOOT can sort.",
+    "notReady": "LOOT isn't ready for this game yet. Try again in a moment."
+  }
 }
