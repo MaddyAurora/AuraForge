@@ -120,7 +120,8 @@ it("lists each mod with its own restore when the row is expanded", async () => {
 
   await user.click(screen.getByTestId("history-group-toggle"));
 
-  const mods = screen.getByTestId("history-group-mods");
+  // the row lists its mods once the backups have been read from disk
+  const mods = await screen.findByTestId("history-group-mods", {}, { timeout: 5000 });
   expect(within(mods).getAllByTestId("recovery-restore")).toHaveLength(2);
   expect(screen.getAllByTestId("history-event")).toHaveLength(5);
 });
