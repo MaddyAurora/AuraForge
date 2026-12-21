@@ -10,6 +10,11 @@ import { laterT } from "@/util/i18n";
 
 import { downloadsForGame } from "../../../download_management/selectors";
 import { getGame } from "../../../gamemode_management/util/getGame";
+import { resolveModUID } from "../../../health_check/checks/modRequirementsCheck";
+import type { IModRequirementExt } from "../../../health_check/types";
+import { findUnmetNexusRequirements } from "../../../health_check/utils/modRequirements/unmetRequirements";
+import { nexusGameId } from "../../../nexus_integration/util/convertGameId";
+import type { IProfile } from "../../../profile_management/types/IProfile";
 import { installPathForGame } from "../../selectors";
 import type { IMod, IModRule } from "../../types/IMod";
 import { getManifest } from "../activationStore";
@@ -41,6 +46,14 @@ export interface IRequirementProblem {
   installedId?: string;
   /** A download that would meet it once installed. */
   downloadId?: string;
+  /** Set for one from the mod's page on Nexus Mods rather than from a rule stored with the mod. */
+  nexus?: {
+    /** The page of the mod that needs it, and the entry there, as Health check hides them. */
+    modId: number;
+    requirementId: string;
+    /** What the author wrote about it. */
+    notes?: string;
+  };
 }
 
 /** An enabled mod's own files are gone from the mods folder. */
@@ -292,10 +305,73 @@ const requirementProblem = (
   };
 };
 
+/** A requirement from Nexus Mods; undefined when a rule of the mod is about the same one. */
+const nexusRequirementProblem = (
+  state: IState,
+  profile: IProfile,
+  gameId: VortexGameId,
+  mods: { [id: string]: IMod },
+  known: IDeployProblem[],
+  { modId, requirement }: { modId: string; requirement: IModRequirementExt },
+): IRequirementProblem | undefined => {
+  const { modState } = profile;
+  // of several versions, the one that was on last
+  const [installed, ...others] = Object.values(mods)
+    .filter((mod) => mod.state === "installed" && resolveModUID(mod, gameId) === requirement.uid)
+    .sort(
+      (lhs, rhs) => (modState[rhs.id]?.enabledTime ?? 0) - (modState[lhs.id]?.enabledTime ?? 0),
+    );
+  const nexusModId = String(requirement.modId);
+  // stored with the mod it's reported already, or it was ignored
+  const rules = [
+    ...(mods[modId]?.rules ?? []),
+    ...known.flatMap((problem) =>
+      problem.kind === "requirement" && problem.modId === modId ? [problem.rule] : [],
+    ),
+  ].filter(({ type }) => type === "requires");
+  if (
+    rules.some(
+      ({ reference }) =>
+        (reference.repo?.repository === "nexus" && reference.repo.modId === nexusModId) ||
+        [installed, ...others].some((mod) => testModReference(mod, reference)),
+    )
+  ) {
+    return undefined;
+  }
+
+  const reference: IModRule["reference"] = {
+    repo: {
+      repository: "nexus",
+      gameId: nexusGameId(getGame(requirement.gameId), requirement.gameId),
+      modId: nexusModId,
+      fileId: String(requirement.mainFile?.fileId ?? ""),
+    },
+    versionMatch: "*",
+    description: requirement.modName,
+  };
+  return {
+    kind: "requirement",
+    id: `requirement:${modId}|nexus:${requirement.uid}`,
+    modId,
+    rule: { type: "requires", reference },
+    name: installed === undefined ? requirement.modName : modName(installed),
+    installedId: installed?.id,
+    downloadId:
+      installed === undefined
+        ? findDownloadByRef({ ...reference, gameId }, downloadsForGame(state, gameId))
+        : undefined,
+    nexus: {
+      modId: requirement.requiredBy.modId,
+      requirementId: requirement.id,
+      notes: requirement.notes?.trim() || undefined,
+    },
+  };
+};
+
 /**
  * AuraForge: everything that stands in the way of deploying a profile, worked out from scratch,
- * whether it's the active one or about to be. The conflicts and requirements come from the
- * dependency manager. When a check fails, that's a problem too: it never counts as none found.
+ * whether it's the active one or about to be. The conflicts and stored requirements come from the
+ * dependency manager, and those listed on Nexus Mods from Health check. When a check fails, that's a problem too: it never counts as none found.
  */
 export async function findDeployProblems(
   api: IExtensionApi,
@@ -328,6 +404,9 @@ export async function findDeployProblems(
     Object.entries(mods).filter(([id]) => profile.modState?.[id]?.enabled === true),
   );
 
+  // online, so it starts while the rest is looked at
+  const online = findUnmetNexusRequirements(api, profileId);
+
   await attempt(() => cycleProblems(api, gameId, enabled));
   await attempt(() => Promise.resolve(incompatibleProblems(enabled)));
 
@@ -353,6 +432,11 @@ export async function findDeployProblems(
       ];
     });
   }
+  await attempt(async () =>
+    (await online).flatMap(
+      (unmet) => nexusRequirementProblem(state, profile, gameId, mods, problems, unmet) ?? [],
+    ),
+  );
   await attempt(() => stagedProblems(api, gameId, Object.values(enabled)));
 
   if (failures.length > 0) {

@@ -141,6 +141,13 @@ export const describeProblems = (context: IDescribeContext): string => {
           ...(problem.rule.reference.versionMatch && problem.rule.reference.versionMatch !== "*"
             ? [`Version asked for: ${quoted(problem.rule.reference.versionMatch)}`]
             : []),
+          ...(problem.nexus !== undefined
+            ? [
+                `The requirement is listed on the mod's page on Nexus Mods${
+                  problem.nexus.notes ? `, with the note ${quoted(problem.nexus.notes)}` : ""
+                }.`,
+              ]
+            : []),
         ];
       case "staged":
         return [

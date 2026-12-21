@@ -79,6 +79,26 @@ describe("describeProblems", () => {
     everyProblem.forEach((_, index) => expect(text).toContain(`\n${index + 1}. `));
   });
 
+  it("says when a requirement is from Nexus Mods, with the author's note on one line", () => {
+    const nexus = { modId: 7, requirementId: "1", notes: "Only for\nVR" };
+    const text = describeProblems(
+      context({
+        problems: [
+          {
+            kind: "requirement",
+            id: "2",
+            modId: "a",
+            rule: rule("requires"),
+            name: "Needed",
+            nexus,
+          },
+        ],
+      }),
+    );
+
+    expect(text).toContain('page on Nexus Mods, with the note "Only for VR".');
+  });
+
   it("gives files inside the game folder and counts the ones it leaves out", () => {
     const text = describeProblems(context());
 

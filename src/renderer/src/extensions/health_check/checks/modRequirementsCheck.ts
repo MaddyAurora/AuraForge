@@ -124,14 +124,9 @@ function buildDetailsString(modsWithIssues: IModMissingRequirements[], errors: s
 }
 
 /**
- * Helper to get enabled mods for the active profile
+ * Helper to get the enabled mods of a profile
  */
-function getEnabledMods(api: IExtensionApi, gameId: string): IMod[] {
-  const state = api.getState();
-  const profile = activeProfile(state);
-  if (!profile) return [];
-
-  const mods = state.persistent.mods[gameId] || {};
+function getEnabledMods(mods: { [modId: string]: IMod }, profile: IProfile): IMod[] {
   const enabledModIds = Object.keys(profile.modState || {}).filter((modId) =>
     getSafe(profile.modState, [modId, "enabled"], false),
   );
@@ -183,7 +178,7 @@ export function resolveRequirementTarget(
  * Resolve a mod's Nexus mod UID (the game id + game-scoped mod id composite)
  * Returns undefined when the mod has no usable Nexus mod id.
  */
-function resolveModUID(mod: IMod, gameId: string): string | undefined {
+export function resolveModUID(mod: IMod, gameId: string): string | undefined {
   const modId = mod.attributes?.modId;
   if (modId === undefined) {
     return undefined;
@@ -240,16 +235,19 @@ export function partitionNexusMods(
 
 /**
  * Check Nexus mod requirements
- * Fetches requirements from Nexus API and checks if they are satisfied
+ * Fetches requirements from Nexus API and checks if they are satisfied, in the active profile
+ * unless told another
  */
 export async function checkModRequirements(
   api: IExtensionApi,
   signal?: AbortSignal,
+  profileId?: string,
 ): Promise<IHealthCheckResult> {
   const startTime = Date.now();
   try {
     const state = api.getState();
-    const profile = activeProfile(state);
+    const profile =
+      profileId === undefined ? activeProfile(state) : state.persistent.profiles[profileId];
 
     if (!profile) {
       return createResult(startTime, "passed", HealthCheckSeverity.Info, "No active profile");
@@ -276,7 +274,7 @@ export async function checkModRequirements(
     await nexusGamesProm();
 
     const { checkedModsByUid, installedModUids } = partitionNexusMods(
-      getEnabledMods(api, gameId),
+      getEnabledMods(mods, profile),
       mods,
       profile,
       gameId,

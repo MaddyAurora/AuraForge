@@ -3,6 +3,7 @@ import type { VortexGameId } from "@vortex/shared";
 import type { IExtensionApi } from "@/types/IExtensionContext";
 import { getBatchContext, withBatchContext } from "@/util/BatchContext";
 
+import { setModRequirementHidden } from "../../../health_check/actions/persistent";
 import { setModsEnabled } from "../../../profile_management/actions/profiles";
 import { setDeploymentNecessary } from "../../actions/deployment";
 import { addModRule, removeModRule } from "../../actions/mods";
@@ -56,12 +57,19 @@ export const removeRule = (
   changed(api, target);
 };
 
-/** The requirement stays with the mod, marked as ignored, as collections do it. */
+/**
+ * The requirement stays with the mod, marked as ignored, as collections do it. One from Nexus Mods
+ * is hidden the way the Health check page does it, which is also where to get it back.
+ */
 export const ignoreRequirement = (
   api: IExtensionApi,
   target: IFixTarget,
-  { modId, rule }: IRequirementProblem,
+  { modId, rule, nexus }: IRequirementProblem,
 ): void => {
+  if (nexus !== undefined) {
+    api.store.dispatch(setModRequirementHidden(nexus.modId, nexus.requirementId, true));
+    return;
+  }
   api.store.dispatch(addModRule(target.gameId, modId, { ...rule, ignored: true }));
 };
 

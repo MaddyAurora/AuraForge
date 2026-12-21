@@ -198,8 +198,8 @@ export const DeployProblemCard = ({
       }
     }
     list.push(switchOff(modId, true));
-    // a requirement from Nexus Mods' own data isn't stored with the mod, so there's none to mark
-    if (mods[modId]?.rules?.includes(rule)) {
+    // one from the mod database is neither stored with the mod nor hidden by Health check
+    if (unmet.nexus !== undefined || mods[modId]?.rules?.includes(rule)) {
       list.push({
         id: `ignore/${problem.id}`,
         label: t("modsTable::problems::requirement::ignore"),
@@ -275,7 +275,21 @@ export const DeployProblemCard = ({
               : problem.downloadId !== undefined
                 ? t("modsTable::problems::requirement::downloaded", { replace })
                 : t("modsTable::problems::requirement::missing", { replace }),
-          body: <Fixes {...fixing} list={requirementFixes(problem)} />,
+          body: (
+            <>
+              {problem.nexus !== undefined && (
+                <Typography appearance="subdued" className="break-words" typographyType="body-sm">
+                  {problem.nexus.notes === undefined
+                    ? t("modsTable::problems::requirement::listed")
+                    : t("modsTable::problems::requirement::listedNote", {
+                        replace: { note: problem.nexus.notes },
+                      })}
+                </Typography>
+              )}
+
+              <Fixes {...fixing} list={requirementFixes(problem)} />
+            </>
+          ),
         };
       }
       case "staged": {

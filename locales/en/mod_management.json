@@ -493,7 +493,9 @@
         "install": "Install {{required}}",
         "open": "Open its page",
         "openOwner": "Open the page of {{mod}}",
-        "ignore": "Ignore this requirement"
+        "ignore": "Ignore this requirement",
+        "listed": "Its page on Nexus Mods lists this requirement.",
+        "listedNote": "Its page on Nexus Mods lists this requirement and says: {{note}}"
       },
       "staged": {
         "title": "Missing mod files",
