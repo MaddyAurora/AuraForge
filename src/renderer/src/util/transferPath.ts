@@ -111,11 +111,14 @@ export type ProgressCallback = (from: string, to: string, percentage: number) =>
  * is a parent of the source directory
  * @param source
  * @param dest
+ * @param beforeCleanup AuraForge: runs once everything is copied, before the source is deleted.
+ *  If it rejects, the source is kept.
  */
 export function transferPath(
   source: string,
   dest: string,
   progress: ProgressCallback,
+  beforeCleanup?: () => PromiseLike<void>,
 ): PromiseBB<void> {
   let func = fs.copyAsync;
 
@@ -258,6 +261,7 @@ export function transferPath(
         exception !== undefined ? PromiseBB.reject(exception) : PromiseBB.resolve(),
       ),
     )
+    .then(() => beforeCleanup?.())
     .then(() => {
       const cleanUp = () => {
         return moveDown

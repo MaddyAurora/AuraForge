@@ -1,6 +1,7 @@
 import * as fs from "fs/promises";
 import * as path from "path";
 
+import { VortexGameId } from "@vortex/shared";
 import React, { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
@@ -15,6 +16,7 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 import getVortexPath from "../../util/getVortexPath";
 import { downloadPathForGame } from "../download_management/selectors";
 import { installPathForGame } from "../mod_management/selectors";
+import { MoveFolder } from "./MoveFolder";
 import { size } from "./useRecovery";
 
 /** One of the folders AuraForge keeps files in, as the Storage page lists it. */
@@ -57,10 +59,11 @@ const countOf = (value: object | undefined) => Object.keys(value ?? {}).length;
 /**
  * AuraForge: where the active game's files are kept, and how much room each takes: its
  * downloaded archives, its installed mods' staging folder, and the backups History restores from.
- * It only reads; moving or clearing a folder happens elsewhere.
+ * Downloads and installed mods can be moved from here; clearing a folder happens elsewhere.
  */
 export default function StoragePage(props: { active?: boolean; pageId?: string }) {
-  const gameId = useSelector(activeGameId);
+  const activeId = useSelector(activeGameId);
+  const gameId = activeId === undefined ? undefined : VortexGameId(activeId);
   const areas = useSelector((state: IState): IStorageArea[] => {
     if (gameId === undefined) {
       return [];
@@ -115,7 +118,7 @@ export default function StoragePage(props: { active?: boolean; pageId?: string }
       <PageScroll isFullWidth>
         <div className="flex flex-col gap-4 px-6 py-5">
           {areas.map((area) => (
-            <StorageCard area={area} key={area.id} />
+            <StorageCard area={area} gameId={gameId} key={area.id} />
           ))}
         </div>
       </PageScroll>
@@ -132,7 +135,7 @@ function shallowAreas(left: IStorageArea[], right: IStorageArea[]) {
   );
 }
 
-function StorageCard({ area }: { area: IStorageArea }) {
+function StorageCard({ area, gameId }: { area: IStorageArea; gameId: VortexGameId }) {
   const [measured, setMeasured] = useState<IMeasure>();
   const [revision, setRevision] = useState(0);
   const remeasure = useCallback(() => setRevision((value) => value + 1), []);
@@ -180,7 +183,7 @@ function StorageCard({ area }: { area: IStorageArea }) {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <code
-          className="min-w-0 grow truncate rounded-md bg-surface-low px-2 py-1 text-xs text-neutral-moderate select-all"
+          className="min-w-0 flex-1 basis-40 truncate rounded-md bg-surface-low px-2 py-1 text-xs text-neutral-moderate select-all"
           title={area.folder}
         >
           {area.folder}
@@ -198,6 +201,7 @@ function StorageCard({ area }: { area: IStorageArea }) {
         >
           Open folder
         </Button>
+        {area.id !== "backups" && <MoveFolder gameId={gameId} kind={area.id} title={area.title} />}
         <Button
           appearance="weak"
           brand="neutral"
