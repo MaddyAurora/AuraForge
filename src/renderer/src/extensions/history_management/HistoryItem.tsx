@@ -4,7 +4,6 @@ import React from "react";
 import { Button } from "@/ui/components/button/Button";
 
 import { HistoryRow } from "./HistoryRow";
-import { MAX_OPERATIONS } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
 interface IHistoryItemProps {
@@ -57,7 +56,7 @@ export function HistoryItem(props: IHistoryItemProps) {
     // AuraForge: says why, not just that it can't be undone
     action = (
       <span className="text-sm text-neutral-subdued" data-testid="history-reason">
-        {`Expired: older than the last ${MAX_OPERATIONS} changes`}
+        Expired: past History&apos;s limit
       </span>
     );
   } else if (revertDescription && canRevert === "invalid" && !busy) {

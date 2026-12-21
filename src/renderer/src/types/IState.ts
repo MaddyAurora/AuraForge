@@ -9,6 +9,7 @@ import type { IDiscoveryResult } from "@/extensions/gamemode_management/types/ID
 import type { IGameStored } from "@/extensions/gamemode_management/types/IGameStored";
 import type { IHealthCheckPersistentState } from "@/extensions/health_check/reducers/persistent";
 import type { IHealthCheckSessionState } from "@/extensions/health_check/reducers/session";
+import type { ISettingsHistory } from "@/extensions/history_management/historyLimit";
 import type { IHistoryPersistent, IHistoryState } from "@/extensions/history_management/reducers";
 import type { IMod } from "@/extensions/mod_management/types/IMod";
 import type { IProfile } from "@/extensions/profile_management/types/IProfile";
@@ -373,6 +374,7 @@ export interface ISettings {
   profiles: ISettingsProfiles;
   window: IWindow;
   downloads: ISettingsDownloads;
+  history?: ISettingsHistory;
   mods: ISettingsMods;
   notifications: ISettingsNotification;
   tables: ITableStates;

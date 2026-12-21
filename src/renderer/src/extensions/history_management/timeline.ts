@@ -1,8 +1,5 @@
 import type { IHistoryEvent } from "./types";
 
-/** How many recent mod and plugin changes History keeps reversible; a backup lasts as long. */
-export const MAX_OPERATIONS = 20;
-
 export function appendEvent(events: IHistoryEvent[], event: IHistoryEvent, limit: number) {
   const all = [...events, event];
   return all.slice(-Math.max(1, limit));
@@ -18,9 +15,24 @@ function expire(event: IHistoryEvent): IHistoryEvent {
   return { ...event, expired: true };
 }
 
-// The two extensions persist separate arrays. Merge their newest entries by time,
-// preserving arrival order for ties, without letting unrelated metadata evict undo.
-export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent): Stacks {
+/** Events that don't use up any of the changes History keeps. */
+const NOTES = new Set([
+  "mod-uninstalled",
+  "mod-attribute-changed",
+  "mod-version-changed",
+  "will-deploy",
+  "did-deploy",
+  "deployed-anyway",
+  "plugins-sorted",
+]);
+
+/** Adds a mod or plugin change and expires what that pushes past the limit. */
+export function addOperation(
+  stacks: Stacks,
+  stack: string,
+  event: IHistoryEvent,
+  limit: number,
+): Stacks {
   const result = { ...stacks, [stack]: [...(stacks[stack] ?? []), event] };
   if (event.type === "plugins-sorted") {
     let count = 0;
@@ -44,37 +56,42 @@ export function addOperation(stacks: Stacks, stack: string, event: IHistoryEvent
     return result;
   }
 
-  const notes = new Set([
-    "mod-uninstalled",
-    "mod-attribute-changed",
-    "mod-version-changed",
-    "will-deploy",
-    "did-deploy",
-    "deployed-anyway",
-    "plugins-sorted",
-  ]);
-  if (notes.has(event.type)) return result;
+  return NOTES.has(event.type) ? result : expireBeyond(result, limit, event);
+}
+
+/**
+ * Expires the changes older than the newest `limit`. The two extensions persist separate arrays,
+ * so their entries are merged by time, with `newest` first among ties. What History shows as one
+ * row counts once: the steps that share a backup, and the same change made to several mods.
+ */
+export function expireBeyond(stacks: Stacks, limit: number, newest?: IHistoryEvent): Stacks {
+  const result = { ...stacks };
   const recent = [];
   for (const kind of ["mods", "plugins"]) {
     const entries = result[kind] ?? [];
     for (let i = entries.length - 1; i >= 0; --i) {
       const row = entries[i];
-      if (!row.expired && !notes.has(row.type)) recent.push({ kind, i, row });
+      if (!row.expired && !NOTES.has(row.type)) recent.push({ kind, i, row });
     }
   }
   recent.sort(
     (a, b) =>
       (b.row.timestamp ?? 0) - (a.row.timestamp ?? 0) ||
-      Number(b.row === event) - Number(a.row === event),
+      Number(b.row === newest) - Number(a.row === newest),
   );
   const slots = new Set<string | IHistoryEvent>();
+  let last: { row: IHistoryEvent; kept: boolean } | undefined;
   for (const { kind, i, row } of recent) {
     const operation = row.data?.recoveryId ?? row;
-    if (slots.has(operation)) continue;
-    if (slots.size < MAX_OPERATIONS) {
+    let kept = slots.has(operation);
+    if (!kept && last !== undefined && sameBatch(last.row, row)) {
+      kept = last.kept;
+    } else if (!kept && slots.size < limit) {
       slots.add(operation);
-      continue;
+      kept = true;
     }
+    last = { row, kept };
+    if (kept) continue;
     if (result[kind] === stacks[kind]) result[kind] = [...result[kind]];
     result[kind][i] = expire(row);
   }
@@ -100,19 +117,18 @@ export const BATCH_TYPES = new Set(["mod-enabled", "mod-disabled", "mod-installe
  */
 export const BATCH_WINDOW = 2000;
 
+const sameBatch = (last: IHistoryEvent, event: IHistoryEvent) =>
+  last.data?.recoveryId === undefined &&
+  event.data?.recoveryId === undefined &&
+  BATCH_TYPES.has(event.type) &&
+  last.type === event.type &&
+  last.gameId === event.gameId &&
+  last.data?.profileId === event.data?.profileId &&
+  Math.abs((last.timestamp ?? 0) - (event.timestamp ?? 0)) <= BATCH_WINDOW;
+
 const batchesWith = (group: HistoryGroup | undefined, event: IHistoryEvent) => {
   const last = group?.events.at(-1);
-  return (
-    group !== undefined &&
-    last !== undefined &&
-    group.recoveryId === undefined &&
-    event.data?.recoveryId === undefined &&
-    BATCH_TYPES.has(event.type) &&
-    last.type === event.type &&
-    last.gameId === event.gameId &&
-    last.data?.profileId === event.data?.profileId &&
-    Math.abs((last.timestamp ?? 0) - (event.timestamp ?? 0)) <= BATCH_WINDOW
-  );
+  return last !== undefined && sameBatch(last, event);
 };
 
 /**

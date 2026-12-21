@@ -14,7 +14,10 @@ const batch = (names: string[], bytes: number) =>
 
 describe("expiredNotice", () => {
   it("names the mods whose backup was deleted, its size and why", () => {
-    const notice = expiredNotice([batch(["TweakXL"], 2 * 1024 ** 2)]);
+    const notice = expiredNotice(
+      [batch(["TweakXL"], 2 * 1024 ** 2)],
+      "History keeps backups for its last 20 changes.",
+    );
 
     expect(notice.title).toBe("Backup deleted");
     expect(notice.message).toBe(

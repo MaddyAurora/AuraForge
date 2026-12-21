@@ -13,6 +13,7 @@ import { setModEnabled } from "../profile_management/actions/profiles";
 import type { IProfile } from "../profile_management/types/IProfile";
 import { addHistoryEvent } from "./actions";
 import { canRestoreDeployment, type Checkpoint } from "./deploymentCheckpoint";
+import { historyLimit } from "./historyLimit";
 import type { IHistoryEvent } from "./types";
 
 function latest(state: IState, game: IHistoryEvent["gameId"]) {
@@ -55,7 +56,7 @@ export function recordDeployment(
           purged: after.purged,
         },
       },
-      20,
+      historyLimit(api.getState()),
     ),
   );
 }
@@ -83,7 +84,7 @@ export function recordAcceptedProblems(
           profileName: profile.name,
         },
       },
-      20,
+      historyLimit(api.getState()),
     ),
   );
 }

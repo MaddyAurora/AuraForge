@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { addOperation, appendEvent, groupTimeline, reorderOnly, sameOrder } from "./timeline";
+import {
+  addOperation,
+  appendEvent,
+  expireBeyond,
+  groupTimeline,
+  reorderOnly,
+  sameOrder,
+} from "./timeline";
 import type { IHistoryEvent } from "./types";
 
 type Stacks = Record<string, IHistoryEvent[]>;
@@ -16,7 +23,7 @@ function event(
 }
 
 const add = (stacks: Stacks, stack: string, ...events: IHistoryEvent[]) =>
-  events.reduce((current, entry) => addOperation(current, stack, entry), stacks);
+  events.reduce((current, entry) => addOperation(current, stack, entry, 20), stacks);
 const many = (count: number, make: () => IHistoryEvent) => Array.from({ length: count }, make);
 const expired = (events: IHistoryEvent[]) => events.filter((entry) => entry.expired);
 
@@ -40,6 +47,35 @@ describe("addOperation", () => {
     expect(expired(stacks.mods)).toEqual([]);
 
     expect(expired(add(stacks, "plugins", event("plugin-enabled")).mods)).toHaveLength(4);
+  });
+
+  it("counts one change to several mods as the one row History shows", () => {
+    const installed = event("mod-installed");
+    const enabled = many(24, () => event("mod-enabled"));
+    const stacks = add({}, "mods", installed, ...enabled);
+    expect(expired(stacks.mods)).toEqual([]);
+
+    // pushed out, it goes as a whole
+    const next = add(stacks, "plugins", ...many(19, () => event("plugin-enabled")));
+    expect(expired(next.mods).map(({ type }) => type)).toEqual(["mod-installed"]);
+    const later = add(next, "plugins", event("plugin-enabled"));
+    expect(expired(later.mods)).toHaveLength(25);
+  });
+
+  it("keeps as many as the limit says, and lowering it expires the rest at once", () => {
+    const stacks = many(50, () => event("plugin-enabled")).reduce(
+      (current: Stacks, entry) => addOperation(current, "plugins", entry, 50),
+      {},
+    );
+    expect(expired(stacks.plugins)).toEqual([]);
+
+    const lowered = expireBeyond(stacks, 20);
+    expect(expired(lowered.plugins)).toEqual(
+      stacks.plugins.slice(0, 30).map((entry) => ({ ...entry, expired: true })),
+    );
+    expect(expired(stacks.plugins)).toEqual([]);
+    // raising it again brings nothing back
+    expect(expired(expireBeyond(lowered, 100).plugins)).toHaveLength(30);
   });
 
   it("does not spend slots on notes", () => {

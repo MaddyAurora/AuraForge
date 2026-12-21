@@ -5,7 +5,6 @@ import type { INotification } from "../../types/INotification";
 import { UserCanceled } from "../../util/CustomErrors";
 import modName from "../mod_management/util/modName";
 import type { RecoveryBatch, RecoveryProgress } from "./recoveryStore";
-import { MAX_OPERATIONS } from "./timeline";
 
 export const PROGRESS_NOTIFICATION = "auraforge-recovery-progress";
 
@@ -61,14 +60,10 @@ export function offerDeploy(api: IExtensionApi, count: number) {
 }
 
 /**
- * Tells the user which backups were deleted, by default because their removal left History's
- * recent changes.
+ * Tells the user which backups were deleted, and why.
  * Without it a large backup would vanish unseen after a run of unrelated changes.
  */
-export function expiredNotice(
-  batches: RecoveryBatch[],
-  reason = `History keeps backups for its last ${MAX_OPERATIONS} changes.`,
-): INotification {
+export function expiredNotice(batches: RecoveryBatch[], reason: string): INotification {
   const mods = batches.flatMap((batch) => batch.items.map((item) => item.mod));
   const bytes = batches.reduce(
     (sum, batch) => sum + batch.items.reduce((total, item) => total + item.bytes, 0),

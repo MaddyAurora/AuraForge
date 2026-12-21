@@ -10,6 +10,9 @@ export const addHistoryEvent = safeCreateAction(
   }),
 );
 
+/** Sets how many changes stay reversible; older ones expire at once. */
+export const setHistoryLimit = safeCreateAction("HISTORY_SET_LIMIT", (limit: number) => limit);
+
 export const setHistoryEvent = safeCreateAction(
   "HISTORY_SET_EVENT",
   (stack: string, event: IHistoryEvent) => ({ stack, event }),

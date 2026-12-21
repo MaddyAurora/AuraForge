@@ -11,6 +11,7 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
 import { DEPLOY_NOTES, groupEntries, HistoryRows } from "./HistoryGroup";
+import { historyLimit } from "./historyLimit";
 import RecoveryPanel from "./RecoveryPanel";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import { useRecovery } from "./useRecovery";
@@ -24,6 +25,7 @@ export default function HistoryPage(props: {
   onError: (error: Error, stack: string, event: IHistoryEvent) => void;
 }) {
   const events = useSelector((state: IState) => state.persistent.history.historyStacks);
+  const limit = useSelector(historyLimit);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("all");
   const [count, setCount] = useState(50);
@@ -78,7 +80,7 @@ export default function HistoryPage(props: {
       scrollable={false}
       data-testid="auraforge-history"
     >
-      <PageHeader isFullWidth subtitle="Undo any of your last 20 changes." title="History">
+      <PageHeader isFullWidth subtitle={`Undo any of your last ${limit} changes.`} title="History">
         <Search
           label="Search history"
           placeholder="Search history"

@@ -182,6 +182,15 @@ describe("retention", () => {
     expect(records.map((record) => record.id)).toContain(unfinished.id);
   });
 
+  it("keeps as many completed backups as it's told", async () => {
+    await install("First", { "a.txt": "a" });
+    for (let i = 0; i < 3; i++) {
+      await store.finish(root, (await backup([mod("First")])).id, true, 2);
+    }
+
+    expect((await store.listRecovery(root)).records).toHaveLength(2);
+  });
+
   it("drops the oldest beyond the size limit but always keeps the newest", async () => {
     await install("First", { "a.txt": "a" });
     const huge = async () => {

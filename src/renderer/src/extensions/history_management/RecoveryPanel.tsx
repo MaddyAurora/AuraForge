@@ -1,12 +1,14 @@
 import React from "react";
+import { useSelector } from "react-redux";
 
 import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
 
+import { setOpenMainPage, setSettingsPage } from "../../actions/session";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
-import { clearRecovery, interrupted, MAX_BACKUP_BYTES, MAX_BACKUPS } from "./recoveryStore";
-import { MAX_OPERATIONS } from "./timeline";
+import { historyLimit } from "./historyLimit";
+import { clearRecovery, interrupted, MAX_BACKUP_BYTES } from "./recoveryStore";
 import { size, useRecovery } from "./useRecovery";
 
 /**
@@ -14,6 +16,7 @@ import { size, useRecovery } from "./useRecovery";
  * also sit on their History rows; this keeps them reachable for every backup in the cache.
  */
 export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
+  const limit = useSelector(historyLimit);
   const recovery = useRecovery(api);
   const { root, records, damaged, pending, setPending, working, message, run } = recovery;
   const bytes = records.flatMap((record) => record.items).reduce((sum, i) => sum + i.bytes, 0);
@@ -49,10 +52,10 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
         </span>
       </summary>
       <p className="my-3">
-        A backup is kept while its removal is one of History&apos;s last {MAX_OPERATIONS} changes.
-        Enabling, disabling, installing and deploying count as changes. At most {MAX_BACKUPS}{" "}
-        backups and {size(MAX_BACKUP_BYTES)} are kept; older ones are deleted first, and you are
-        notified. Interrupted ones stay until you restore or delete them.
+        A backup is kept while its removal is one of History&apos;s last {limit} changes. Enabling,
+        disabling, installing and deploying count as changes. At most {limit} backups and{" "}
+        {size(MAX_BACKUP_BYTES)} are kept; older ones are deleted first, and you are notified.
+        Interrupted ones stay until you restore or delete them.
       </p>
       {unfinished.size > 0 && (
         <p
@@ -97,6 +100,20 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
           onClick={() => setPending("clear")}
         >
           Clear cache
+        </Button>
+        <Button
+          appearance="moderate"
+          brand="neutral"
+          data-testid="history-change-limit"
+          leftIcon="settings"
+          size="sm"
+          onClick={() => {
+            // "show-main-page" would lead to the settings of the current game
+            api.store.dispatch(setOpenMainPage("application_settings", false));
+            api.store.dispatch(setSettingsPage("Mods"));
+          }}
+        >
+          Change the limit
         </Button>
       </div>
       {(pending === "clear" || working === "clear") && (

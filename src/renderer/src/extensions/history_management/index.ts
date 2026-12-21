@@ -12,10 +12,12 @@ import { activeGameId } from "../../util/selectors";
 import { batchDispatch } from "../../util/util";
 import { addHistoryEvent, markHistoryReverted, setHistoryEvent, showHistory } from "./actions";
 import HistoryDialog from "./HistoryDialog";
+import { historyLimit } from "./historyLimit";
 import HistoryPage from "./HistoryPage";
+import HistorySettings from "./HistorySettings";
 import { expiredNotice } from "./progressNotice";
 import { expireBackups, interrupted, listRecovery, tidyRecovery } from "./recoveryStore";
-import { persistentReducer, sessionReducer } from "./reducers";
+import { persistentReducer, sessionReducer, settingsReducer } from "./reducers";
 import StoragePage from "./StoragePage";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 
@@ -53,7 +55,7 @@ function makeAddToHistory(api: IExtensionApi) {
           id: shortid(),
           timestamp: Date.now(),
         },
-        stacks[stack].size,
+        stack === "mods" || stack === "plugins" ? historyLimit(api.getState()) : stacks[stack].size,
       ),
     );
     debouncer.schedule();
@@ -95,6 +97,8 @@ export async function reportInterrupted(api: IExtensionApi, root: string) {
 function init(context: IExtensionContext): boolean {
   context.registerReducer(["persistent", "history"], persistentReducer);
   context.registerReducer(["session", "history"], sessionReducer);
+  context.registerReducer(["settings", "history"], settingsReducer);
+  context.registerSettings("Mods", HistorySettings, undefined, undefined, 80);
 
   context.once(() => {
     const root = path.join(getVortexPath("userData"), "Recovery");
@@ -116,7 +120,13 @@ function init(context: IExtensionContext): boolean {
         if (!expired.length) return;
         void expireBackups(root, expired)
           .then((removed) => {
-            if (removed.length > 0) context.api.sendNotification?.(expiredNotice(removed));
+            if (removed.length > 0)
+              context.api.sendNotification?.(
+                expiredNotice(
+                  removed,
+                  `History keeps backups for its last ${historyLimit(context.api.getState())} changes.`,
+                ),
+              );
             window.dispatchEvent(new Event("auraforge-recovery"));
           })
           .catch((error) =>

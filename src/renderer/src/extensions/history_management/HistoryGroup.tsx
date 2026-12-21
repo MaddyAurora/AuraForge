@@ -9,7 +9,7 @@ import modName from "../mod_management/util/modName";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
 import { HistoryItem } from "./HistoryItem";
 import { HistoryRow } from "./HistoryRow";
-import { groupTimeline, type HistoryGroup as Group, MAX_OPERATIONS } from "./timeline";
+import { groupTimeline, type HistoryGroup as Group } from "./timeline";
 import type { IHistoryEvent, IHistoryStack } from "./types";
 import type { IRecovery } from "./useRecovery";
 
@@ -191,7 +191,7 @@ export function BatchGroup(props: {
     action = (
       <span className="text-sm text-neutral-subdued" data-testid="history-batch-reason">
         {group.events.some((event) => event.expired)
-          ? `Expired: older than the last ${MAX_OPERATIONS} changes`
+          ? "Expired: past History's limit"
           : "Can't undo: changed since"}
       </span>
     );

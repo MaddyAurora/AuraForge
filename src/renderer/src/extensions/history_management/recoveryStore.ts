@@ -6,6 +6,7 @@ import * as path from "path";
 import type { VortexGameId } from "@vortex/shared";
 
 import type { IMod } from "../mod_management/types/IMod";
+import { DEFAULT_HISTORY_LIMIT } from "./historyLimit";
 
 type Entry = { mod: IMod; enabledIn: string[]; digest: string; bytes: number };
 export interface RecoveryBatch {
@@ -52,8 +53,7 @@ export interface RestoreResult {
 type Validate = (batch: RecoveryBatch, item: Entry) => void;
 type Register = (item: Entry) => void;
 
-// Completed backups are dropped oldest first beyond either limit. The newest is always kept.
-export const MAX_BACKUPS = 20;
+// Completed backups are dropped oldest first beyond this and a count. The newest is always kept.
 export const MAX_BACKUP_BYTES = 20 * 1024 ** 3;
 // Space left alone on the drive, so a backup can never be what fills it.
 export const FREE_SPACE_RESERVE = 1024 ** 3;
@@ -418,7 +418,12 @@ async function discard(root: string, id: string) {
 }
 
 /** Marks a backup done, then deletes the oldest past the limits and returns those. */
-export function finish(root: string, id: string, success: boolean) {
+export function finish(
+  root: string,
+  id: string,
+  success: boolean,
+  maxBackups = DEFAULT_HISTORY_LIMIT,
+) {
   return exclusive(async () => {
     const dropped: RecoveryBatch[] = [];
     try {
@@ -434,7 +439,7 @@ export function finish(root: string, id: string, success: boolean) {
     let bytes = 0;
     for (const [index, old] of completed.entries()) {
       bytes += old.items.reduce((sum, item) => sum + item.bytes, 0);
-      if (index > 0 && (index >= MAX_BACKUPS || bytes > MAX_BACKUP_BYTES) && !pinned.has(old.id)) {
+      if (index > 0 && (index >= maxBackups || bytes > MAX_BACKUP_BYTES) && !pinned.has(old.id)) {
         await discard(root, old.id);
         dropped.push(old);
       }

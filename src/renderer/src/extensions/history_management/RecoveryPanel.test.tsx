@@ -12,6 +12,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const userData = vi.hoisted(() => ({ path: "" }));
 vi.mock("../../util/getVortexPath", () => ({ default: vi.fn(() => userData.path) }));
 
+import { setOpenMainPage, setSettingsPage } from "../../actions/session";
 import { makeApiHarness, makeMod, makeProfile } from "../../test-utils/builders";
 import type { IApiHarness } from "../../test-utils/harnessTypes";
 import { makeTempDir } from "../../test-utils/tempDir";
@@ -186,4 +187,14 @@ it("restores a whole removal at once, showing progress and offering to deploy", 
   expect(restored?.title).toBe("2 mods restored");
   restored?.actions?.[0].action(() => undefined);
   expect(deploys).toHaveBeenCalledTimes(1);
+});
+
+it("leads to the limit on the settings page shared by all games", async () => {
+  const user = renderPanel();
+  const dispatch = vi.spyOn(harness.api.store, "dispatch");
+
+  await user.click(await screen.findByTestId("history-change-limit"));
+
+  expect(dispatch).toHaveBeenCalledWith(setOpenMainPage("application_settings", false));
+  expect(dispatch).toHaveBeenCalledWith(setSettingsPage("Mods"));
 });

@@ -1,13 +1,26 @@
 import { actionsToReducerSpec } from "../../reducers/builder";
-import { addHistoryEvent, markHistoryReverted, setHistoryEvent, showHistory } from "./actions";
-import { appendEvent, addOperation } from "./timeline";
+import {
+  addHistoryEvent,
+  markHistoryReverted,
+  setHistoryEvent,
+  setHistoryLimit,
+  showHistory,
+} from "./actions";
+import { DEFAULT_HISTORY_LIMIT, type ISettingsHistory } from "./historyLimit";
+import { appendEvent, addOperation, expireBeyond } from "./timeline";
 import type { IHistoryEvent } from "./types";
 
 export interface IHistoryPersistent {
   historyStacks: { [key: string]: IHistoryEvent[] };
 }
 
-const persistentActions = { addHistoryEvent, setHistoryEvent, markHistoryReverted };
+const persistentActions = {
+  addHistoryEvent,
+  setHistoryEvent,
+  markHistoryReverted,
+  setHistoryLimit,
+};
+const settingsActions = { setHistoryLimit };
 const sessionActions = { showHistory };
 
 const persistentReducer = actionsToReducerSpec<IHistoryPersistent, typeof persistentActions>(
@@ -20,11 +33,15 @@ const persistentReducer = actionsToReducerSpec<IHistoryPersistent, typeof persis
       const { stack, event, limit } = payload;
       const entries = state.historyStacks?.[stack] ?? [];
       if (stack === "mods" || stack === "plugins") {
-        return { ...state, historyStacks: addOperation(state.historyStacks, stack, event) };
+        return { ...state, historyStacks: addOperation(state.historyStacks, stack, event, limit) };
       }
       const next = appendEvent(entries, event, limit);
       return { ...state, historyStacks: { ...state.historyStacks, [stack]: next } };
     },
+    setHistoryLimit: (state, limit) => ({
+      ...state,
+      historyStacks: expireBeyond(state.historyStacks, limit),
+    }),
     setHistoryEvent: (state, payload) => {
       const { stack, event } = payload;
       const events = state.historyStacks[stack].slice();
@@ -44,6 +61,12 @@ const persistentReducer = actionsToReducerSpec<IHistoryPersistent, typeof persis
   },
 );
 
+const settingsReducer = actionsToReducerSpec<ISettingsHistory, typeof settingsActions>(
+  { limit: DEFAULT_HISTORY_LIMIT },
+  settingsActions,
+  { setHistoryLimit: (state, limit) => ({ ...state, limit }) },
+);
+
 export interface IHistoryState {
   stackToShow: string;
 }
@@ -58,4 +81,4 @@ const sessionReducer = actionsToReducerSpec<IHistoryState, typeof sessionActions
   },
 );
 
-export { persistentReducer, sessionReducer };
+export { persistentReducer, sessionReducer, settingsReducer };

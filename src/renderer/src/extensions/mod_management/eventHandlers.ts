@@ -37,6 +37,7 @@ import type { IDownload } from "../download_management/types/IDownload";
 import getDownloadGames from "../download_management/util/getDownloadGames";
 import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
+import { historyLimit } from "../history_management/historyLimit";
 import { expiredNotice, progressNotice } from "../history_management/progressNotice";
 import {
   abandon,
@@ -44,7 +45,6 @@ import {
   finish,
   linkOperation,
   MAX_BACKUP_BYTES,
-  MAX_BACKUPS,
   unlinkOperation,
   verifyRemoval,
   type RecoveryBatch,
@@ -762,12 +762,13 @@ const undeployQueue = makeQueue<void>();
 
 /** Completes a backup and tells the user about older ones the cache limits made it delete. */
 async function finishBackup(api: IExtensionApi, root: string, id: string, success: boolean) {
-  const dropped = await finish(root, id, success);
+  const limit = historyLimit(api.getState());
+  const dropped = await finish(root, id, success, limit);
   if (dropped.length > 0) {
     api.sendNotification?.(
       expiredNotice(
         dropped,
-        `At most ${MAX_BACKUPS} backups and ${MAX_BACKUP_BYTES / 1024 ** 3} GiB are kept.`,
+        `At most ${limit} backups and ${MAX_BACKUP_BYTES / 1024 ** 3} GiB are kept.`,
       ),
     );
   }
