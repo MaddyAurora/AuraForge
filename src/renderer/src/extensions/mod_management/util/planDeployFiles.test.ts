@@ -28,6 +28,7 @@ import type { IMod } from "../types/IMod";
 import { getManifest } from "./activationStore";
 import BlacklistSet, { fileOverrideEntries } from "./BlacklistSet";
 import { registerDeploymentMethod } from "./deploymentMethods";
+import { findOutsideChanges, withoutKept } from "./outsideChanges";
 import { PlanAbandoned, planDeployFiles } from "./planDeployFiles";
 
 const method = makeRealDeploymentMethod(makeApiHarness().api, hardlinkInit);
@@ -208,6 +209,40 @@ describe("planDeployFiles", () => {
     await rename(staged("a"), staged("elsewhere"));
 
     expect(kinds((await plan()).changes)).toEqual({ "a.txt": "remove a" });
+  });
+
+  it("finds what was changed outside, and leaves kept files out of the list", async () => {
+    await stage("a", ["edited.txt", "deleted.txt", "lost.txt", "same.txt"]);
+    setMods(["a"]);
+    await deploy();
+    await rm(inGame("edited.txt"));
+    await writeFile(inGame("edited.txt"), "edited");
+    await utimes(inGame("edited.txt"), new Date(2100, 1), new Date(2100, 1));
+    await rm(inGame("deleted.txt"));
+    await rm(staged("a", "lost.txt"));
+    const before = await listing();
+
+    const outside = await findOutsideChanges(game.api, game.profileId, new Set());
+
+    expect(await listing()).toEqual(before);
+    expect(
+      outside
+        .map(({ entry, mod, path: shown }) =>
+          [path.basename(shown), mod, entry.type, entry.action].join(" "),
+        )
+        .toSorted(),
+    ).toEqual([
+      "deleted.txt a deleted restore",
+      "edited.txt a refchange import",
+      "lost.txt a srcdeleted import",
+    ]);
+
+    const files = await plan();
+    expect(kinds(files.changes)).toEqual({ "lost.txt": "remove a" });
+    expect(withoutKept(files, outside, () => true).changes).toEqual([]);
+    // the mod is switched off, so the file goes from the game folder all the same
+    expect(withoutKept(files, outside, () => false).changes).toHaveLength(1);
+    expect(await findOutsideChanges(game.api, game.profileId, new Set(["a"]))).toEqual([]);
   });
 
   it("stops once nobody waits for it", async () => {

@@ -1025,6 +1025,11 @@ class InstallManager {
     return result;
   }
 
+  /** What consumeRecentChanges would return, kept for the deployment that consumes it. */
+  public peekRecentChanges(): Set<string> {
+    return new Set(this.mRecentChangedPaths);
+  }
+
   /**
    * Fail the member installs of a stalled collection. The underlying work can't be cancelled, so
    * each install is marked abandoned and its listeners are told: the caller gets the failure and

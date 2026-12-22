@@ -553,6 +553,7 @@ abstract class LinkingActivator implements IDeploymentMethod {
                 filePath: fileEntry.relPath,
                 source: fileEntry.source,
                 target: fileEntry.target,
+                destTime,
                 changeType: "srcdeleted",
               });
             } else if (destDeleted && !sourceDeleted) {
@@ -560,6 +561,7 @@ abstract class LinkingActivator implements IDeploymentMethod {
                 filePath: fileEntry.relPath,
                 source: fileEntry.source,
                 target: fileEntry.target,
+                sourceTime,
                 changeType: "deleted",
               });
             } else if (!sourceDeleted && !destDeleted && !isLink) {

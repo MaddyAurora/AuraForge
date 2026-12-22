@@ -116,6 +116,7 @@ import type {
   IUnavailableReason,
 } from "./types/IDeploymentMethod";
 import type { IDeployOptions } from "./types/IDeployOptions";
+import type { IFileEntry } from "./types/IFileEntry";
 import type { IInstallOptions } from "./types/IInstallOptions";
 import type { IMod, IModReference } from "./types/IMod";
 import type { InstallFunc } from "./types/InstallFunc";
@@ -166,6 +167,7 @@ import { MOD_ORDER_PAGE } from "./util/mod_order/modOrder";
 import ModHistory from "./util/ModHistory";
 import renderModName from "./util/modName";
 import { getModSources, registerModSource } from "./util/modSource";
+import { findOutsideChanges } from "./util/outsideChanges";
 import { registerLockfileContribution, registerResolveLockFile } from "./util/resolveLockFile";
 import { doSortMods } from "./util/sort";
 import { setResolvedCB } from "./util/testModReference";
@@ -679,15 +681,22 @@ function genUpdateModDeployment(installManager: InstallManager) {
     if (deployOptions?.review !== true) {
       await ready();
     }
+    let decided: IFileEntry[] = [];
     const accepted = await passDeployGate(
       api,
       profile.id,
       { ...deployOptions, manual },
       progressCB,
-      ready,
+      {
+        ready,
+        findOutside: () => findOutsideChanges(api, profile.id, installManager.peekRecentChanges()),
+        onDecided: (entries) => {
+          decided = entries;
+        },
+      },
     );
     // starts from the state as it is now, as the problems may have been fixed meanwhile
-    return deploy(api, manual, profileId, progressCB, deployOptions, accepted);
+    return deploy(api, manual, profileId, progressCB, deployOptions, accepted, decided);
   };
 }
 
@@ -699,6 +708,7 @@ function genDeploy(installManager: InstallManager) {
     progressCB?: (text: string, percent: number) => void,
     deployOptions?: IDeployOptions,
     accepted: IDeployProblem[] = [],
+    decided: IFileEntry[] = [],
   ): Promise<void> => {
     // AuraForge: a deploy that didn't happen must not read as one that did, or Play starts the
     // game with the old files. The reason is on screen already, so it's a plain cancellation. A
@@ -901,6 +911,7 @@ function genDeploy(installManager: InstallManager) {
                 modPaths,
                 lastDeployment,
                 recentChanges,
+                decided,
               );
 
               progress(t("Checking for mod incompatibilities"), 25);

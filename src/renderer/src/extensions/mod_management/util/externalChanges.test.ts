@@ -1,4 +1,4 @@
-import { existsSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import * as path from "node:path";
 
 import {
@@ -264,6 +264,44 @@ describe("dealWithExternalChanges", () => {
     await h.dealWithExternalChanges(new Set());
 
     expect(checked).toEqual([[h.gameId, { [MOD_A]: ["plugin.esp"] }]]);
+  });
+
+  test("does what was decided before, without asking", async ({ makeExternalChanges }) => {
+    const kept = makeFileChange({ source: MOD_A_FOLDER, filePath: "kept.esp" });
+    const reverted = makeFileChange({ source: MOD_A_FOLDER, filePath: "reverted.esp" });
+    const h = await makeExternalChanges([kept, reverted]);
+    for (const { filePath } of [kept, reverted]) {
+      await h.stageFile(MOD_A_FOLDER, filePath);
+      await h.deployFile(filePath);
+    }
+    const staged = (file: string) => path.join(h.stagingPath, MOD_A_FOLDER, file);
+    writeFileSync(path.join(h.gameDir, "kept.esp"), "edited");
+
+    await h.dealWithExternalChanges(new Set(), undefined, [
+      { ...changeToEntry("", kept, new Set()), action: "import" },
+      { ...changeToEntry("", reverted, new Set()), action: "drop" },
+    ]);
+
+    expect(h.dialogs).toHaveLength(0);
+    expect(readFileSync(staged("kept.esp"), "utf8")).toBe("edited");
+    expect(existsSync(staged("reverted.esp"))).toBe(true);
+    expect(existsSync(path.join(h.gameDir, "reverted.esp"))).toBe(false);
+  });
+
+  test("still asks about a file that changed again after the decision", async ({
+    makeExternalChanges,
+  }) => {
+    const change = makeFileChange({ source: MOD_A_FOLDER, destTime: new Date(1000) });
+    const h = await makeExternalChanges([{ ...change, destTime: new Date(2000) }]);
+    await h.stageFile(MOD_A_FOLDER, change.filePath);
+    await h.deployFile(change.filePath);
+
+    await h.dealWithExternalChanges(new Set(), undefined, [
+      { ...changeToEntry("", change, new Set()), action: "drop" },
+    ]);
+
+    expect(h.dialogs).toHaveLength(1);
+    expect(h.dialogs[0][0].action).toBe("newest");
   });
 
   test("auto-resolves __merged changes regardless of recentChanges", async ({

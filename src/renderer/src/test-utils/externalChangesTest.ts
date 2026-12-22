@@ -31,6 +31,8 @@ export interface IExternalChangesHarness extends IGameHarness {
   dealWithExternalChanges: (
     recentChanges: Set<string> | undefined,
     lastDeployment?: IDeployedFile[],
+    // changes answered for before the deployment started
+    decided?: IFileEntry[],
   ) => Promise<IDeployedFile[][]>;
 }
 
@@ -86,7 +88,7 @@ async function makeExternalChangesHarness(
     dialogs,
     stageFile: (modFolder, relPath) => writeInto(path.join(stagingDir, modFolder), relPath),
     deployFile: (relPath, target) => writeInto(deployedFilePath(gameDir, target, ""), relPath),
-    dealWithExternalChanges: (recentChanges, lastDeployment = []) =>
+    dealWithExternalChanges: (recentChanges, lastDeployment = [], decided = undefined) =>
       dealWithExternalChanges(
         harness.api,
         activator,
@@ -95,6 +97,7 @@ async function makeExternalChangesHarness(
         { "": gameDir },
         { "": lastDeployment },
         recentChanges,
+        decided,
       ),
   };
 }

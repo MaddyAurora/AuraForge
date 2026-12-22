@@ -27,7 +27,7 @@ interface INaming {
 }
 
 /** A titled list that starts short. */
-const ShortList = <T,>({
+export const ShortList = <T,>({
   entries,
   render,
   title,

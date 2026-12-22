@@ -19,6 +19,7 @@ import type { IMod } from "../../types/IMod";
 import {
   blockedDeploy,
   cancelBlockedDeploy,
+  chooseOutside,
   type IBlockedDeploy,
   recheckBlockedDeploy,
   releaseBlockedDeploy,
@@ -27,7 +28,10 @@ import {
 import { isAcceptable } from "../../util/deploy_problems/deployProblems";
 import { describeProblems } from "../../util/deploy_problems/describeProblems";
 import { getSelectedActivator } from "../../util/deploymentMethods";
+import modName from "../../util/modName";
+import { withoutKept } from "../../util/outsideChanges";
 import { DeployPreview } from "../deploy_button/DeployPreview";
+import { OutsideChanges } from "../deploy_button/OutsideChanges";
 import { useDeployFiles, useDeployPlan } from "../deploy_button/useDeployPlan.hook";
 import { DeployProblemCard, type IFix } from "./DeployProblemCard";
 
@@ -95,7 +99,7 @@ const useDescription = (request: IBlockedDeploy, gameId: VortexGameId, wanted: b
 const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   const { t } = useTranslation("mod_management");
   const { api } = useMainContext();
-  const { problems, checking, grew, profileId, review, wanted } = request;
+  const { problems, checking, grew, profileId, review, wanted, outside, outsideError } = request;
   const profile = useSelector((state: IState) => state.persistent.profiles[profileId]);
   const gameId = VortexGameId(profile?.gameId ?? "");
   // anything else asking has the floor, or it would wait unseen under this window
@@ -114,7 +118,16 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   const description = useDescription(request, gameId, describing);
 
   const { mods, plan, error: planError } = useDeployPlan(profileId);
-  const { files, error: filesError } = useDeployFiles(profileId);
+  const { files: planned, error: filesError } = useDeployFiles(profileId);
+  const modState = profile?.modState;
+  const files = useMemo(
+    () =>
+      planned === undefined
+        ? undefined
+        : withoutKept(planned, outside ?? [], (id) => modState?.[id]?.enabled === true),
+    [modState, outside, planned],
+  );
+  const outsideCount = outside?.length ?? 0;
   const needToDeploy = useSelector(
     (state: IState) => state.persistent.deployment?.needToDeploy?.[gameId] === true,
   );
@@ -123,7 +136,7 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   );
   const method = useSelector((state: IState) => getSelectedActivator(state, gameId)?.name);
   // files can change with nothing marked as pending, such as ones edited in the mods folder
-  const pending = needToDeploy || isPurged || (files?.changes.length ?? 0) > 0;
+  const pending = needToDeploy || isPurged || (files?.changes.length ?? 0) > 0 || outsideCount > 0;
 
   const working = busy !== undefined || checking;
 
@@ -406,19 +419,50 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
 
               {problemList}
 
+              {review && outsideCount > 0 && (
+                <OutsideChanges
+                  changes={outside ?? []}
+                  disabled={working || wanted}
+                  nameOf={(id) => (mods[id] ? (modName(mods[id]) ?? id) : id)}
+                  onChoose={chooseOutside}
+                />
+              )}
+
+              {review && !!outsideError && (
+                <Typography appearance="subdued" typographyType="body-sm">
+                  {t("modsTable::deploy::outside::failed", { replace: { error: outsideError } })}
+                </Typography>
+              )}
+
               <DeployPreview
                 error={planError}
                 files={files}
                 filesError={filesError}
+                hasOutside={outsideCount > 0}
                 mods={mods}
                 pending={pending}
                 plan={plan}
               />
 
               <Typography appearance="weak" typographyType="body-sm">
-                {t("modsTable::deploy::effect")} {t("modsTable::deploy::files::extensions")}
+                {t(
+                  outsideCount > 0
+                    ? "modsTable::deploy::outside::effect"
+                    : "modsTable::deploy::effect",
+                )}{" "}
+                {t("modsTable::deploy::files::extensions")}
               </Typography>
             </div>
+
+            {outsideCount > 0 && (
+              <Typography
+                appearance="subdued"
+                data-testid="deploy-outside-note"
+                typographyType="body-sm"
+              >
+                {t("modsTable::deploy::outside::note", { count: outsideCount })}
+              </Typography>
+            )}
 
             {/* outside what scrolls, so it's read before "Deploy anyway" is pressed */}
             {!clear && !mustFix && (

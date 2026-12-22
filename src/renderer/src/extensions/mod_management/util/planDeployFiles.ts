@@ -19,6 +19,7 @@ import type { IResolvedMerger } from "../types/IResolvedMerger";
 import { getManifest } from "./activationStore";
 import BlacklistSet, { fileOverrideEntries } from "./BlacklistSet";
 import { genSubDirFunc } from "./deploy";
+import { deployedFilePath } from "./deployedFilePath";
 import { getCurrentActivator } from "./deploymentMethods";
 import { doSortMods } from "./sort";
 import { addStagedFiles, diffDeployments } from "./stagedFiles";
@@ -54,6 +55,18 @@ export interface IDeployFiles {
 
 /** Thrown when nobody waits for the answer any more. */
 export class PlanAbandoned extends Error {}
+
+/** A deployed file's path within the game's folder, or in full for one that's elsewhere. */
+export const shownPath = (
+  gamePath: string,
+  basePath: string,
+  relPath: string,
+  target: string | undefined,
+): string => {
+  const full = deployedFilePath(basePath, target, relPath);
+  const relative = path.relative(gamePath, full);
+  return relative.startsWith("..") || path.isAbsolute(relative) ? full : relative;
+};
 
 const toDeployment = (
   files: IDeployedFile[],
@@ -249,11 +262,8 @@ export async function planDeployFiles(
       staged,
       lastFiles,
     );
-    const shown = (file: Pick<IDeployedFile, "relPath" | "target">) => {
-      const full = path.join(basePath, file.target || "", file.relPath);
-      const relative = path.relative(gamePath, full);
-      return relative.startsWith("..") || path.isAbsolute(relative) ? full : relative;
-    };
+    const shown = (file: Pick<IDeployedFile, "relPath" | "target">) =>
+      shownPath(gamePath, basePath, file.relPath, file.target);
     const mergedDir = subDir(null);
     for (const relPath of merged) {
       const key = normalize(path.join(mergedDir, relPath));

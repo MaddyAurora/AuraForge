@@ -9,10 +9,12 @@ import { sessionReducer } from "@/reducers/session";
 
 import { makeApiHarness, makeMod, makeProfile } from "../../../../test-utils/builders";
 import type { IApiHarness } from "../../../../test-utils/harnessTypes";
+import type { FileAction, IFileEntry } from "../../types/IFileEntry";
 import type { IModRule } from "../../types/IMod";
 import {
   blockedDeploy,
   cancelBlockedDeploy,
+  type IReviewSteps,
   passDeployGate,
 } from "../../util/deploy_problems/deployGate";
 import type { IDeployProblem } from "../../util/deploy_problems/deployProblems";
@@ -48,9 +50,9 @@ const conflict: IDeployProblem = {
 let harness: IApiHarness;
 let gate: Promise<unknown>;
 
-const open = async (problems: IDeployProblem[], review = false) => {
+const open = async (problems: IDeployProblem[], review = false, steps: IReviewSteps = {}) => {
   mocks.problems = problems;
-  gate = passDeployGate(harness.api, PROFILE, { manual: true, review }).catch(
+  gate = passDeployGate(harness.api, PROFILE, { manual: true, review }, undefined, steps).catch(
     (err: unknown) => err,
   );
   render(
@@ -118,6 +120,46 @@ describe("DeployProblemsDialog", () => {
     await userEvent.click(screen.getByTestId("deploy-problems-deploy"));
 
     await expect(gate).resolves.toEqual([]);
+  });
+
+  it("hands over what to do with files changed outside the app", async () => {
+    const onDecided = vi.fn();
+    const change = (filePath: string, type: "refchange" | "deleted", action: FileAction) => ({
+      path: filePath,
+      mod: "a",
+      entry: {
+        filePath,
+        type,
+        action,
+        source: "a",
+        modTypeId: "",
+        sourceModified: new Date(1),
+        destModified: new Date(2),
+      },
+    });
+    await open([], true, {
+      onDecided,
+      findOutside: () =>
+        Promise.resolve([
+          change("one.txt", "refchange", "import"),
+          change("two.txt", "refchange", "import"),
+          change("three.txt", "deleted", "restore"),
+        ]),
+    });
+    expect(await screen.findByTestId("deploy-outside-note")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByTestId("deploy-outside-choice")[0]).toBeEnabled());
+
+    await userEvent.click(screen.getByTestId("deploy-outside-refchange-all-drop"));
+    await userEvent.selectOptions(screen.getAllByTestId("deploy-outside-choice")[0], "import");
+    await userEvent.click(screen.getByTestId("deploy-problems-deploy"));
+
+    await gate;
+    const [entries] = onDecided.mock.calls[0] as [IFileEntry[]];
+    expect(entries.map(({ filePath, action }) => [filePath, action])).toEqual([
+      ["one.txt", "import"],
+      ["two.txt", "drop"],
+      ["three.txt", "restore"],
+    ]);
   });
 
   it("doesn't offer to deploy anyway with a problem that must be fixed", async () => {

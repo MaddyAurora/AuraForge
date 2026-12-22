@@ -7,9 +7,12 @@ import { UserCanceled } from "@/util/CustomErrors";
 import { makeApiHarness, makeProfile } from "../../../../test-utils/builders";
 import type { IApiHarness } from "../../../../test-utils/harnessTypes";
 import { deploymentReducer } from "../../reducers/deployment";
+import type { FileAction } from "../../types/IFileEntry";
+import type { IOutsideChange } from "../outsideChanges";
 import {
   blockedDeploy,
   cancelBlockedDeploy,
+  chooseOutside,
   passDeployGate,
   recheckBlockedDeploy,
   releaseBlockedDeploy,
@@ -228,7 +231,7 @@ describe("a review", () => {
   it("goes ahead after the check when Deploy was pressed before it was done", async () => {
     let complete: () => void = () => undefined;
     const ready = () => new Promise<void>((resolve) => (complete = resolve));
-    const gate = passDeployGate(harness.api, profileId, review, undefined, ready);
+    const gate = passDeployGate(harness.api, profileId, review, undefined, { ready });
     await releaseBlockedDeploy(harness.api);
     expect(blockedDeploy()).toMatchObject({ wanted: true, checking: true });
 
@@ -260,5 +263,67 @@ describe("a review", () => {
     await shown();
     cancelBlockedDeploy();
     await expect(automatic).rejects.toBeInstanceOf(UserCanceled);
+  });
+
+  describe("with files changed outside the app", () => {
+    const change = (destModified: number, action: FileAction = "import"): IOutsideChange => ({
+      path: "a.txt",
+      mod: "a",
+      entry: {
+        filePath: "a.txt",
+        source: "a",
+        type: "refchange",
+        action,
+        modTypeId: "",
+        sourceModified: new Date(0),
+        destModified: new Date(destModified),
+      },
+    });
+
+    it("never decides for changes that weren't shown when Deploy was pressed", async () => {
+      const onDecided = vi.fn();
+      let found: (changes: IOutsideChange[]) => void = () => undefined;
+      const gate = passDeployGate(harness.api, profileId, review, undefined, {
+        findOutside: () => new Promise((resolve) => (found = resolve)),
+        onDecided,
+      });
+      await releaseBlockedDeploy(harness.api);
+      found([change(1)]);
+
+      await gate;
+
+      expect(onDecided).toHaveBeenCalledWith([]);
+    });
+
+    it("keeps a choice over a new check, unless the file changed again", async () => {
+      let time = 1;
+      const gate = passDeployGate(harness.api, profileId, review, undefined, {
+        findOutside: () => Promise.resolve([change(time)]),
+      });
+      await vi.waitFor(() => expect(blockedDeploy()?.outside).toHaveLength(1));
+      chooseOutside(() => "drop");
+
+      await recheckBlockedDeploy(harness.api);
+      expect(blockedDeploy()?.outside?.[0].entry.action).toBe("drop");
+
+      time = 2;
+      await recheckBlockedDeploy(harness.api);
+      expect(blockedDeploy()?.outside?.[0].entry.action).toBe("import");
+
+      cancelBlockedDeploy();
+      await expect(gate).rejects.toBeInstanceOf(UserCanceled);
+    });
+
+    it("says why they couldn't be looked for, and still deploys", async () => {
+      const gate = passDeployGate(harness.api, profileId, review, undefined, {
+        findOutside: () => Promise.reject(new Error("locked")),
+      });
+      await vi.waitFor(() => expect(blockedDeploy()?.outsideError).toBe("locked"));
+      await vi.waitFor(() => expect(blockedDeploy()?.checking).toBe(false));
+
+      await releaseBlockedDeploy(harness.api);
+
+      await expect(gate).resolves.toEqual([]);
+    });
   });
 });

@@ -324,6 +324,88 @@ async function existingSourceFolders(
   return new Set(existing.flat());
 }
 
+/**
+ * What happened to the deployed files outside Vortex: the changes to ask about, with the actions the
+ * dialog preselects, and those that are resolved without asking. Only looks.
+ */
+export async function findExternalChanges(
+  api: IExtensionApi,
+  activator: IDeploymentMethod,
+  profileId: VortexProfileId,
+  stagingPath: VortexStagingFolder,
+  modPaths: { [typeId: string]: string },
+  lastDeployment: { [typeId: string]: IDeployedFile[] },
+  recentChanges?: Set<string>,
+): Promise<{ automatic: IFileEntry[]; toAsk: IFileEntry[] }> {
+  const changes = await checkForExternalChanges(
+    api,
+    activator,
+    profileId,
+    stagingPath,
+    modPaths,
+    lastDeployment,
+  );
+  const automatic: IFileEntry[] = [];
+  const userChanges: { [typeId: string]: IFileChange[] } = {};
+  let count = 0;
+  const isInstallingCollection = getCollectionActiveSession(api.getState()) !== undefined;
+  const context = { isInstallingCollection, recentChanges };
+
+  for (const typeId of Object.keys(changes)) {
+    for (const change of changes[typeId]) {
+      if (classifyExternalChange(change, context) === "rest") {
+        (userChanges[typeId] ??= []).push(change);
+        count++;
+      } else {
+        automatic.push(defaultInternalAction(typeId, change));
+      }
+    }
+  }
+  if (count === 0) {
+    return { automatic, toAsk: [] };
+  }
+
+  log("info", "found external changes", { automated: automatic.length, user: count });
+  // Diagnostic: dump the surfaced changes plus the recentChanges set
+  // so update-via-replace false positives can be diagnosed from logs.
+  log("debug", "external changes diagnostic", {
+    isInstallingCollection,
+    recentChanges: Array.from(recentChanges ?? []),
+    surfaced: Object.entries(userChanges).flatMap(([typeId, list]) =>
+      list.map((change) => ({
+        typeId,
+        filePath: change.filePath,
+        source: change.source,
+        changeType: change.changeType,
+      })),
+    ),
+  });
+  const existingFolders = await existingSourceFolders(stagingPath, userChanges);
+  const toAsk = Object.entries(userChanges).flatMap(([typeId, list]) =>
+    list.map((change) => changeToEntry(typeId, change, existingFolders)),
+  );
+  return { automatic, toAsk };
+}
+
+/**
+ * The same for two entries only if they're the same change to the same file: one made since has
+ * another type or time.
+ */
+export const changeKey = (entry: IFileEntry): string =>
+  JSON.stringify([
+    entry.modTypeId,
+    entry.source,
+    entry.target ?? "",
+    entry.filePath,
+    entry.type,
+    entry.sourceModified?.getTime(),
+    entry.destModified?.getTime(),
+  ]);
+
+/**
+ * Asks about files changed outside Vortex and does what's answered. `decided` holds changes that
+ * were answered for before the deployment started; they aren't asked about again.
+ */
 export function dealWithExternalChanges(
   api: IExtensionApi,
   activator: IDeploymentMethod,
@@ -336,57 +418,32 @@ export function dealWithExternalChanges(
   // so we match against installation paths, not mod IDs; these can differ in
   // the update-via-replace flow.
   recentChanges?: Set<string>,
+  decided: IFileEntry[] = [],
 ) {
-  return checkForExternalChanges(api, activator, profileId, stagingPath, modPaths, lastDeployment)
-    .then((changes: { [typeId: string]: IFileChange[] }) => {
-      const automaticActions: IFileEntry[] = [];
-      const userChanges: { [typeId: string]: IFileChange[] } = {};
-      let count = 0;
-      const state = api.store.getState() as IState;
-      const isInstallingCollection = getCollectionActiveSession(state) !== undefined;
-      const context = { isInstallingCollection, recentChanges };
-
-      for (const typeId of Object.keys(changes)) {
-        for (const change of changes[typeId]) {
-          if (classifyExternalChange(change, context) === "rest") {
-            (userChanges[typeId] ??= []).push(change);
-            count++;
-          } else {
-            automaticActions.push(defaultInternalAction(typeId, change));
-          }
+  return findExternalChanges(
+    api,
+    activator,
+    profileId,
+    stagingPath,
+    modPaths,
+    lastDeployment,
+    recentChanges,
+  )
+    .then(async ({ automatic, toAsk }): Promise<IFileEntry[]> => {
+      const decisions = new Map(decided.map((entry) => [changeKey(entry), entry]));
+      const answered: IFileEntry[] = [];
+      const open: IFileEntry[] = [];
+      for (const entry of toAsk) {
+        const decision = decisions.get(changeKey(entry));
+        if (decision === undefined) {
+          open.push(entry);
+        } else {
+          answered.push({ ...entry, action: decision.action });
         }
       }
-
-      if (count > 0) {
-        log("info", "found external changes", {
-          automated: automaticActions.length,
-          user: count,
-        });
-        // Diagnostic: dump the surfaced changes plus the recentChanges set
-        // so update-via-replace false positives can be diagnosed from logs.
-        log("debug", "external changes diagnostic", {
-          isInstallingCollection,
-          recentChanges: Array.from(recentChanges ?? []),
-          surfaced: Object.entries(userChanges).flatMap(([typeId, list]) =>
-            list.map((change) => ({
-              typeId,
-              filePath: change.filePath,
-              source: change.source,
-              changeType: change.changeType,
-            })),
-          ),
-        });
-        return existingSourceFolders(stagingPath, userChanges)
-          .then((existingFolders) => {
-            const entries = Object.entries(userChanges).flatMap(([typeId, list]) =>
-              list.map((change) => changeToEntry(typeId, change, existingFolders)),
-            );
-            return api.store.dispatch(showExternalChanges(entries));
-          })
-          .then((userActions) => [].concat(automaticActions, userActions));
-      } else {
-        return automaticActions;
-      }
+      const userActions: IFileEntry[] =
+        open.length === 0 ? [] : await api.store.dispatch(showExternalChanges(open));
+      return [...automatic, ...answered, ...userActions];
     })
     .then(async (fileActions: IFileEntry[]) => {
       if (fileActions.length === 0) {

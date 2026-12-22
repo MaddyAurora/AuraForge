@@ -100,6 +100,8 @@ interface IDeployPreviewProps {
   filesError?: string;
   /** Changes are waiting to be deployed. */
   pending: boolean;
+  /** Files changed outside the app are listed beside it, so it isn't without effect. */
+  hasOutside?: boolean;
 }
 
 /**
@@ -113,6 +115,7 @@ export const DeployPreview = ({
   files,
   filesError,
   pending,
+  hasOutside = false,
 }: IDeployPreviewProps) => {
   const { t } = useTranslation("mod_management");
   const [query, setQuery] = useState("");
@@ -230,7 +233,7 @@ export const DeployPreview = ({
 
   return (
     <div className="flex flex-col gap-y-4" data-testid="deploy-preview">
-      {(files === undefined ? planSize(plan) === 0 : changes.length === 0) && (
+      {!hasOutside && (files === undefined ? planSize(plan) === 0 : changes.length === 0) && (
         <Typography appearance="subdued" data-testid="deploy-preview-none" typographyType="body-sm">
           {t(pending ? "modsTable::deploy::otherChanges" : "modsTable::deploy::inStep")}
         </Typography>

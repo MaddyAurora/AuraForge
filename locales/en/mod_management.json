@@ -364,6 +364,39 @@
         "idleHint": "Other mods' files win over theirs, the same files are there already, or theirs are missing.",
         "restores": "The file it replaced comes back",
         "showFirst": "Show the first {{shown}}"
+      },
+      "outside": {
+        "refchange": {
+          "title": "Changed in the game folder outside AuraForge ({{files}})",
+          "hint": "Keeping a change writes it over the mod's own copy. Using the mod's file deletes the changed one.",
+          "actions": {
+            "import": "Keep the change",
+            "drop": "Use the mod's file"
+          }
+        },
+        "deleted": {
+          "title": "Deleted from the game folder outside AuraForge ({{files}})",
+          "hint": "Leaving a file deleted takes it out of the mod too.",
+          "actions": {
+            "delete": "Leave it deleted",
+            "restore": "Put it back"
+          }
+        },
+        "srcdeleted": {
+          "title": "Deleted from the mods folder outside AuraForge ({{files}})",
+          "hint": "The file in the game folder is the only copy left. Keeping it puts it back in its mod. Taking it out deletes it for good.",
+          "actions": {
+            "import": "Keep it",
+            "drop": "Take it out"
+          }
+        },
+        "times": "game folder {{game}}, mod {{mod}}",
+        "choose": "What to do with {{file}}",
+        "all": "{{action}} (all)",
+        "failed": "Couldn't look for files changed outside AuraForge: {{error}} The deploy looks again and asks if it finds any.",
+        "note": "{{count}} file was changed outside AuraForge. The version you don't keep is deleted, and Undo can't bring it back.",
+        "note_plural": "{{count}} files were changed outside AuraForge. The versions you don't keep are deleted, and Undo can't bring them back.",
+        "effect": "Deploying changes the game folder, and a mod's folder where its files changed outside AuraForge. Archives stay as they are."
       }
     },
     "revert": {
