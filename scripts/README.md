@@ -76,6 +76,12 @@ Scripts wired into `package.json` can also be called with `pnpm run <name>`.
   mod's details, saving the results beside the fixture. It refuses any path
   outside the fixtures folder and any app not running on the fixture's profile.
 
+## AuraForge updates from Vortex
+
+- `auraforge-upstream.mjs` -- takes over changes from Vortex on a branch of its
+  own and brings them back only after every check. See
+  `docs/auraforge-upstream.md`.
+
 ---
 
 ## TypeScript Editor Support

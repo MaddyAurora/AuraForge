@@ -21,7 +21,7 @@ In this order:
     - Text meets 4.5:1 contrast on the main pages, Windows contrast themes mark what's selected, and longer translated text no longer runs over its neighbours on the pages checked.
     - The Undo bar links to that change in History.
     - It says which mods did and didn't change when only some of a bulk switch works, and undoes only those that did.
-4. **Keep up with Vortex (next).** A safe routine for taking over fixes from upstream.
+4. **Keep up with Vortex (under way).** A safe routine for taking over fixes from upstream: see [how it works](auraforge-upstream.md). Its first real run is not finished.
 5. **Last, in this order:**
     1. Leave `.zip`, `.7z` and `.rar` out of the displayed name of mods installed from an archive file. The mods themselves work.
     2. Nexus Mods Premium: update mods automatically. To decide: which mods update by themselves, and whether an update waits for Deploy. Each update keeps a backup, so Revert update still works.
