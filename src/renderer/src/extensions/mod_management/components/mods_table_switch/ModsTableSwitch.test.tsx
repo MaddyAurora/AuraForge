@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   installMods: vi.fn(),
   removeMods: vi.fn(),
   registeredColumns: [] as unknown[],
+  stuck: [] as string[],
 }));
 
 // The table's analytics send through the api's events; the tests read them off this spy.
@@ -47,6 +48,7 @@ import type { ICategoryDictionary } from "@/extensions/category_management/types
 import { makeMod } from "@/test-utils/builders";
 import { MODS_TABLE_TEST_GAME, makeModsTableStore } from "@/test-utils/modsTableStore";
 
+import { setModEnabled } from "../../../profile_management/actions/profiles";
 import { addMod } from "../../actions/mods";
 import type * as ModProperties from "../../hooks/use_mod_properties/useModProperties.hook";
 import { useModProperties } from "../../hooks/use_mod_properties/useModProperties.hook";
@@ -70,13 +72,21 @@ const renderSwitch = (
   store: Parameters<typeof makeModsTableStore>[0] = {},
 ) => {
   const onSetModsEnabled = vi.fn();
+  const modsStore = makeModsTableStore(store);
+  // switches the mods in the profile, except those a test says can't be
+  const switchThem = (ids: string[], enabled: boolean) => {
+    onSetModsEnabled(ids, enabled);
+    ids
+      .filter((id) => !mocks.stuck.includes(id))
+      .forEach((id) => modsStore.dispatch(setModEnabled("profile", id, enabled)));
+  };
   render(
-    <Provider store={makeModsTableStore(store)}>
+    <Provider store={modsStore}>
       <ModsTableSwitch
         legacy={<div data-testid="legacy-table" />}
         mods={mods}
         rowActions={rowActions}
-        onSetModsEnabled={onSetModsEnabled}
+        onSetModsEnabled={switchThem}
       />
     </Provider>,
   );
@@ -2239,13 +2249,56 @@ describe("ModsTableSwitch", () => {
       );
 
       onSetModsEnabled.mockClear();
-      await userEvent.click(screen.getByTestId("mods-bulk-undo-button"));
+      await userEvent.click(await screen.findByTestId("mods-bulk-undo-button"));
 
       await waitFor(() => {
         expect(onSetModsEnabled).toHaveBeenCalledWith(["a", "b"], false);
         expect(onSetModsEnabled).toHaveBeenLastCalledWith(["c"], true);
       });
       expect(screen.queryByTestId("mods-bulk-undo")).toBeNull();
+    });
+
+    it("names the mods a bulk switch left as they were, and undoes only the others", async () => {
+      mocks.stuck = ["b"];
+      const onSetModsEnabled = renderSwitch({
+        a: mod("a", "Alpha", false),
+        b: mod("b", "Beta", false),
+        c: mod("c", "Gamma", false),
+      });
+
+      await selectWithCtrl("Alpha", "Beta", "Gamma");
+      await userEvent.click(barSwitch());
+      await userEvent.click(
+        screen.getByRole("button", { name: "modsTable::bulkPreview::confirmEnable" }),
+      );
+
+      expect(await screen.findByTestId("mods-bulk-undo")).toHaveTextContent(
+        "modsTable::bulkUndo::enabledSome",
+      );
+      mocks.stuck = [];
+      await userEvent.click(screen.getByTestId("mods-bulk-details"));
+      expect(screen.getByTestId("bulk-result-failed")).toHaveTextContent("Beta");
+      expect(screen.getByTestId("bulk-result-changed")).toHaveTextContent("AlphaGamma");
+      await userEvent.keyboard("{Escape}");
+
+      onSetModsEnabled.mockClear();
+      await userEvent.click(screen.getByTestId("mods-bulk-undo-button"));
+
+      await waitFor(() => expect(onSetModsEnabled.mock.calls).toEqual([[["a", "c"], false]]));
+      expect(screen.queryByTestId("mods-bulk-undo")).toBeNull();
+    });
+
+    it("opens History from the bar", async () => {
+      renderSwitch({ a: mod("a", "Alpha", false), b: mod("b", "Beta", false) });
+
+      await selectWithCtrl("Alpha", "Beta");
+      await userEvent.click(barSwitch());
+      await userEvent.click(
+        screen.getByRole("button", { name: "modsTable::bulkPreview::confirmEnable" }),
+      );
+      await userEvent.click(await screen.findByTestId("mods-bulk-history"));
+
+      expect(mocks.emit).toHaveBeenCalledWith("show-main-page", "auraforge-history");
     });
 
     it("changes nothing when the bulk preview is cancelled", async () => {

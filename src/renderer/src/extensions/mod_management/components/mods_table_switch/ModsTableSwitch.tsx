@@ -39,6 +39,7 @@ import {
   isAssignCategoryPinnedToRows,
   useAssignCategoryAction,
 } from "../../hooks/use_assign_category_action/useAssignCategoryAction.hook";
+import { useBulkSwitch } from "../../hooks/use_bulk_switch/useBulkSwitch.hook";
 import { useCollectionGroupActions } from "../../hooks/use_collection_group_actions/useCollectionGroupActions.hook";
 import { useGroupEnabled } from "../../hooks/use_group_enabled/useGroupEnabled.hook";
 import { useInstallMods } from "../../hooks/use_install_mods/useInstallMods.hook";
@@ -93,6 +94,7 @@ import {
   type IBulkEnablePlan,
   planBulkEnable,
 } from "../bulk_enable_preview/BulkEnablePreview";
+import { BulkSwitchBar } from "../bulk_switch_bar/BulkSwitchBar";
 import { CollectionHoverCard } from "../collection_hover_card/CollectionHoverCard";
 import { CollectionRevision } from "../collection_revision/CollectionRevision";
 import { DisableSharedModsModal } from "../disable_shared_mods_modal/DisableSharedModsModal";
@@ -290,28 +292,13 @@ export const ModsTableSwitch = ({
   const { changing, setEnabled, isEnabled } = useModsEnabled(setModsEnabledOneVersion);
 
   const enableInstalled = useCallback((ids: string[]) => setEnabled(ids, true), [setEnabled]);
-  // AuraForge: switching several mods at once leaves a bar under the table that switches exactly
-  // those mods back, there and then, as well as from History. It goes after 20 seconds.
-  const [lastBulk, setLastBulk] = useState<{
-    ids: string[];
-    enabled: boolean;
-    /** The other versions it switched off, for undo to switch back on. */
-    replaced: string[];
-  }>();
-  useEffect(() => {
-    if (lastBulk === undefined) {
-      return undefined;
-    }
-    const timer = setTimeout(() => setLastBulk(undefined), 20_000);
-    return () => clearTimeout(timer);
-  }, [lastBulk]);
+  // AuraForge: switching several mods at once leaves a bar under the table that says which changed
+  // and switches exactly those back, there and then, as well as from History.
+  const bulk = useBulkSwitch({ mods: tableMods, isEnabled, setEnabled, otherVersionsOn });
+  const { switchMany } = bulk;
   const setManyEnabled = useCallback(
-    (ids: string[], enabled: boolean) => {
-      const replaced = enabled ? otherVersionsOn(ids) : [];
-      setEnabled(ids, enabled);
-      setLastBulk(ids.length > 1 ? { ids, enabled, replaced } : undefined);
-    },
-    [otherVersionsOn, setEnabled],
+    (ids: string[], enabled: boolean) => void switchMany(ids, enabled),
+    [switchMany],
   );
   // AuraForge: what switching several selected mods would do, shown before it's done.
   const [bulkPreview, setBulkPreview] = useState<{ enable: boolean; plan: IBulkEnablePlan }>();
@@ -778,34 +765,8 @@ export const ModsTableSwitch = ({
     />
   );
 
-  const undoBar = lastBulk && (
-    <div
-      className="flex items-center gap-x-3 border-t border-stroke-weak bg-surface-mid py-2 pr-14 pl-4 text-sm"
-      data-testid="mods-bulk-undo"
-      role="status"
-    >
-      <span className="grow">
-        {lastBulk.enabled
-          ? t("modsTable::bulkUndo::enabled", { count: lastBulk.ids.length })
-          : t("modsTable::bulkUndo::disabled", { count: lastBulk.ids.length })}
-      </span>
-      <Button
-        appearance="moderate"
-        brand="primary"
-        data-testid="mods-bulk-undo-button"
-        size="sm"
-        onClick={() => {
-          setEnabled(lastBulk.ids, !lastBulk.enabled);
-          setEnabled(lastBulk.replaced, true);
-          setLastBulk(undefined);
-        }}
-      >
-        {t("modsTable::bulkUndo::undo")}
-      </Button>
-      <Button appearance="weak" brand="neutral" size="sm" onClick={() => setLastBulk(undefined)}>
-        {t("modsTable::bulkUndo::dismiss")}
-      </Button>
-    </div>
+  const undoBar = bulk.last && (
+    <BulkSwitchBar result={bulk.last} onDismiss={bulk.dismiss} onUndo={() => void bulk.undo()} />
   );
 
   const selectionBar = multiSelected && (

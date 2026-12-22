@@ -46,7 +46,7 @@ export function HistoryRow(props: {
 
   return (
     <div
-      className={joinClasses(["flex flex-col gap-2 px-4 py-3"], { "opacity-70": dimmed })}
+      className={joinClasses(["flex flex-col gap-2 px-4 py-3"], { "opacity-85": dimmed })}
       data-testid={testId}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

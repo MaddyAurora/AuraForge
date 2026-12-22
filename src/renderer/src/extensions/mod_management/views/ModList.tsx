@@ -1469,7 +1469,13 @@ class ModList extends ComponentEx<IProps, IComponentState> {
           });
         }),
       ),
-    ).then((updatedModIds: string[]) => this.setModsEnabled(updatedModIds, true));
+    ).then((updatedModIds: Array<string | undefined>) =>
+      // AuraForge: one that couldn't be installed has no id, and isn't switched on
+      this.setModsEnabled(
+        updatedModIds.filter((modId): modId is string => modId !== undefined),
+        true,
+      ),
+    );
   };
 
   // The new table's switches, through the same paths as the legacy table's.

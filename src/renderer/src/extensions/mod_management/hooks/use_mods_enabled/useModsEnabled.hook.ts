@@ -11,7 +11,7 @@ const profileModState = (state: IState) => activeProfile(state)?.modState;
 /**
  * Enables and disables mods from the table's switches, which show each change at once,
  * busy, until it lands or fails: extensions get a say before a mod's state changes, which
- * can take a while.
+ * can take a while. Settles, without failing, once the change has landed or failed.
  */
 export const useModsEnabled = (
   onSetModsEnabled: (modIds: string[], enabled: boolean) => void | PromiseLike<unknown>,
@@ -19,9 +19,9 @@ export const useModsEnabled = (
   const [changing, setChanging] = useState<ReadonlyMap<string, boolean>>(() => new Map());
 
   const setEnabled = useCallback(
-    (ids: string[], enabled: boolean) => {
+    (ids: string[], enabled: boolean): Promise<void> => {
       if (ids.length === 0) {
-        return;
+        return Promise.resolve();
       }
 
       setChanging((previous) => new Map([...previous, ...ids.map((id) => [id, enabled] as const)]));
@@ -33,7 +33,7 @@ export const useModsEnabled = (
           return next;
         });
 
-      Promise.resolve(onSetModsEnabled(ids, enabled)).then(settle, settle);
+      return Promise.resolve(onSetModsEnabled(ids, enabled)).then(settle, settle);
     },
     [onSetModsEnabled],
   );

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { useSelector } from "react-redux";
+import React, { useEffect, useState } from "react";
+import { useDispatch, useSelector } from "react-redux";
 
 import { Button } from "@/ui/components/button/Button";
 import { Search } from "@/ui/components/search/Search";
@@ -10,6 +10,7 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
+import { focusHistoryEvent } from "./actions";
 import { DEPLOY_NOTES, groupEntries, HistoryRows, isBookkeeping } from "./HistoryGroup";
 import { historyLimit } from "./historyLimit";
 import RecoveryPanel from "./RecoveryPanel";
@@ -57,6 +58,23 @@ export default function HistoryPage(props: {
     })
     .sort((a, b) => (b.event.timestamp ?? 0) - (a.event.timestamp ?? 0));
   const { groups } = groupEntries(rows);
+
+  // AuraForge: a change another page asked for is shown whatever was filtered or folded away, and
+  // stays marked until the page is left.
+  const dispatch = useDispatch();
+  const asked = useSelector((state: IState) => state.session.history?.focusedEvent);
+  const [focused, setFocused] = useState<string>();
+  const focusedAt = groups.findIndex(({ events: own }) => own.some(({ id }) => id === focused));
+  useEffect(() => {
+    if (!props.active) {
+      setFocused(undefined);
+    } else if (asked !== undefined) {
+      setQuery("");
+      setFilter("all");
+      setFocused(asked);
+      dispatch(focusHistoryEvent(undefined));
+    }
+  }, [asked, dispatch, props.active]);
 
   const filters = [
     { id: "all", label: "All" },
@@ -138,7 +156,8 @@ export default function HistoryPage(props: {
             <HistoryRows
               api={props.api}
               entries={rows}
-              limit={count}
+              focusedEvent={focused}
+              limit={Math.max(count, focusedAt + 1)}
               recovery={recovery}
               stacks={props.stacks}
               onError={props.onError}
@@ -146,7 +165,7 @@ export default function HistoryPage(props: {
             />
           )}
 
-          {groups.length > count && (
+          {groups.length > Math.max(count, focusedAt + 1) && (
             <Button
               appearance="moderate"
               brand="neutral"

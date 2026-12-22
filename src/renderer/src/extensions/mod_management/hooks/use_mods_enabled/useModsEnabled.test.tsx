@@ -48,7 +48,7 @@ describe("useModsEnabled", () => {
     const change = deferred();
     const { result } = render(() => change.promise);
 
-    act(() => result.current.setEnabled(["a"], true));
+    act(() => void result.current.setEnabled(["a"], true));
 
     expect(result.current.isEnabled(mod("a"))).toBe(true);
     expect(result.current.changing.has("a")).toBe(true);
@@ -62,7 +62,7 @@ describe("useModsEnabled", () => {
     const change = deferred();
     const { result } = render(() => change.promise);
 
-    act(() => result.current.setEnabled(["a"], true));
+    act(() => void result.current.setEnabled(["a"], true));
     await act(async () => change.reject());
 
     expect(result.current.changing.has("a")).toBe(false);
@@ -75,8 +75,8 @@ describe("useModsEnabled", () => {
     const changes = [first.promise, second.promise];
     const { result } = render(() => changes.shift());
 
-    act(() => result.current.setEnabled(["a"], true));
-    act(() => result.current.setEnabled(["a"], false));
+    act(() => void result.current.setEnabled(["a"], true));
+    act(() => void result.current.setEnabled(["a"], false));
     await act(async () => first.resolve());
 
     expect(result.current.changing.get("a")).toBe(false);
@@ -86,7 +86,7 @@ describe("useModsEnabled", () => {
     const onSetModsEnabled = vi.fn();
     const { result } = render(onSetModsEnabled);
 
-    act(() => result.current.setEnabled([], true));
+    act(() => void result.current.setEnabled([], true));
 
     expect(onSetModsEnabled).not.toHaveBeenCalled();
   });

@@ -23,4 +23,10 @@ export const markHistoryReverted = safeCreateAction(
   (stack: string, event: IHistoryEvent) => ({ stack, event }),
 );
 
+/** Asks the History page to show a change by its id, or forgets that once it has. */
+export const focusHistoryEvent = safeCreateAction(
+  "HISTORY_FOCUS_EVENT",
+  (eventId: string | undefined) => eventId,
+);
+
 export const showHistory = safeCreateAction("HISTORY_SHOW", (stack: string) => stack);

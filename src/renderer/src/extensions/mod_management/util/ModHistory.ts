@@ -71,10 +71,16 @@ class ModHistory implements IHistoryStack {
 
     this.mEventTypes = {
       "mods-toggled": {
-        describe: (evt) =>
-          api.translate("Changed {{ count }} mods in {{ profileName }}", {
-            replace: { count: evt.data.changes.length, profileName: evt.data.profileName },
-          }),
+        describe: (evt) => {
+          const changes: ToggleChange[] = evt.data.changes;
+          const replace = { count: changes.length, profileName: evt.data.profileName };
+          if (changes.every(({ enabled }) => enabled)) {
+            return api.translate("Enabled {{ count }} mods in {{ profileName }}", { replace });
+          }
+          return changes.some(({ enabled }) => enabled)
+            ? api.translate("Changed {{ count }} mods in {{ profileName }}", { replace })
+            : api.translate("Disabled {{ count }} mods in {{ profileName }}", { replace });
+        },
         revert: {
           describe: () => api.translate("Undo group"),
           possible: (evt) => {

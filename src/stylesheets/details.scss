@@ -29,7 +29,8 @@ $table-border-color: $border-color;
 $btn-font-weight: normal;
 
 $btn-default-color: $text-color;
-$btn-default-bg: $brand-clickable;
+// AuraForge: a step darker than the brand, as white on that is hard to read (3.9:1)
+$btn-default-bg: #7c3aed;
 $btn-default-border: $btn-default-bg;
 
 $btn-primary-color: $btn-default-color;

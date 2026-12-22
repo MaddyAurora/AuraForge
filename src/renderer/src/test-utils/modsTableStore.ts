@@ -9,6 +9,8 @@ import type { IModsTableViewsState } from "@/extensions/mod_management/reducers/
 import { modsTableViewsReducer } from "@/extensions/mod_management/reducers/mods_table_views/modsTableViews";
 import { sessionReducer } from "@/extensions/mod_management/reducers/session";
 import { settingsReducer as modsSettingsReducer } from "@/extensions/mod_management/reducers/settings";
+import { profilesReducer } from "@/extensions/profile_management/reducers/profiles";
+import type { IProfile } from "@/extensions/profile_management/types/IProfile";
 import { tableReducer } from "@/reducers/tables";
 import { toolbarReducer } from "@/reducers/toolbars";
 import type { IModTable } from "@/types/IState";
@@ -121,6 +123,19 @@ export const makeModsTableStore = ({
         persistent: {
           ...state.persistent,
           mods: reduceMods(state.persistent.mods, action.payload),
+        },
+      };
+    }
+    const reduceProfiles = profilesReducer.reducers[action.type];
+    if (reduceProfiles) {
+      return {
+        ...state,
+        persistent: {
+          ...state.persistent,
+          profiles: reduceProfiles(
+            state.persistent.profiles as unknown as Record<string, IProfile>,
+            action.payload,
+          ) as unknown as typeof state.persistent.profiles,
         },
       };
     }

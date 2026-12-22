@@ -182,6 +182,21 @@ it("shows only backed-up changes under Backups", async () => {
   expect(screen.queryAllByTestId("history-event")).toHaveLength(0);
 });
 
+it("shows and marks the change another page asked for, however old", async () => {
+  harness.setState((draft) => {
+    const stacks = (draft.persistent as { history: { historyStacks: Record<string, unknown[]> } })
+      .history.historyStacks;
+    // hours apart, so none is taken for part of another's change
+    stacks.mods = Array.from({ length: 60 }, (_, index) =>
+      event(`e${index}`, "mod-enabled", (index + 1) * 3_600_000, { name: `Mod ${index}` }),
+    );
+    (draft.session as { history: unknown }).history = { focusedEvent: "e2" };
+  });
+  renderPage();
+
+  expect(await screen.findByTestId("history-focused")).toHaveTextContent("Mod 2");
+});
+
 it("puts the changes under a heading for their day", async () => {
   renderPage();
   await screen.findByTestId("history-group");

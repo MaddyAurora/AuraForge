@@ -1,6 +1,7 @@
 import { actionsToReducerSpec } from "../../reducers/builder";
 import {
   addHistoryEvent,
+  focusHistoryEvent,
   markHistoryReverted,
   setHistoryEvent,
   setHistoryLimit,
@@ -21,7 +22,7 @@ const persistentActions = {
   setHistoryLimit,
 };
 const settingsActions = { setHistoryLimit };
-const sessionActions = { showHistory };
+const sessionActions = { showHistory, focusHistoryEvent };
 
 const persistentReducer = actionsToReducerSpec<IHistoryPersistent, typeof persistentActions>(
   {
@@ -69,6 +70,8 @@ const settingsReducer = actionsToReducerSpec<ISettingsHistory, typeof settingsAc
 
 export interface IHistoryState {
   stackToShow: string;
+  /** The change the History page is asked to show. */
+  focusedEvent?: string;
 }
 
 const sessionReducer = actionsToReducerSpec<IHistoryState, typeof sessionActions>(
@@ -78,6 +81,7 @@ const sessionReducer = actionsToReducerSpec<IHistoryState, typeof sessionActions
   sessionActions,
   {
     showHistory: (state, payload) => ({ ...state, stackToShow: payload }),
+    focusHistoryEvent: (state, payload) => ({ ...state, focusedEvent: payload }),
   },
 );
 

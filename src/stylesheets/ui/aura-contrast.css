@@ -1,0 +1,87 @@
+/*
+ * AuraForge: readable whatever the contrast. The first part lifts what was too faint for its size
+ * (4.5:1 at least). The others answer Windows' own settings: more contrast, and a contrast theme,
+ * which paints everything in a few colours and drops the backgrounds that mark what's selected.
+ */
+
+.modern-layout {
+    --color-neutral-weak: #8b8b95;
+}
+button.btn-ghost {
+    color: var(--color-primary-400);
+}
+
+/* Long words: headings of the inherited tables stay in their column */
+.table-header-cell > div,
+.table-header-cell .flex-fill {
+    min-width: 0;
+}
+.table-header-cell .flex-fill > div:first-child {
+    display: block !important;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* its sort and filter buttons take the room that's left, not the heading's */
+.table-container .xthead .table-header-cell .flex-fill > .cell-controls {
+    flex: 1 0 min-content;
+    width: auto;
+}
+/* and a label under an icon makes its button wider rather than running out of it */
+#page-Downloads .mainpage-header .menubar .btn {
+    width: auto;
+    min-width: 64px;
+    max-width: 128px;
+}
+
+@media (prefers-contrast: more) {
+    .modern-layout {
+        --color-neutral-weak: var(--color-zinc-300);
+        --color-neutral-subdued: var(--color-zinc-200);
+        --color-neutral-moderate: var(--color-zinc-100);
+        --color-translucent-weak: var(--color-translucent-800);
+        --color-translucent-subdued: var(--color-translucent-800);
+        --color-translucent-moderate: var(--color-translucent-900);
+        --color-stroke-weak: --alpha(var(--color-white) / 45%);
+        --color-stroke-subdued: --alpha(var(--color-white) / 55%);
+        --color-stroke-moderate: --alpha(var(--color-white) / 65%);
+    }
+}
+
+@media (forced-colors: active) {
+    /* What's open or chosen */
+    [aria-current]:not([aria-current="false"]),
+    [aria-pressed="true"],
+    [aria-selected="true"],
+    .nav-tabs > li.active > a,
+    [data-testid="history-focused"] {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+    }
+    /* Buttons, which only their background told from text */
+    .nxm-button:not(.nxm-button-weak),
+    .btn-default:not(.btn-embed) {
+        border: 1px solid ButtonText !important;
+    }
+    .nxm-button:disabled,
+    .btn:disabled {
+        border-color: GrayText !important;
+        opacity: 1;
+    }
+    /* The inherited switches: a frame, and a knob whose side says on or off */
+    .toggle .toggle-track {
+        border: 1px solid ButtonText;
+    }
+    .toggle .toggle-handle {
+        background-color: ButtonText !important;
+        forced-color-adjust: none;
+    }
+    .toggle-on .toggle-track {
+        background-color: Highlight !important;
+        forced-color-adjust: none;
+    }
+    /* The dot for a change's kind in History */
+    [data-testid^="history-"] .size-2.rounded-full {
+        forced-color-adjust: none;
+    }
+}

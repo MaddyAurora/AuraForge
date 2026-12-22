@@ -23,6 +23,7 @@
 
 /* AuraForge: the redesign's look for the inherited pages that keep their own controls */
 @import "./ui/aura-pages.css";
+@import "./ui/aura-contrast.css";
 
 /*
  * Disable Tailwind utilities that conflict with Bootstrap class names.

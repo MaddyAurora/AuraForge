@@ -1,5 +1,5 @@
 import { unknownToError } from "@vortex/shared";
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/ui/components/button/Button";
 import { Icon } from "@/ui/components/icon/Icon";
@@ -291,6 +291,30 @@ export function dayLabel(timestamp: number | undefined, now = new Date()) {
   return day.toLocaleDateString(undefined, { dateStyle: "long" });
 }
 
+/** A row of History, brought into view and marked while it's the change another page asked for. */
+function FocusableRow({ focused, children }: { focused: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (focused) {
+      ref.current?.scrollIntoView?.({ block: "center" });
+      ref.current?.focus({ preventScroll: true });
+    }
+  }, [focused]);
+
+  return (
+    <div
+      className={
+        focused ? "border-l-4 border-l-primary-500 bg-primary-500/15 outline-none" : undefined
+      }
+      data-testid={focused ? "history-focused" : undefined}
+      ref={ref}
+      tabIndex={focused ? -1 : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 /**
  * The rows of History, shared by the History page and the Mods page's history window: one row
  * per action, a backed-up removal or update as a group with its restore beside it.
@@ -301,10 +325,12 @@ export function HistoryRows(props: {
   stacks: Record<string, IHistoryStack>;
   recovery: IRecovery;
   limit?: number;
+  /** The id of a change to bring into view and mark. */
+  focusedEvent?: string;
   onReverted: (stack: string, event: IHistoryEvent) => void;
   onError: (error: Error, stack: string, event: IHistoryEvent) => void;
 }) {
-  const { api, entries, stacks, recovery, limit, onReverted, onError } = props;
+  const { api, entries, stacks, recovery, limit, focusedEvent, onReverted, onError } = props;
   const { stackOf, groups } = groupEntries(
     entries.filter(({ event }) => !DEPLOY_NOTES.has(event.type) && !isBookkeeping(event)),
   );
@@ -319,6 +345,26 @@ export function HistoryRows(props: {
         onError={onError}
         onReverted={onReverted}
       />
+    );
+  };
+
+  const renderGroup = (group: Group) => {
+    if (group.batch && group.events.length > 1) {
+      return (
+        <BatchGroup
+          group={group}
+          renderEvent={renderEvent}
+          stackOf={(event) => stackOf.get(event) ?? "mods"}
+          stacks={stacks}
+          onError={onError}
+          onReverted={onReverted}
+        />
+      );
+    }
+    return group.recoveryId !== undefined ? (
+      <HistoryGroup api={api} group={group} recovery={recovery} renderEvent={renderEvent} />
+    ) : (
+      renderEvent(group.events[0])
     );
   };
 
@@ -337,29 +383,16 @@ export function HistoryRows(props: {
             {section.label}
           </h2>
           <div className="divide-y divide-stroke-weak overflow-hidden rounded-xl border border-stroke-weak bg-surface-mid/60">
-            {section.groups.map((group) =>
-              group.batch && group.events.length > 1 ? (
-                <BatchGroup
-                  key={group.key}
-                  group={group}
-                  renderEvent={renderEvent}
-                  stackOf={(event) => stackOf.get(event) ?? "mods"}
-                  stacks={stacks}
-                  onError={onError}
-                  onReverted={onReverted}
-                />
-              ) : group.recoveryId !== undefined ? (
-                <HistoryGroup
-                  key={group.key}
-                  api={api}
-                  group={group}
-                  recovery={recovery}
-                  renderEvent={renderEvent}
-                />
-              ) : (
-                renderEvent(group.events[0])
-              ),
-            )}
+            {section.groups.map((group) => (
+              <FocusableRow
+                key={group.key}
+                focused={
+                  focusedEvent !== undefined && group.events.some(({ id }) => id === focusedEvent)
+                }
+              >
+                {renderGroup(group)}
+              </FocusableRow>
+            ))}
           </div>
         </section>
       ))}
