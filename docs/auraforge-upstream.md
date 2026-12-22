@@ -22,7 +22,7 @@ Close AuraForge first, commit your own work, and run the steps in order.
     node scripts/auraforge-upstream.mjs install
     ```
 
-4. **Check.** First that nothing AuraForge relies on was undone, then the types, lint, builds and tests, one at a time. It stops at the first failure. Allow about half an hour.
+4. **Check.** First that nothing AuraForge relies on was undone, then the types, lint, builds and tests, one at a time. It stops at the first failure. Allow about half an hour. If the guard stopped a stage because a drive was slow, the code isn't at fault: run it again when the computer is quieter.
 
     ```powershell
     node scripts/auraforge-upstream.mjs check
