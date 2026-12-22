@@ -272,13 +272,16 @@ function install() {
     electron_config_cache: path.join(cache, "electron"),
   };
   const options = { env, stdio: "inherit" };
-  const args = [entry, "install", "--frozen-lockfile", "--store-dir", path.join(TOOLS, "store")];
+  const args = ["install", "--frozen-lockfile", "--store-dir", path.join(TOOLS, "store")];
+  // some versions of pnpm are a program of their own, others a script for Node
+  const [program, first] = /\.[cm]?js$/.test(entry) ? [localNode(), [entry]] : [entry, []];
   const abi = () => {
     const file = path.join(ROOT, "src/main/node_modules/electron/abi_version");
     return fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : undefined;
   };
   const before = abi();
-  if (run(localNode(), args, options).status !== 0) throw new Stop("The install failed.");
+  if (run(program, [...first, ...args], options).status !== 0)
+    throw new Stop("The install failed.");
   // Electron's program is a download of its own
   const electron = path.join(ROOT, "src/main/node_modules/electron/install.js");
   if (fs.existsSync(electron) && run(localNode(), [electron], options).status !== 0)
