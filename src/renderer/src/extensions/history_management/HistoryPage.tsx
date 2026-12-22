@@ -10,7 +10,7 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
-import { DEPLOY_NOTES, groupEntries, HistoryRows } from "./HistoryGroup";
+import { DEPLOY_NOTES, groupEntries, HistoryRows, isBookkeeping } from "./HistoryGroup";
 import { historyLimit } from "./historyLimit";
 import RecoveryPanel from "./RecoveryPanel";
 import type { IHistoryEvent, IHistoryStack } from "./types";
@@ -33,7 +33,7 @@ export default function HistoryPage(props: {
   const rows = Object.entries(events ?? {})
     .filter(([key]) => (key === "mods" || key === "plugins") && props.stacks[key])
     .flatMap(([key, entries]) => entries.map((event) => ({ key, event })))
-    .filter(({ event }) => !DEPLOY_NOTES.has(event.type))
+    .filter(({ event }) => !DEPLOY_NOTES.has(event.type) && !isBookkeeping(event))
     .filter(({ key, event }) => {
       if (filter === "backups" && event.data?.recoveryId === undefined) return false;
       if (
@@ -80,7 +80,11 @@ export default function HistoryPage(props: {
       scrollable={false}
       data-testid="auraforge-history"
     >
-      <PageHeader isFullWidth subtitle={`Undo any of your last ${limit} changes.`} title="History">
+      <PageHeader
+        isFullWidth
+        subtitle={`Undo any of your last ${limit} changes to each game.`}
+        title="History"
+      >
         <Search
           label="Search history"
           placeholder="Search history"

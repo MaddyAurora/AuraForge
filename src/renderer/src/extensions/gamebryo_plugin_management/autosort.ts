@@ -1125,7 +1125,7 @@ class LootInterface {
     switch (edge.typeOfEdgeToNextVertex) {
       case EdgeType.master:
       case EdgeType.masterFlag:
-        return t("{{master}} is a master and {{regular}} isn't", {
+        return t("{{regular}} needs {{master}} or loads after it, as {{master}} is a main file", {
           replace: {
             master: edge.name,
             regular: next.name,

@@ -212,7 +212,7 @@ describe("LootInterface doSort", () => {
       (notification) => notification.id === "loot-failed",
     );
     expect(notSorted?.type).toBe("warning");
-    expect(notSorted?.message).toContain('"M.esm" to be installed, but it is missing');
+    expect(notSorted?.message).toContain('"M.esm", which none of your mods has');
   });
 
   // the plugin list says the master is deployed, the game folder has no such file
@@ -233,7 +233,7 @@ describe("LootInterface doSort", () => {
     );
     expect(notSorted?.type).toBe("error");
     expect(notSorted?.message).toBe(
-      'Plugins not sorted because: a plugin requires "M.esm", which was in the game folder when Vortex last scanned it but is gone',
+      'Plugins not sorted because: a plugin needs "M.esm", which was removed from the game folder by something else. Deploy to put it back',
     );
   });
 

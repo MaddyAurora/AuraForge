@@ -4,6 +4,7 @@ import type { Action } from "redux";
 import { generate as shortid } from "shortid";
 
 import type { IExtensionApi, IExtensionContext } from "../../types/IExtensionContext";
+import { getCollectionActiveSession } from "../../util/collectionInstallSessionSelectors";
 import { ProcessCanceled, UserCanceled } from "../../util/CustomErrors";
 import Debouncer from "../../util/Debouncer";
 import getVortexPath from "../../util/getVortexPath";
@@ -31,6 +32,9 @@ function registerHistoryStack(id: string, options: IHistoryStack) {
   stacks[id] = options;
 }
 
+/** The changes that come with every mod of a collection. */
+const COLLECTION_STEPS = new Set(["mod-installed", "mod-enabled", "plugin-enabled"]);
+
 function makeAddToHistory(api: IExtensionApi) {
   let actions: Action[] = [];
 
@@ -46,11 +50,20 @@ function makeAddToHistory(api: IExtensionApi) {
   );
 
   return (stack: string, entry: IHistoryEvent) => {
+    // what a collection installs is one change by the user, however many mods it has
+    const session = COLLECTION_STEPS.has(entry.type)
+      ? getCollectionActiveSession(api.getState())
+      : undefined;
+    const data =
+      session != null && session.gameId === entry.gameId
+        ? { ...entry.data, collectionInstall: `collection:${session.sessionId}` }
+        : entry.data;
     actions.push(
       addHistoryEvent(
         stack,
         {
           ...entry,
+          data,
           reverted: false,
           id: shortid(),
           timestamp: Date.now(),
@@ -135,7 +148,7 @@ function init(context: IExtensionContext): boolean {
               context.api.sendNotification?.(
                 expiredNotice(
                   removed,
-                  `History keeps backups for its last ${historyLimit(context.api.getState())} changes.`,
+                  `History keeps backups for the last ${historyLimit(context.api.getState())} changes to each game.`,
                 ),
               );
             window.dispatchEvent(new Event("auraforge-recovery"));

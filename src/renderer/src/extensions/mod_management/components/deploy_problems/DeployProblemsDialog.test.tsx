@@ -187,6 +187,26 @@ describe("DeployProblemsDialog", () => {
     await waitFor(() => expect(mod("a").rules).toEqual([{ ...rule, ignored: true }]));
   });
 
+  it("switches off only the plugin that lacks another, or on the mod that has it", async () => {
+    const lacking = { kind: "plugin", modId: "a", plugin: "Patch.esp", needs: "Big.esp" } as const;
+    harness.api.store.dispatch = vi.fn(harness.api.store.dispatch);
+    await open([
+      { ...lacking, id: "plugin:1", state: "missing" },
+      { ...lacking, id: "plugin:2", state: "mod-off", providerId: "b" },
+    ]);
+    expect(screen.getByText("modsTable::problems::plugin::missing")).toBeInTheDocument();
+    expect(fix("modsTable::problems::plugin::enable")).toBeInTheDocument();
+    expect(fix("modsTable::problems::plugin::find")).toBeInTheDocument();
+
+    mocks.problems = [];
+    await userEvent.click(fix("modsTable::problems::plugin::disableLabel"));
+
+    expect(harness.api.store.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ payload: { pluginName: "Patch.esp", enabled: false } }),
+    );
+    expect(await screen.findByTestId("deploy-problems-deploy")).toBeInTheDocument();
+  });
+
   it("offers no reinstall for missing files whose archive is gone", async () => {
     await open([{ kind: "staged", id: "s", modId: "a" }]);
 

@@ -816,7 +816,7 @@ async function finishBackup(api: IExtensionApi, root: string, id: string, succes
     api.sendNotification?.(
       expiredNotice(
         dropped,
-        `At most ${limit} backups and ${MAX_BACKUP_BYTES / 1024 ** 3} GiB are kept.`,
+        `At most ${limit} backups per game and ${MAX_BACKUP_BYTES / 1024 ** 3} GiB are kept.`,
       ),
     );
   }

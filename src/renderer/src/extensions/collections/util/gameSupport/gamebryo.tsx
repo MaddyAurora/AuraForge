@@ -16,6 +16,7 @@ import type { TFunction } from "../../../../util/i18n";
 import * as selectors from "../../../../util/selectors";
 import { getSafe } from "../../../../util/storeHelper";
 import { batchDispatch } from "../../../../util/util";
+import type { IPluginNeed } from "../../../gamebryo_plugin_management/util/pluginNeeds";
 import type { IMod } from "../../../mod_management/types/IMod";
 import { findModByRef } from "../../../mod_management/util/findModByRef";
 import { isDependencyRule } from "../../../mod_management/util/testModReference";
@@ -146,6 +147,25 @@ function refName(iter: string | { name: string }): string {
   }
 }
 
+/**
+ * AuraForge: the switched-off plugins of these that lack a file they need. The collection's deploy
+ * check has run by now, so switching one on here would bring back the crash it warned about.
+ */
+async function pluginsToLeaveOff(
+  api: IExtensionApi,
+  loadOrder: Record<string, IGamebryoLO> | undefined,
+  plugins: string[],
+): Promise<IPluginNeed[]> {
+  const profileId = selectors.activeProfile(api.getState())?.id;
+  const off = plugins.filter((name) => loadOrder?.[name.toLowerCase()]?.enabled !== true);
+  if (profileId === undefined || off.length === 0) {
+    return [];
+  }
+  const answers = await api.emitAndAwait<IPluginNeed[]>("check-plugin-needs", profileId, off);
+  const names = new Set(off.map((name) => name.toLowerCase()));
+  return (answers ?? []).flat().filter((need) => names.has(need.plugin.toLowerCase()));
+}
+
 export async function parser(
   api: IExtensionApi,
   gameId: string,
@@ -217,6 +237,27 @@ export async function parser(
   );
   const isEnabled = (pluginName: string) => listed.get(pluginName.toLowerCase()) !== false;
 
+  const lacking = await pluginsToLeaveOff(
+    api,
+    state["loadOrder"],
+    includedPlugins.filter(isEnabled),
+  );
+  const leftOff = new Set(lacking.map((need) => need.plugin.toLowerCase()));
+  if (lacking.length > 0) {
+    api.sendNotification({
+      id: "collection-plugins-left-off",
+      type: "warning",
+      title: "Some of the collection's plugins stay off",
+      message: lacking
+        .map((need) =>
+          api.translate("{{plugin}} needs {{needs}}, which isn't there.", {
+            replace: { plugin: need.plugin, needs: need.needs },
+          }),
+        )
+        .join("\n"),
+    });
+  }
+
   // set up plugins and their rules
   batchDispatch(
     api.store,
@@ -225,7 +266,7 @@ export async function parser(
         type: "SET_PLUGIN_ENABLED",
         payload: {
           pluginName: plugin,
-          enabled: isEnabled(plugin),
+          enabled: isEnabled(plugin) && !leftOff.has(plugin.toLowerCase()),
         },
       };
     }),

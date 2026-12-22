@@ -11,7 +11,6 @@ import type { IState } from "../../../types/IState";
 import { getCollectionActiveSession } from "../../../util/collectionInstallSessionSelectors";
 import * as fs from "../../../util/fs";
 import { batchDispatch } from "../../../util/util";
-import { removeMod } from "../../mod_management/actions/mods";
 import { installPath } from "../../mod_management/selectors";
 import type { IMod } from "../../mod_management/types/IMod";
 import renderModName from "../../mod_management/util/modName";
@@ -117,13 +116,21 @@ export async function handleModEnabled(
       return;
     }
     if (getErrorCode(err) === "ENOENT") {
-      api.showErrorNotification(
-        "A mod could no longer be found on disk. Please don't delete mods manually " +
-          "but uninstall them through Vortex.",
-        err,
-        { allowReport: false },
-      );
-      api.store.dispatch(removeMod(currentProfile.gameId, modId));
+      // it stays in the list: Deploy offers to install it again or restore it from a backup
+      log("warn", "the files of an enabled mod are gone", { modId });
+      api.sendNotification({
+        id: `mod-files-gone-${modId}`,
+        type: "warning",
+        title: api.translate("The files of {{mod}} are gone", {
+          replace: { mod: renderModName(mod, { version: false }) },
+          ns: NAMESPACE,
+        }),
+        message: api.translate(
+          "Its folder was deleted outside AuraForge, so the game won't get this mod. " +
+            "Press Deploy to install it again, or uninstall it.",
+          { ns: NAMESPACE },
+        ),
+      });
     } else {
       api.showErrorNotification("Failed to read mod", err);
     }

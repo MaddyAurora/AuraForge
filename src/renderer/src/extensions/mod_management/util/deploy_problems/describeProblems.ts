@@ -92,6 +92,8 @@ const ACTIONS: Record<IDeployProblem["kind"], string> = {
   conflict: "choose which of the two mods wins, or switch one off",
   requirement:
     "switch the required mod on, install it, ignore the requirement, or switch off the mod that needs it",
+  plugin:
+    "switch on or install the mod that has the needed plugin, switch off only the plugin that needs it, or switch off its mod",
   staged: "reinstall the mod from its archive, restore it from a backup, or switch it off",
   incompatible: "switch one of the two off, or remove the rule",
   cycle: "remove one of the load order rules",
@@ -148,6 +150,16 @@ export const describeProblems = (context: IDescribeContext): string => {
                 }.`,
               ]
             : []),
+        ];
+      case "plugin":
+        return [
+          `Plugin that lacks another: ${quoted(problem.plugin)} from ${name(problem.modId)} needs ${quoted(problem.needs)}, which ${
+            problem.state === "plugin-off"
+              ? "is there but switched off"
+              : problem.providerId !== undefined
+                ? `comes with ${name(problem.providerId)}, and that mod is switched off`
+                : "no installed mod has"
+          }.`,
         ];
       case "staged":
         return [

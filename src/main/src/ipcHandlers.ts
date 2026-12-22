@@ -52,6 +52,7 @@ import { relaunch } from "./cli";
 import { getVortexPath } from "./getVortexPath";
 import { hashFile } from "./hash/host";
 import { betterIpcMain } from "./ipc";
+import { claimNxmLinks, followMovedFolder, opensNxmLinks, releaseNxmLinks } from "./nxmLinks";
 import { openUrlString, openFile, showItemInFolder } from "./open";
 import { extraWebViews } from "./webview";
 
@@ -144,10 +145,19 @@ export function init(fs: FileSystem) {
   // App protocol client handlers
   // ============================================================================
 
-  // Portable builds never claim or remove another manager's protocol associations.
-  betterIpcMain.handle("app:setProtocolClient", () => undefined);
-  betterIpcMain.handle("app:isProtocolClient", () => false);
-  betterIpcMain.handle("app:removeProtocolClient", () => undefined);
+  // Nothing claims a protocol by itself: the switch for Nexus Mods' download buttons in Settings is
+  // the only one that does, and it gives them back to the program that had them.
+  betterIpcMain.handle("app:setProtocolClient", (_event, protocol: string) => {
+    if (protocol === "nxm") claimNxmLinks();
+  });
+  betterIpcMain.handle(
+    "app:isProtocolClient",
+    (_event, protocol: string) => protocol === "nxm" && opensNxmLinks(),
+  );
+  betterIpcMain.handle("app:removeProtocolClient", (_event, protocol: string) => {
+    if (protocol === "nxm") releaseNxmLinks();
+  });
+  followMovedFolder();
 
   betterIpcMain.handle("app:exit", (_event, exitCode) => {
     app.exit(exitCode);

@@ -37,13 +37,32 @@ describe("addOperation", () => {
     expect(past.mods.find(({ type }) => type === "files-cleaned")?.expired).toBeUndefined();
   });
 
-  it("shares 20 slots between mods and plugins of every game", () => {
+  it("shares 20 slots between the mods and plugins of one game", () => {
     let stacks = add({}, "mods", event("recovery-batch"));
-    stacks = add(stacks, "plugins", ...many(19, () => event("plugin-enabled", {}, "fallout4")));
+    stacks = add(stacks, "plugins", ...many(19, () => event("plugin-enabled")));
     expect(expired(stacks.mods)).toEqual([]);
 
-    const next = add(stacks, "plugins", event("plugin-enabled", {}, "fallout4"));
+    const next = add(stacks, "plugins", event("plugin-enabled"));
     expect(expired(next.mods)).toHaveLength(1);
+    expect(expired(stacks.mods)).toEqual([]);
+  });
+
+  it("never expires one game's changes for another's", () => {
+    const backup = event("recovery-batch", { recoveryId: "tweak" }, "cyberpunk2077");
+    const stacks = add({}, "mods", backup, ...many(60, () => event("deployment-checkpoint")));
+    expect(stacks.mods[0].expired).toBeUndefined();
+    expect(expired(stacks.mods)).toHaveLength(40);
+  });
+
+  it("counts everything one collection installs as one change", () => {
+    const install = { collectionInstall: "collection:1" };
+    const stacks = add(
+      {},
+      "mods",
+      event("recovery-batch"),
+      ...many(40, () => event("mod-installed", install)),
+      ...many(40, () => event("mod-enabled", install)),
+    );
     expect(expired(stacks.mods)).toEqual([]);
   });
 

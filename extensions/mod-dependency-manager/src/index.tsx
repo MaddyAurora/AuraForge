@@ -484,9 +484,9 @@ async function updateConflictInfo(
 function renderRuleType(t: typeof I18next.t, type: RuleType): string {
   switch (type) {
     case "conflicts":
-      return t("conflicts with");
+      return t("doesn't work together with");
     case "requires":
-      return t("requires");
+      return t("needs");
     default:
       return "unknown";
   }
@@ -615,7 +615,10 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
         const hasRequired: Set<string> = new Set([]);
 
         const message: string[] = [
-          t("There are mod dependency rules that aren't fulfilled."),
+          t(
+            "Each of these mods needs another one that's missing or switched off, or is marked as " +
+              "not working together with one that's on.",
+          ),
           "[list]",
         ]
           .concat(
@@ -643,7 +646,7 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
 
           if (hasRequired.size > 0) {
             dialogActions.push({
-              label: "Install Dependencies",
+              label: "Install what's missing",
               action: () => {
                 api.events.emit(
                   "install-dependencies",
@@ -658,7 +661,7 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
           store.dispatch(
             actions.showDialog(
               "info",
-              t("Unresolved mod conflicts or requirements"),
+              t("Mods that need attention"),
               {
                 bbcode: message.join("<br/>"),
                 options: { translated: true, wrap: true },
@@ -671,7 +674,7 @@ function checkRulesFulfilled(api: types.IExtensionApi): Bluebird<void> {
         store.dispatch(
           actions.addNotification({
             type: "warning",
-            message: "Some mod dependencies are not fulfilled",
+            message: "Some mods need another mod, or don't work together",
             id: UNFULFILLED_NOTIFICATION_ID,
             noDismiss: true,
             actions: [

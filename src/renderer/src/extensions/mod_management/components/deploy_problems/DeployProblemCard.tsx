@@ -9,14 +9,20 @@ import type { IState } from "@/types/IState";
 import { Button } from "@/ui/components/button/Button";
 import { Typography } from "@/ui/components/typography/Typography";
 
+import { selectBrowseModsView } from "../../../browse_nexus/actions/modsViews";
+import { setBrowseModSearchText, setBrowseSection } from "../../../browse_nexus/actions/session";
+import { ModPreset } from "../../../browse_nexus/util/mod_views/modViews";
+import { getGame } from "../../../gamemode_management/util/getGame";
 import { isSameInstall } from "../../../history_management/recoveryStore";
 import { useRecovery } from "../../../history_management/useRecovery";
+import { nexusGameId } from "../../../nexus_integration/util/convertGameId";
 import { activeGameId } from "../../../profile_management/selectors";
 import type { IMod } from "../../types/IMod";
 import * as fixes from "../../util/deploy_problems/deployFixes";
 import { cancelBlockedDeploy } from "../../util/deploy_problems/deployGate";
 import {
   type IDeployProblem,
+  type IPluginProblem,
   type IRequirementProblem,
   isAcceptable,
   nameWithVersion,
@@ -211,6 +217,56 @@ export const DeployProblemCard = ({
     return list;
   };
 
+  const pluginFixes = (lacking: IPluginProblem): IFix[] => {
+    const { modId, plugin, needs, state, providerId } = lacking;
+    const replace = { mod: nameOf(modId), plugin, needs };
+    const list: IFix[] = [];
+    if (providerId !== undefined) {
+      const mod = nameOf(providerId);
+      list.push({
+        id: `on/${problem.id}`,
+        label: t("modsTable::problems::plugin::enable", { replace: { name: mod } }),
+        tried: `Switched on ${mod}`,
+        strong: true,
+        run: () => fixes.switchMod(api, target, providerId, true),
+      });
+    } else if (state === "plugin-off") {
+      list.push({
+        id: `on/${problem.id}`,
+        label: t("modsTable::problems::plugin::enable", { replace: { name: needs } }),
+        tried: `Switched on the plugin ${needs}`,
+        strong: true,
+        run: () => fixes.switchPlugin(api, target, needs, true),
+      });
+    } else {
+      list.push({
+        id: `find/${problem.id}`,
+        label: t("modsTable::problems::plugin::find"),
+        strong: true,
+        run: () => {
+          cancelBlockedDeploy();
+          // of any age and by downloads, as the other views leave older mods out
+          const gameDomain = nexusGameId(getGame(gameId), gameId);
+          api.store.dispatch(selectBrowseModsView({ viewId: ModPreset.popular, gameDomain }));
+          api.store.dispatch(setBrowseSection("mods"));
+          api.store.dispatch(setBrowseModSearchText(needs.replace(/\.[^.]+$/, "")));
+          api.events.emit("show-main-page", "Browse");
+        },
+      });
+    }
+    list.push(
+      {
+        id: `plugin-off/${problem.id}`,
+        label: t("modsTable::problems::plugin::disable"),
+        title: t("modsTable::problems::plugin::disableLabel", { replace }),
+        tried: `Switched off the plugin ${plugin}`,
+        run: () => fixes.switchPlugin(api, target, plugin, false),
+      },
+      switchOff(modId, true),
+    );
+    return list;
+  };
+
   const content = (): { title: string; text: string; body?: ReactNode } => {
     switch (problem.kind) {
       case "conflict": {
@@ -319,6 +375,24 @@ export const DeployProblemCard = ({
               <Fixes {...fixing} list={requirementFixes(problem)} />
             </>
           ),
+        };
+      }
+      case "plugin": {
+        const replace = {
+          mod: nameOf(problem.modId),
+          plugin: problem.plugin,
+          needs: problem.needs,
+          provider: problem.providerId === undefined ? "" : nameOf(problem.providerId),
+        };
+        return {
+          title: t("modsTable::problems::plugin::title"),
+          text:
+            problem.state === "missing"
+              ? t("modsTable::problems::plugin::missing", { replace })
+              : problem.state === "mod-off"
+                ? t("modsTable::problems::plugin::modOff", { replace })
+                : t("modsTable::problems::plugin::pluginOff", { replace }),
+          body: <Fixes {...fixing} list={pluginFixes(problem)} />,
         };
       }
       case "staged": {

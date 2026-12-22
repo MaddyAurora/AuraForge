@@ -77,10 +77,12 @@ import { checkMissingMasters } from "./util/missingMasters";
 import { handleModEnabled } from "./util/onModEnabled";
 import { handleModInstalled } from "./util/onModInstalled";
 import { handleSetPluginList } from "./util/onSetPluginList";
+import { makeOriginalListKeeper } from "./util/originalPluginList";
 import { makeEmptyListNotice, makePluginConflictPrompt } from "./util/pluginFileConflict";
 import PluginHistory from "./util/PluginHistory";
 import { makeSetPluginLight } from "./util/pluginLight";
 import { pluginListContribution } from "./util/pluginListContribution";
+import { findPluginNeeds } from "./util/pluginNeeds";
 import PluginPersistor from "./util/PluginPersistor";
 import { copyIgnoringMissing, swapUserlistForProfile, userlistPaths } from "./util/profileUserlist";
 import { pluginLink, showPluginCallbacks } from "./util/showPlugin";
@@ -422,6 +424,11 @@ function register(
   );
   const pluginMasters = async (filePath: string) =>
     (await pluginInfoCache.getInfo(filePath)).masterList;
+  context.once(() => {
+    context.api.onAsync("check-plugin-needs", (profileId: string, alsoOn?: string[]) =>
+      findPluginNeeds(context.api, profileId, pluginMasters, alsoOn),
+    );
+  });
   context.registerTest("master-missing", "gamemode-activated", () =>
     checkMissingMasters(context.api, pluginMasters),
   );
@@ -471,6 +478,7 @@ function initPersistor(context: IExtensionContextExt) {
     );
     pluginPersistor.setExternalChangeCallback(makePluginConflictPrompt(context.api));
     pluginPersistor.setEmptyListCallback(makeEmptyListNotice(context.api));
+    pluginPersistor.setBeforeFirstRead(makeOriginalListKeeper(context.api));
   }
   if (userlistPersistor === undefined) {
     userlistPersistor = new UserlistPersistor("userlist", onError);
@@ -876,13 +884,13 @@ async function testBlueprintMasters(
 
   return Bluebird.resolve({
     description: {
-      short: translate("Blueprint plugin used as master"),
+      short: translate("Some plugins can damage your saves"),
       long:
         translate(
-          "The following enabled plugins declare a Blueprint plugin as a master. " +
-            "Starfield strips Blueprint masters from non-Blueprint plugins at load, " +
-            "which will break references and corrupt your save. These plugins must " +
-            "be disabled or rebuilt against a non-Blueprint master:",
+          "These plugins are switched on, and each is built on a plugin that Starfield only " +
+            "loads by itself (a Blueprint plugin). The game drops that link when it starts, " +
+            "which can break things in the game and damage your saves. Switch these plugins off " +
+            "until their authors fix them:",
         ) +
         "[table][tbody]" +
         Object.keys(broken)
@@ -892,7 +900,7 @@ async function testBlueprintMasters(
             const name = detail !== undefined ? path.basename(detail.filePath) : plugin;
             return (
               "[tr]" +
-              [pluginLink(name), translate("has Blueprint master"), offending]
+              [pluginLink(name), translate("is built on"), offending]
                 .map((iter) => `[td]${iter}[/td]`)
                 .join() +
               "[/tr]" +

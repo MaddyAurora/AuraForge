@@ -6,6 +6,7 @@ import { Icon } from "@/ui/components/icon/Icon";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import modName from "../mod_management/util/modName";
+import { isUserAttribute } from "../mod_management/util/userAttributes";
 import { BackupItem, RestoreAllButton } from "./BackupActions";
 import { HistoryItem } from "./HistoryItem";
 import { HistoryRow } from "./HistoryRow";
@@ -273,6 +274,10 @@ export function groupEntries(entries: IHistoryEntry[]) {
  */
 export const DEPLOY_NOTES = new Set(["will-deploy", "did-deploy"]);
 
+/** A detail the app keeps for itself, recorded before those were left out. */
+export const isBookkeeping = ({ type, data }: IHistoryEvent) =>
+  type === "mod-attribute-changed" && !isUserAttribute(String(data?.attribute));
+
 const startOf = (date: Date) =>
   new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
 
@@ -301,7 +306,7 @@ export function HistoryRows(props: {
 }) {
   const { api, entries, stacks, recovery, limit, onReverted, onError } = props;
   const { stackOf, groups } = groupEntries(
-    entries.filter(({ event }) => !DEPLOY_NOTES.has(event.type)),
+    entries.filter(({ event }) => !DEPLOY_NOTES.has(event.type) && !isBookkeeping(event)),
   );
   const renderEvent = (event: IHistoryEvent) => {
     const key = stackOf.get(event) ?? "mods";

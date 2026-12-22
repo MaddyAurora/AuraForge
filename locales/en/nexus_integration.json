@@ -1,5 +1,10 @@
 {
   "_comment": "Nexus Mods integration strings - to be populated during migration",
+  "downloadLinks": {
+    "label": "Open AuraForge with the \"Mod manager download\" buttons on nexusmods.com",
+    "help": "Needed to download through AuraForge with a free Nexus Mods account. This changes a Windows setting outside AuraForge's folder. Switch it off to give the buttons back to the program that had them, such as Vortex.",
+    "failed": "That didn't work: {{error}}"
+  },
   "premium_upsell": {
     "benefits_title": "With Premium you get:",
     "benefits": {

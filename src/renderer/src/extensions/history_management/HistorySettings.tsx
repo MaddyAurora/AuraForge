@@ -51,8 +51,8 @@ export default function HistorySettings() {
         <ControlLabel>History</ControlLabel>
 
         <HelpBlock>
-          How many recent changes can be undone. Backups of removed and replaced mods are kept just
-          as long, so a higher number can use more disk space, up to 20 GiB.
+          How many recent changes to each game can be undone. Backups of removed and replaced mods
+          are kept just as long, so a higher number can use more disk space, up to 20 GiB.
         </HelpBlock>
 
         <SelectField
@@ -64,7 +64,7 @@ export default function HistorySettings() {
         >
           {HISTORY_LIMITS.map((value) => (
             <option key={value} value={value}>
-              {`Last ${value} changes`}
+              {`Last ${value} changes per game`}
             </option>
           ))}
         </SelectField>

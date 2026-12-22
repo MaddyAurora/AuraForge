@@ -9,6 +9,7 @@ import type { IState } from "@/types/IState";
 import { laterT } from "@/util/i18n";
 
 import { downloadsForGame } from "../../../download_management/selectors";
+import type { IPluginNeed } from "../../../gamebryo_plugin_management/util/pluginNeeds";
 import { getGame } from "../../../gamemode_management/util/getGame";
 import type { IModRequirementExt } from "../../../health_check/types";
 import { findUnmetNexusRequirements } from "../../../health_check/utils/modRequirements/unmetRequirements";
@@ -54,6 +55,12 @@ export interface IRequirementProblem {
   };
 }
 
+/** A switched-on plugin only works with another plugin, which the game won't have. */
+export interface IPluginProblem extends IPluginNeed {
+  kind: "plugin";
+  id: string;
+}
+
 /** An enabled mod's own files are gone from the mods folder. */
 export interface IStagedProblem {
   kind: "staged";
@@ -89,6 +96,7 @@ export interface ISetupProblem {
 export type IDeployProblem =
   | IConflictProblem
   | IRequirementProblem
+  | IPluginProblem
   | IStagedProblem
   | IIncompatibleProblem
   | ICycleProblem
@@ -102,7 +110,13 @@ interface IDeployCheck {
 }
 
 /** The problems a deploy can go ahead with, once the owner says so. The engine can't do the rest. */
-const ACCEPTABLE = new Set<IDeployProblem["kind"]>(["conflict", "requirement", "staged", "check"]);
+const ACCEPTABLE = new Set<IDeployProblem["kind"]>([
+  "conflict",
+  "requirement",
+  "plugin",
+  "staged",
+  "check",
+]);
 
 export const isAcceptable = (problem: IDeployProblem): boolean => ACCEPTABLE.has(problem.kind);
 
@@ -114,6 +128,7 @@ export const problemMods = (problem: IDeployProblem): string[] => {
     case "cycle":
       return problem.modIds;
     case "requirement":
+    case "plugin":
     case "staged":
       return [problem.modId];
     default:
@@ -428,6 +443,17 @@ export async function findDeployProblems(
       (unmet) => nexusRequirementProblem(state, gameId, mods, problems, unmet) ?? [],
     ),
   );
+  await attempt(async () => {
+    // only answered for games with plugins
+    const answers = await api.emitAndAwait<IPluginNeed[]>("check-plugin-needs", profileId);
+    return answers.flat().map(
+      (need): IPluginProblem => ({
+        kind: "plugin",
+        id: `plugin:${need.plugin}|${need.needs}|${need.state}`.toLowerCase(),
+        ...need,
+      }),
+    );
+  });
   await attempt(() => stagedProblems(api, gameId, Object.values(enabled)));
 
   if (failures.length > 0) {

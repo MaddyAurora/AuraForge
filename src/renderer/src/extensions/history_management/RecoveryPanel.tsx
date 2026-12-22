@@ -52,8 +52,8 @@ export default function RecoveryPanel({ api }: { api: IExtensionApi }) {
         </span>
       </summary>
       <p className="my-3">
-        A backup is kept while its removal is one of History&apos;s last {limit} changes. Enabling,
-        disabling, installing and deploying count as changes. At most {limit} backups and{" "}
+        A backup is kept while its removal is one of the last {limit} changes to its game. Enabling,
+        disabling, installing and deploying count as changes. At most {limit} backups per game and{" "}
         {size(MAX_BACKUP_BYTES)} are kept; older ones are deleted first, and you are notified.
         Interrupted ones stay until you restore or delete them.
       </p>

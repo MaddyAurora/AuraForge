@@ -126,6 +126,20 @@ describe("findDeployProblems", () => {
     expect(problems.every(isAcceptable)).toBe(true);
   });
 
+  it("lists plugins that lack another one, which can be accepted", async () => {
+    await stage("a");
+    const need = { modId: "a", plugin: "Patch.esp", needs: "Big.esp", state: "missing" };
+    game.api.emitAndAwait = ((event: string) =>
+      Promise.resolve(
+        event === "check-plugin-needs" ? [[need]] : [],
+      )) as typeof game.api.emitAndAwait;
+
+    const problems = await find();
+
+    expect(problems).toMatchObject([{ kind: "plugin", ...need }]);
+    expect(problems.every(isAcceptable)).toBe(true);
+  });
+
   it("offers a finished download that meets a requirement", async () => {
     const reference = { fileMD5: "abc", logicalFileName: "Needed" };
     await stage("a", { rules: [{ type: "requires", reference } as IModRule] });

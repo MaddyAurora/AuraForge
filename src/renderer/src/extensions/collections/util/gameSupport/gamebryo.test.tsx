@@ -15,7 +15,13 @@
  */
 import { describe, expect, it, vi } from "vitest";
 
-import { makeApiHarness, makeMod, makeReference, makeRule } from "../../../../test-utils/builders";
+import {
+  makeApiHarness,
+  makeMod,
+  makeProfile,
+  makeReference,
+  makeRule,
+} from "../../../../test-utils/builders";
 import type * as fsModule from "../../../../util/fs";
 import type * as selectorsModule from "../../../../util/selectors";
 import type { IMod } from "../../../mod_management/types/IMod";
@@ -196,6 +202,37 @@ describe("gamebryo collection parser plugin force-enable", () => {
       pluginEnableActions(harness).map((a) => [a.pluginName, a.enabled]),
     );
     expect(byName).toEqual(Object.fromEntries(ALL_PLUGINS.map((name) => [name, true])));
+  });
+
+  it("leaves a plugin off that lacks a file it needs, and says so", async () => {
+    seedReaddir();
+    const harness = makeHarness();
+    const need = { modId: "inst-b", plugin: "BijinAIO.esp", needs: "Big.esp", state: "missing" };
+    const asked = vi.fn((_event: string, ..._args: unknown[]) => Promise.resolve([[need]]));
+    harness.api.emitAndAwait = asked as unknown as typeof harness.api.emitAndAwait;
+    harness.api.sendNotification = vi.fn();
+    const profile = makeProfile({ id: "p1", gameId: GAME_ID });
+    harness.setState((draft) => {
+      draft.persistent.profiles = { p1: profile };
+      draft.settings.profiles.activeProfileId = "p1";
+    });
+
+    await parser(
+      harness.api,
+      GAME_ID,
+      makeCollection({}),
+      makeMod({ id: COLLECTION_ID, type: MOD_TYPE }),
+    );
+
+    expect(asked.mock.calls[0]?.[0]).toBe("check-plugin-needs");
+    expect(
+      pluginEnableActions(harness)
+        .filter((a) => !a.enabled)
+        .map((a) => a.pluginName),
+    ).toEqual(["BijinAIO.esp"]);
+    expect(harness.api.sendNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "collection-plugins-left-off" }),
+    );
   });
 
   it("falls back to the passed-in collectionMod when the mod is absent from current state", async () => {

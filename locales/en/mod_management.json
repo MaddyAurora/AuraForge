@@ -532,7 +532,7 @@
       "title": "Deploy stopped: {{count}} problem",
       "title_plural": "Deploy stopped: {{count}} problems",
       "titleClear": "Ready to deploy",
-      "intro": "Nothing in the game folder has changed yet. Fix what's listed for the profile {{profile}}, then deploy.",
+      "intro": "This deploy hasn't started, so it hasn't changed the game folder. Fix what's listed for the profile {{profile}}, then deploy.",
       "clear": "No problems are left. Deploy puts the enabled mods of the profile {{profile}} into the game folder.",
       "checking": "Checking…",
       "checkAgain": "Check again",
@@ -568,6 +568,16 @@
         "ignore": "Ignore this requirement",
         "listed": "Its page on Nexus Mods lists this requirement.",
         "listedNote": "Its page on Nexus Mods lists this requirement and says: {{note}}"
+      },
+      "plugin": {
+        "title": "A plugin needs another one",
+        "missing": "{{plugin}} from {{mod}} is made to work with {{needs}}, but none of your mods has that file. The game may crash when it starts. Get the mod it belongs to, or switch this plugin off.",
+        "modOff": "{{plugin}} from {{mod}} is made to work with {{needs}}. That file comes with {{provider}}, which is switched off. The game may crash when it starts.",
+        "pluginOff": "{{plugin}} from {{mod}} is made to work with {{needs}}, which is switched off on the Plugins page. The game may crash when it starts.",
+        "enable": "Switch on {{name}}",
+        "find": "Search for it in Browse",
+        "disable": "Switch off this plugin",
+        "disableLabel": "Switch off only the plugin {{plugin}} and keep the rest of {{mod}}"
       },
       "staged": {
         "title": "Missing mod files",

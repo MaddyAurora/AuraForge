@@ -417,7 +417,7 @@ async function discard(root: string, id: string) {
   await fs.rm(child(root, id), { recursive: true });
 }
 
-/** Marks a backup done, then deletes the oldest past the limits and returns those. */
+/** Marks a backup done, then deletes the oldest past the limits, counted per game, and returns those. */
 export function finish(
   root: string,
   id: string,
@@ -437,9 +437,12 @@ export function finish(
       (r) => r.status === "removed" && !active.has(r.id),
     );
     let bytes = 0;
+    const perGame = new Map<string, number>();
     for (const [index, old] of completed.entries()) {
+      const newer = perGame.get(old.game) ?? 0;
+      perGame.set(old.game, newer + 1);
       bytes += old.items.reduce((sum, item) => sum + item.bytes, 0);
-      if (index > 0 && (index >= maxBackups || bytes > MAX_BACKUP_BYTES) && !pinned.has(old.id)) {
+      if (index > 0 && (newer >= maxBackups || bytes > MAX_BACKUP_BYTES) && !pinned.has(old.id)) {
         await discard(root, old.id);
         dropped.push(old);
       }

@@ -52,16 +52,17 @@ A mod whose folder is gone when its profile opens can be kept. Vortex's question
 
 ### The problems
 
-| Problem                                          | Blocks | Deploy anyway | Fixes offered                                                                                      |
-| ------------------------------------------------ | ------ | ------------- | -------------------------------------------------------------------------------------------------- |
-| Undecided file conflict                          | Yes    | Yes           | Choose which mod wins, for the pair or per file. Switch one off.                                   |
-| Required mod missing or off                      | Yes    | Yes           | Switch it on, install it if its archive is kept, open it on Nexus Mods, or ignore the requirement. |
-| Staged files missing                             | Yes    | Yes           | Reinstall from the archive, restore from a backup, or switch the mod off.                          |
-| Mods marked incompatible                         | Yes    | No            | Switch one off, or remove the rule.                                                                |
-| Rules that loop                                  | Yes    | No            | Open the loop in the rule editor.                                                                  |
-| No usable deployment method, or no game folder   | Yes    | No            | Open the setting that fixes it.                                                                    |
-| Game or tool running                             | Yes    | No            | Close it and try again.                                                                            |
-| Recommended mod missing, or update state unknown | No     | –             | Stays where it shows now.                                                                          |
+| Problem                                                                                       | Blocks | Deploy anyway | Fixes offered                                                                                      |
+| --------------------------------------------------------------------------------------------- | ------ | ------------- | -------------------------------------------------------------------------------------------------- |
+| Undecided file conflict                                                                       | Yes    | Yes           | Choose which mod wins, for the pair or per file. Switch one off.                                   |
+| Required mod missing or off                                                                   | Yes    | Yes           | Switch it on, install it if its archive is kept, open it on Nexus Mods, or ignore the requirement. |
+| Staged files missing                                                                          | Yes    | Yes           | Reinstall from the archive, restore from a backup, or switch the mod off.                          |
+| Switched-on plugin made to work with a plugin that's missing or switched off (Bethesda games) | Yes    | Yes           | Switch the other mod or plugin on, search for it in Browse, or switch off only this plugin.        |
+| Mods marked incompatible                                                                      | Yes    | No            | Switch one off, or remove the rule.                                                                |
+| Rules that loop                                                                               | Yes    | No            | Open the loop in the rule editor.                                                                  |
+| No usable deployment method, or no game folder                                                | Yes    | No            | Open the setting that fixes it.                                                                    |
+| Game or tool running                                                                          | Yes    | No            | Close it and try again.                                                                            |
+| Recommended mod missing, or update state unknown                                              | No     | –             | Stays where it shows now.                                                                          |
 
 A fix is offered only when it can work. "Install it" needs a kept archive, for example, and "Restore from a backup" needs a matching one.
 
@@ -73,7 +74,7 @@ A fix is offered only when it can work. "Install it" needs a kept archive, for e
 4. **Deploy anyway** is a quieter button that asks to confirm and names what is being accepted. The permission belongs to that one deploy and to those problems: a new problem that appears meanwhile blocks again. History records what was accepted.
    Play's own conflict check gives way to this one. Otherwise the owner would see two dialogs, or accept a conflict and still be refused by Play.
 5. **Never blocked:** purging, removing a mod's files from the game, and restoring the last deployment after a failure. Getting out of a bad state must always work.
-6. **Collections** install in stages and are incomplete until the end, so the stages deploy without the check and the final deploy is checked.
+6. **Collections** install in stages and are incomplete until the end, so the stages deploy without the check and the final deploy is checked. After that, a collection switches its plugins on, except switched-off ones that lack a file they need: those stay off, with a notice.
 
 ### A description for an AI assistant
 
@@ -121,10 +122,10 @@ It leaves out the account, API keys, the Windows user name and full folder paths
 
 Built:
 
-- **Settings > Mods > History** offers the last 20, 50 or 100 changes, for all games together. 20 stays the default. History's page and its recovery panel name the number in use, and the panel links to the setting.
+- **Settings > Mods > History** offers the last 20, 50 or 100 changes, counted for each game, so mods installed for one never cost another its backups. 20 stays the default. History's page and its recovery panel name the number in use, and the panel links to the setting.
 - **Backups follow it.** A backup lasts as long as its change, and at most as many backups are kept as changes. The 20 GiB cap on all backups together stays, and the setting names it, so a longer History can still lose a large, old backup.
 - **Lowering it asks first** when that ends undo for any change or deletes a backup, with the number of changes. It then takes effect at once. Raising it brings nothing back.
-- **A change to several mods counts once**, matching the one row History shows. It expires as a whole too.
+- **A change to several mods counts once**, matching the one row History shows, and so does everything one collection installs. It expires as a whole too.
 - The limit is `settings.history.limit`, read through `historyLimit`. `expireBeyond` in `timeline.ts` applies it.
 
 ## 4.3 · Choose and move folders

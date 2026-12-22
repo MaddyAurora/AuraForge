@@ -159,7 +159,7 @@ export async function findMissingMasters(
   return perPlugin.flat();
 }
 
-/** The plugin's requirement in LOOT's phrasing, for the health check row and the sort failure. */
+/** What the plugin lacks and what to do, for the health check row and the sort failure. */
 function describeMasterState(
   translate: IExtensionApi["translate"],
   master: string,
@@ -168,19 +168,25 @@ function describeMasterState(
   const options = { replace: { master }, ns: NAMESPACE };
   switch (state) {
     case MasterState.NotInstalled:
-      return translate('requires "{{master}}" to be installed, but it is missing', options);
+      return translate(
+        'needs "{{master}}", which none of your mods has. Get the mod it belongs to',
+        options,
+      );
     case MasterState.NotDeployed:
-      return translate('requires "{{master}}", which is installed but not deployed', options);
+      return translate(
+        'needs "{{master}}", which is installed but not in the game yet. Deploy to add it',
+        options,
+      );
     case MasterState.NotEnabled:
-      return translate('requires "{{master}}" to be enabled, but it is disabled', options);
+      return translate('needs "{{master}}", which is switched off. Switch it on', options);
     case MasterState.RemovedExternally:
       return translate(
-        'requires "{{master}}", which was in the game folder when Vortex last scanned it but is gone',
+        'needs "{{master}}", which was removed from the game folder by something else. Deploy to put it back',
         options,
       );
     case MasterState.Unscanned:
       return translate(
-        'requires "{{master}}", which is in the game folder but not in Vortex\'s plugin list',
+        'needs "{{master}}", which is in the game folder but not on the Plugins page yet. Restart AuraForge',
         options,
       );
   }
@@ -311,7 +317,7 @@ export function makeDescribeMissing(
 
 /**
  * The master-missing health check: flags every plugin with an unavailable master, forwards the
- * states the plugin list got wrong, and describes each requirement in LOOT's words.
+ * states the plugin list got wrong, and says in plain words what each one lacks.
  */
 export async function checkMissingMasters(
   api: IExtensionApi,
@@ -356,11 +362,14 @@ export async function checkMissingMasters(
     : "warning";
   return {
     description: {
-      short: "Missing Masters",
+      short: "Some plugins are missing a file they need",
       long:
-        t("Some of the enabled plugins depend on others that are not available:", {
-          ns: NAMESPACE,
-        }) +
+        t(
+          "These plugins are switched on, but each is made to work with another plugin that the " +
+            "game can't load. The game may crash when it starts. Get or switch on what's " +
+            "missing, or switch off the plugin that needs it.",
+          { ns: NAMESPACE },
+        ) +
         "[table][tbody]" +
         rows.join("\n") +
         "[/tbody][/table]",

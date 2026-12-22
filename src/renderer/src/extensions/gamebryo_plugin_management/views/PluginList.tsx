@@ -1680,7 +1680,7 @@ class PluginList extends ComponentEx<IProps, IComponentState> {
       },
       {
         id: "masters",
-        name: "Masters",
+        name: "Needs these plugins",
         edit: {},
         customRenderer: (plugin: IPluginCombined, detail: boolean, t: TranslationFunction) => (
           <MasterList

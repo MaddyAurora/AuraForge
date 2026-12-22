@@ -158,6 +158,9 @@ class PluginPersistor implements IPersistor {
   private mOnExternalChange: (reason: PluginFileConflict) => PromiseLike<"keep" | "revert">;
   private mExternalChoicePending: boolean = false;
   private mOnEmptyList: (() => void) | undefined;
+  private mBeforeFirstRead:
+    | ((gameId: VortexGameId, pluginDir: string) => Promise<void>)
+    | undefined;
   // the entries of each plugin file as this persistor last wrote them
   private mWritten: { loadorder: string[]; plugins: string[] } | undefined;
   private mRecord: typeof recordErrorSpan;
@@ -228,8 +231,10 @@ class PluginPersistor implements IPersistor {
       // ensure that the native plugins are always included
       log("debug", "synching plugins", { pluginsPath: this.mPluginPath.value });
       // read the files now and update the store
+      const kept = this.mBeforeFirstRead?.(gameMode, pluginPath(gameMode)) ?? Promise.resolve();
       return (
-        this.deserialize()
+        kept
+          .then(() => this.deserialize())
           // start watching for external changes
           .then(() => {
             this.startWatch();
@@ -283,6 +288,14 @@ class PluginPersistor implements IPersistor {
    */
   public setEmptyListCallback(cb: () => void) {
     this.mOnEmptyList = cb;
+  }
+
+  /**
+   * AuraForge: called with the folder of a game's plugin files before they're read, and so before
+   * they can be written over. Loading waits for it.
+   */
+  public setBeforeFirstRead(cb: (gameId: VortexGameId, pluginDir: string) => Promise<void>) {
+    this.mBeforeFirstRead = cb;
   }
 
   /**

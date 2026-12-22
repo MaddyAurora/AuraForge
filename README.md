@@ -19,7 +19,7 @@ AuraForge is an independent project, not made or supported by Nexus Mods. Please
 
 ### Undo and backups
 
-- **History** undoes your last 20, 50 or 100 changes, and says why when one can't be undone.
+- **History** undoes your last 20, 50 or 100 changes to each game, and says why when one can't be undone.
 - **Removing or updating a mod keeps a backup**, so you can restore the mod or go back to the version before. Backups last as long as the change stays in History, up to 20 GiB in all.
 
 ### Mod order and plugin order
@@ -46,7 +46,7 @@ The app, its settings and its data stay in one folder, apart from any Vortex you
 ## Not there yet
 
 - Automatic mod updates with Nexus Mods Premium are planned.
-- "Mod manager download" links on the Nexus Mods website don't open AuraForge.
+- "Mod manager download" links on the Nexus Mods website open AuraForge only if you switch that on in **Settings > Download**. It's off at first, because it changes a Windows setting outside AuraForge's folder. Switching it off gives the links back to the program that had them.
 - The app doesn't update itself.
 
 The [roadmap](docs/auraforge-roadmap.md) has the full picture.

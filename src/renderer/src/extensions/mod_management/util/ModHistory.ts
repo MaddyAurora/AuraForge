@@ -8,6 +8,7 @@ import type { TFunction } from "../../../util/i18n";
 import { log } from "../../../util/log";
 import { profileById } from "../../../util/selectors";
 import { bytesToString, midClip } from "../../../util/util";
+import { resolveCategoryName } from "../../category_management/util/retrieveCategoryPath";
 import {
   eligible,
   recordDeployment,
@@ -22,6 +23,7 @@ import { setDeploymentNecessary } from "../actions/deployment";
 import { setModAttribute } from "../actions/mods";
 import { CLEANUP_EVENT, describeFailed, putBackCleanup } from "./leftovers/leftovers";
 import modName from "./modName";
+import { isUserAttribute, USER_ATTRIBUTES } from "./userAttributes";
 
 export type EventTypes =
   | "mod-enabled"
@@ -48,16 +50,7 @@ interface IEventType {
   };
 }
 
-// some attributes we don't want to show because they are used internally as caches or something
-// and shouldn't be controlled by the user
-const HIDDEN_ATTRIBUTES = [
-  "noContent",
-  "installTime",
-  "content",
-  "endorsed",
-  "newestFileId",
-  "lastUpdateTime",
-];
+const isBlank = (value: unknown) => value === undefined || value === null || value === "";
 
 function shorten(t: TFunction, input: any): any {
   if (typeof input === "object") {
@@ -218,20 +211,25 @@ class ModHistory implements IHistoryStack {
       },
       "mod-attribute-changed": {
         describe: (evt) =>
-          api.translate('Mod "{{ name }}" attribute "{{ attribute }}" set: {{ to }}', {
-            replace: {
-              ...evt.data,
-              to: shorten(api.translate, evt.data.to),
+          api.translate(
+            isBlank(evt.data.to)
+              ? "{{name}}: {{what}} cleared"
+              : "{{name}}: {{what}} changed to {{to}}",
+            {
+              replace: {
+                name: evt.data.name,
+                what: api.translate(USER_ATTRIBUTES[evt.data.attribute] ?? evt.data.attribute),
+                to: this.attributeText(evt, evt.data.to),
+              },
             },
-          }),
+          ),
         revert: {
           describe: (evt) =>
-            api.translate("Revert to {{ from }}", {
-              replace: {
-                ...evt.data,
-                from: shorten(api.translate, evt.data.from),
-              },
-            }),
+            isBlank(evt.data.from)
+              ? api.translate("Clear it again")
+              : api.translate("Change back to {{ from }}", {
+                  replace: { from: this.attributeText(evt, evt.data.from) },
+                }),
           possible: (evt) => {
             const state = api.getState();
             const { attribute, id, to } = evt.data;
@@ -309,6 +307,15 @@ class ModHistory implements IHistoryStack {
     };
   }
 
+  /** A mod's detail as the user knows it: a category by its name rather than its number. */
+  private attributeText(evt: IHistoryEvent, value: unknown): string {
+    const text =
+      evt.data.attribute === "category"
+        ? resolveCategoryName(value as string, this.mApi.getState()) || value
+        : value;
+    return String(shorten(this.mApi.translate, text));
+  }
+
   public init() {
     const state: IState = undefined;
 
@@ -379,7 +386,7 @@ class ModHistory implements IHistoryStack {
                 }
                 if (prevAttributes !== currentAttributes) {
                   Object.keys(currentAttributes ?? {}).forEach((attr) => {
-                    if (HIDDEN_ATTRIBUTES.includes(attr) || attr === "version") {
+                    if (!isUserAttribute(attr)) {
                       return;
                     }
                     // only track attribute _changes_, not initialization, if there was nothing

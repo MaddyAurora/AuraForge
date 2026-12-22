@@ -5080,7 +5080,10 @@ class InstallManager {
     //     JSON.stringify(result.instructions.map(instr => _.omit(instr, ['data']))));
     this.reportUnsupported(api, instructionGroups.unsupported, archivePath);
 
-    return this.processMKDir(instructionGroups.mkdir, destinationPath)
+    // an installer finished with nothing ticked has no files to copy, and without its folder the
+    // mod would count as deleted by hand
+    return Promise.resolve(fs.ensureDirAsync(destinationPath))
+      .then(() => this.processMKDir(instructionGroups.mkdir, destinationPath))
       .then(() =>
         this.extractArchive(
           api,

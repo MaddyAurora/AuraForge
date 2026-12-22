@@ -62,9 +62,11 @@ export function addOperation(
 }
 
 /**
- * Expires the changes older than the newest `limit`. The two extensions persist separate arrays,
+ * Expires a game's changes older than its newest `limit`. Each game has its own, so installing
+ * mods for one never costs another its backups. The two extensions persist separate arrays,
  * so their entries are merged by time, with `newest` first among ties. What History shows as one
- * row counts once: the steps that share a backup, and the same change made to several mods.
+ * row counts once: the steps that share a backup, and the same change made to several mods. So
+ * does everything one collection installs.
  */
 export function expireBeyond(stacks: Stacks, limit: number, newest?: IHistoryEvent): Stacks {
   const result = { ...stacks };
@@ -81,10 +83,12 @@ export function expireBeyond(stacks: Stacks, limit: number, newest?: IHistoryEve
       (b.row.timestamp ?? 0) - (a.row.timestamp ?? 0) ||
       Number(b.row === newest) - Number(a.row === newest),
   );
-  const slots = new Set<string | IHistoryEvent>();
+  const slotsOf = new Map<string, Set<string | IHistoryEvent>>();
   let last: { row: IHistoryEvent; kept: boolean } | undefined;
   for (const { kind, i, row } of recent) {
-    const operation = row.data?.recoveryId ?? row;
+    const slots = slotsOf.get(row.gameId) ?? new Set<string | IHistoryEvent>();
+    slotsOf.set(row.gameId, slots);
+    const operation = row.data?.recoveryId ?? row.data?.collectionInstall ?? row;
     let kept = slots.has(operation);
     if (!kept && last !== undefined && sameBatch(last.row, row)) {
       kept = last.kept;

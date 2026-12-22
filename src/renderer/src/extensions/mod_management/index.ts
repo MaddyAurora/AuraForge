@@ -601,7 +601,7 @@ function reportRedundant(api: IExtensionApi, profileId: string, overwritten: IMo
     api.sendNotification({
       id: "redundant-mods",
       type: "info",
-      message: "Some mods are redundant",
+      message: "Some mods change nothing in the game",
       actions: [
         {
           title: "Show",
@@ -609,15 +609,14 @@ function reportRedundant(api: IExtensionApi, profileId: string, overwritten: IMo
             return api
               .showDialog(
                 "info",
-                t("Redundant mods"),
+                t("Mods that change nothing"),
                 {
                   bbcode: t(
-                    "Some of the enabled mods either contain no files or all files " +
-                      "they do contain are entirely overwritten by another mod. " +
-                      "These redundant mods don't do any harm except slow down " +
-                      "deployment a bit.\n" +
-                      "If you believe this to be a mistake, please check the file " +
-                      "conflicts [svg]conflict[/svg] for the mod in question.",
+                    "These mods are switched on, but either have no files or other mods " +
+                      "replace all of them. That does no harm, so you can leave them on " +
+                      "or switch them off.\n" +
+                      "If one should be doing something, look at its file " +
+                      "conflicts [svg]conflict[/svg].",
                   ),
                   checkboxes: overwritten.map(
                     (mod: IMod): ICheckbox => ({

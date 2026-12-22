@@ -104,7 +104,7 @@ type IProps = IBaseProps & {
 function warningText(t: TranslationFunction, key: string) {
   return t(
     {
-      "missing-master": "Plugin has missing masters",
+      "missing-master": "Needs a plugin that's missing or switched off",
       "loot-messages": "LOOT warnings",
     }[key] || key,
   );
@@ -122,7 +122,14 @@ const PluginFlags = (props: IProps): JSX.Element => {
 
   if (plugin.isMaster) {
     const key = `ico-master-${plugin.id}`;
-    flags.push(<tooltip.Icon id={key} key={key} name="plugin-master" tooltip={t("Master")} />);
+    flags.push(
+      <tooltip.Icon
+        id={key}
+        key={key}
+        name="plugin-master"
+        tooltip={t("Main file: loads before normal plugins")}
+      />,
+    );
   }
 
   if (plugin.isBlueprint) {

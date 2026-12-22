@@ -3,6 +3,7 @@ import type { VortexGameId } from "@vortex/shared";
 import type { IExtensionApi } from "@/types/IExtensionContext";
 import { getBatchContext, withBatchContext } from "@/util/BatchContext";
 
+import { setPluginEnabled } from "../../../gamebryo_plugin_management/actions/loadOrder";
 import { setModRequirementHidden } from "../../../health_check/actions/persistent";
 import { setModsEnabled } from "../../../profile_management/actions/profiles";
 import { setDeploymentNecessary } from "../../actions/deployment";
@@ -28,6 +29,17 @@ export const switchMod = async (
 ): Promise<void> => {
   // the deploy is waiting already, so the change mustn't start another
   await setModsEnabled(api, target.profileId, [modId], enabled, { allowAutoDeploy: false });
+  changed(api, target);
+};
+
+/** Switches one plugin on or off, leaving the rest of its mod as it is. */
+export const switchPlugin = (
+  api: IExtensionApi,
+  target: IFixTarget,
+  plugin: string,
+  enabled: boolean,
+): void => {
+  api.store.dispatch(setPluginEnabled(plugin, enabled));
   changed(api, target);
 };
 

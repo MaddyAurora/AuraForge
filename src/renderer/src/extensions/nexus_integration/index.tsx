@@ -119,6 +119,7 @@ import { nexusModPageUrl } from "./util/nexus_urls/nexusUrls";
 import retrieveCategoryList from "./util/retrieve_categories/retrieveCategories";
 import Tracking from "./util/tracking";
 import { makeFileUID } from "./util/UIDs";
+import { DownloadLinks } from "./views/DownloadLinks";
 import FreeUserDLDialog from "./views/FreeUserDLDialog";
 import GoPremiumDashlet from "./views/GoPremiumDashlet";
 import LoginDialog from "./views/LoginDialog";
@@ -1047,7 +1048,8 @@ function once(api: IExtensionApi, callbacks: Array<(nexus: NexusT) => void>) {
       }
     }
 
-    // Internal links remain available without claiming the Windows association.
+    // Links work inside the app without claiming the Windows association, which only the switch
+    // in Settings does.
     void api.registerProtocol("nxm", false, nxmProtocol.handleLink);
 
     api.registerRepositoryLookup("nexus", true, makeRepositoryLookup(api, nexus));
@@ -1466,6 +1468,8 @@ function init(context: IExtensionContext): boolean {
 
   // the connection is built later, in the once() callback, so it's read lazily
   nxmProtocol = new NxmProtocol(context.api, () => nexus);
+
+  context.registerSettings("Download", DownloadLinks, undefined, undefined, 80);
 
   // this makes it so the download manager can use nxm urls as download urls
   context.registerDownloadProtocol("nxm", nxmProtocol.resolve);
