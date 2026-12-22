@@ -120,7 +120,10 @@ it("deletes one backup only after confirming", async () => {
   await waitFor(() => expect(screen.queryByTestId("recovery-confirm-delete")).toBeNull(), {
     timeout: 5000,
   });
-  expect(screen.queryByTestId("recovery-delete")).toBeNull();
+  // The row can still be there for a moment until the reload finishes.
+  await waitFor(() => expect(screen.queryByTestId("recovery-delete")).toBeNull(), {
+    timeout: 5000,
+  });
 });
 
 it("lists readable backups next to a damaged one", async () => {
