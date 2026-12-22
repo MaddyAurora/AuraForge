@@ -47,7 +47,7 @@ import { stateReducer } from "./reducers/state";
 import { transactionsReducer } from "./reducers/transactions";
 import type { DownloadState, IDownload } from "./types/IDownload";
 import { ensureDownloadsDirectory } from "./util/downloadDirectory";
-import { isTempDownloadName } from "./util/downloadNames";
+import { isForeignDownload, isTempDownloadName } from "./util/downloadNames";
 import extendAPI from "./util/extendApi";
 import getDownloadGames from "./util/getDownloadGames";
 import { finalizeDownload } from "./util/postprocessDownload";
@@ -262,7 +262,7 @@ function removeInvalidFileExts(api: IExtensionApi, gameId?: string) {
     .then((files: string[]) => {
       return PromiseBB.all(
         files.map((fileName) => {
-          if (!knownArchiveExt(fileName) && !isTempDownloadName(fileName)) {
+          if (isForeignDownload(fileName)) {
             return fs.removeAsync(path.join(downloadPath, fileName)).catch(() => null);
           }
         }),

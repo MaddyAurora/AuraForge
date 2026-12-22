@@ -17,10 +17,16 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 import getVortexPath from "../../util/getVortexPath";
 import { downloadPathForGame } from "../download_management/selectors";
 import { installPathForGame } from "../mod_management/selectors";
+import { heldBytes } from "../mod_management/util/leftovers/heldFiles";
+import {
+  FIND_LEFTOVERS_EVENT,
+  HELD_CHANGED_EVENT,
+} from "../mod_management/util/leftovers/leftovers";
 import {
   DELETE_ARCHIVES_EVENT,
   hasInstalledArchives,
 } from "../mod_management/util/mod_archives/modArchives";
+import { HeldFiles } from "./HeldFiles";
 import { MoveFolder } from "./MoveFolder";
 import { size } from "./useRecovery";
 
@@ -49,14 +55,16 @@ export async function measure(folder: string): Promise<IMeasure> {
   } catch {
     return { missing: true };
   }
-  const [bytes, free] = await Promise.all([
+  const [bytes, held, free] = await Promise.all([
     calculateFolderSize(folder),
+    // has a card of its own
+    heldBytes(folder),
     fs
       .statfs(folder)
       .then(({ bavail, bsize }) => bavail * bsize)
       .catch(() => undefined),
   ]);
-  return { bytes, free };
+  return { bytes: bytes - held, free };
 }
 
 const countOf = (value: object | undefined) => Object.keys(value ?? {}).length;
@@ -68,6 +76,7 @@ const countOf = (value: object | undefined) => Object.keys(value ?? {}).length;
  * deleted, and other clearing happens elsewhere.
  */
 export default function StoragePage(props: { active?: boolean; pageId?: string }) {
+  const { api } = useMainContext();
   const activeId = useSelector(activeGameId);
   const gameId = activeId === undefined ? undefined : VortexGameId(activeId);
   const areas = useSelector((state: IState): IStorageArea[] => {
@@ -120,12 +129,26 @@ export default function StoragePage(props: { active?: boolean; pageId?: string }
         isFullWidth
         subtitle="Where this game's files are kept, and how much room they take."
         title="Storage"
-      />
+      >
+        {gameId !== undefined && (
+          <Button
+            appearance="moderate"
+            brand="neutral"
+            data-testid="storage-find-leftovers"
+            leftIcon="search"
+            size="sm"
+            onClick={() => api.events.emit(FIND_LEFTOVERS_EVENT, gameId)}
+          >
+            Find unused files…
+          </Button>
+        )}
+      </PageHeader>
       <PageScroll isFullWidth>
         <div className="flex flex-col gap-4 px-6 py-5">
           {areas.map((area) => (
             <StorageCard area={area} gameId={gameId} key={area.id} />
           ))}
+          {gameId !== undefined && <HeldFiles gameId={gameId} />}
         </div>
       </PageScroll>
     </Page>
@@ -150,6 +173,11 @@ function StorageCard({ area, gameId }: { area: IStorageArea; gameId: VortexGameI
       area.id === "downloads" && gameId !== undefined && hasInstalledArchives(state, gameId),
   );
   const remeasure = useCallback(() => setRevision((value) => value + 1), []);
+
+  useEffect(() => {
+    window.addEventListener(HELD_CHANGED_EVENT, remeasure);
+    return () => window.removeEventListener(HELD_CHANGED_EVENT, remeasure);
+  }, [remeasure]);
 
   useEffect(() => {
     let current = true;

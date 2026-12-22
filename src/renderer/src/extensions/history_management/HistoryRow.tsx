@@ -15,6 +15,7 @@ const DOT: Record<string, string> = {
   "recovery-batch": "bg-red-400",
   "deployment-checkpoint": "bg-primary-400",
   "deployed-anyway": "bg-warning-strong",
+  "files-cleaned": "bg-sky-400",
   "plugins-sorted": "bg-amber-400",
   "mod-version-changed": "bg-amber-400",
 };

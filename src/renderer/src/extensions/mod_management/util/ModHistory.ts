@@ -1,11 +1,13 @@
+import { VortexGameId } from "@vortex/shared";
 import { batch } from "redux-act";
 
 import type { IExtensionApi } from "../../../types/IExtensionContext";
 import type { IState } from "../../../types/IState";
+import { ProcessCanceled } from "../../../util/CustomErrors";
 import type { TFunction } from "../../../util/i18n";
 import { log } from "../../../util/log";
 import { profileById } from "../../../util/selectors";
-import { midClip } from "../../../util/util";
+import { bytesToString, midClip } from "../../../util/util";
 import {
   eligible,
   recordDeployment,
@@ -18,6 +20,7 @@ import { setModEnabled } from "../../profile_management/actions/profiles";
 import type { IProfile } from "../../profile_management/types/IProfile";
 import { setDeploymentNecessary } from "../actions/deployment";
 import { setModAttribute } from "../actions/mods";
+import { CLEANUP_EVENT, describeFailed, putBackCleanup } from "./leftovers/leftovers";
 import modName from "./modName";
 
 export type EventTypes =
@@ -265,6 +268,36 @@ class ModHistory implements IHistoryStack {
             count: evt.data.count,
             replace: { mods: shown + more },
           });
+        },
+      },
+      [CLEANUP_EVENT]: {
+        describe: (evt) => {
+          const { count, left, bytes, name, deleted } = evt.data;
+          // what was put back before the rest was deleted isn't among it
+          const shown: number = deleted ? (left ?? count) : count;
+          const what =
+            count === 1
+              ? name
+              : api.translate(shown === 1 ? "1 unused file" : "{{shown}} unused files", {
+                  replace: { shown },
+                });
+          return deleted
+            ? api.translate("Cleaned up {{what}} and deleted for good", { replace: { what } })
+            : api.translate("Moved {{what}} to the holding folder, {{size}}", {
+                replace: { what, size: bytesToString(bytes) },
+              });
+        },
+        revert: {
+          describe: (evt) => (evt.data.deleted ? undefined : api.translate("Put back")),
+          possible: (evt) => !evt.data.deleted,
+          do: async (evt) => {
+            const { failed } = await putBackCleanup(api, VortexGameId(evt.gameId), evt.data.heldId);
+            if (failed.length > 0) {
+              throw new ProcessCanceled(
+                `Some files weren't put back. ${describeFailed(failed).replaceAll("\n", "; ")}.`,
+              );
+            }
+          },
         },
       },
       "will-deploy": {

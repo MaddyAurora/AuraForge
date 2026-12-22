@@ -1,11 +1,23 @@
 import { access } from "node:fs/promises";
 import * as path from "path";
 
+import { knownArchiveExt } from "../../../util/archives";
 import type { IDownload } from "../types/IDownload";
 
 // Placeholder filename a download uses on disk while in progress, renamed to the
 // real name on completion. The UI shows friendlyDownloadName in its place.
 export const TEMP_DOWNLOAD_PREFIX = "__vortex_tmp_";
+
+/**
+ * AuraForge: the folder inside a downloads or staging folder that cleaned files are held in until
+ * the user deletes them for good. Nothing that tidies those folders may touch it. The prefix hides
+ * it from the scans for downloads and mods.
+ */
+export const HELD_FOLDER = "__vortex_held_files";
+
+/** Whether an entry of a downloads folder doesn't belong there, so tidying it may delete it. */
+export const isForeignDownload = (name: string): boolean =>
+  !knownArchiveExt(name) && !isTempDownloadName(name) && name.toLowerCase() !== HELD_FOLDER;
 
 export function isTempDownloadName(name: string | undefined): boolean {
   return name !== undefined && name.startsWith(TEMP_DOWNLOAD_PREFIX);

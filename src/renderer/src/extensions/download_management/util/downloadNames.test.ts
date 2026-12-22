@@ -9,6 +9,8 @@ import type { IDownload } from "../types/IDownload";
 import {
   TEMP_DOWNLOAD_PREFIX,
   freeDownloadName,
+  HELD_FOLDER,
+  isForeignDownload,
   friendlyDownloadName,
   isTempDownloadName,
   nameFromUrl,
@@ -22,6 +24,19 @@ const cdnUrl =
 
 // friendlyDownloadName only reads a handful of fields; cast partial fixtures.
 const download = (props: Partial<IDownload>): IDownload => props as IDownload;
+
+describe("isForeignDownload", () => {
+  it("never lets the tidying at start delete the folder cleaned files are held in", () => {
+    expect(isForeignDownload(HELD_FOLDER)).toBe(false);
+  });
+
+  it("spares archives and running downloads, and nothing else", () => {
+    expect(["a.zip", tempName, "readme.txt", "folder"].filter(isForeignDownload)).toEqual([
+      "readme.txt",
+      "folder",
+    ]);
+  });
+});
 
 describe("isTempDownloadName", () => {
   it("recognises the temporary placeholder name", () => {

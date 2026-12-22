@@ -24,6 +24,8 @@ const NOTES = new Set([
   "did-deploy",
   "deployed-anyway",
   "plugins-sorted",
+  // its files are held until the user deletes them, however many changes follow
+  "files-cleaned",
 ]);
 
 /** Adds a mod or plugin change and expires what that pushes past the limit. */

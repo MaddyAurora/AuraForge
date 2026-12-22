@@ -83,6 +83,7 @@ import { setTransferMods } from "./actions/transactions";
 import { CollectionUpdateWarning } from "./components/collection_update_warning/CollectionUpdateWarning";
 import { DeleteArchivesDialog } from "./components/delete_archives/DeleteArchivesDialog";
 import { DeployProblemsDialog } from "./components/deploy_problems/DeployProblemsDialog";
+import { LeftoversDialog } from "./components/leftovers/LeftoversDialog";
 import {
   onAddMod,
   onGameModeActivated,
@@ -2369,6 +2370,7 @@ function init(context: IExtensionContext): boolean {
   context.registerDialog("collection-update-warning", CollectionUpdateWarning);
   context.registerDialog("deploy-problems", DeployProblemsDialog);
   context.registerDialog("delete-archives", DeleteArchivesDialog);
+  context.registerDialog("find-leftovers", LeftoversDialog);
 
   // one function, as the dialog loads the manifest again whenever it changes
   const loadManifest = (gameId: VortexGameId) => getManifest(context.api, "", gameId);

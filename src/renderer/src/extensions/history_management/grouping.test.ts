@@ -44,3 +44,21 @@ it("records each mod of one removal under that removal's backup", () => {
   ]);
   expect(groupTimeline(removals).map((group) => group.events.length)).toEqual([1, 2]);
 });
+
+it("says of a cleanup only what was deleted, and offers no undo after that", () => {
+  const history = new ModHistory(makeApiHarness({}, []).api);
+  const event = {
+    id: "1",
+    type: "files-cleaned",
+    gameId: GAME,
+    reverted: false,
+    timestamp: 1,
+    data: { heldId: "h", count: 5, bytes: 2048, name: "a.zip", left: 1 },
+  };
+  expect(history.canRevert(event)).toBe("yes");
+
+  const deleted = { ...event, data: { ...event.data, deleted: true } };
+  expect(history.describe(deleted)).toBe("Cleaned up 1 unused file and deleted for good");
+  expect(history.canRevert(deleted)).toBe("invalid");
+  expect(history.describeRevert(deleted)).toBeUndefined();
+});

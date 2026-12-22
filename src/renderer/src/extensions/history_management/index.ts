@@ -63,8 +63,19 @@ function makeAddToHistory(api: IExtensionApi) {
 }
 
 function onErrorImpl(api: IExtensionApi, err: Error, evt: IHistoryEvent, stackId: string) {
-  const allowReport = !(err instanceof ProcessCanceled || err instanceof UserCanceled);
-  api.showErrorNotification("Failed to revert event", err, { allowReport });
+  if (err instanceof ProcessCanceled) {
+    // says why in words meant for the user, so it needs no error window
+    api.sendNotification({
+      id: "history-not-undone",
+      type: "warning",
+      title: "Not fully undone",
+      message: err.message,
+    });
+  } else {
+    api.showErrorNotification("Failed to revert event", err, {
+      allowReport: !(err instanceof UserCanceled),
+    });
+  }
   if (evt.reverted) {
     api.store.dispatch(setHistoryEvent(stackId, { ...evt, reverted: false }));
   }

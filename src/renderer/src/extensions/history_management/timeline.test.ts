@@ -28,6 +28,15 @@ const many = (count: number, make: () => IHistoryEvent) => Array.from({ length: 
 const expired = (events: IHistoryEvent[]) => events.filter((entry) => entry.expired);
 
 describe("addOperation", () => {
+  it("never expires a cleanup, whose files are held until deleted, nor counts it", () => {
+    const stacks = add({}, "mods", event("mod-installed"), event("files-cleaned"));
+    const later = add(stacks, "mods", ...many(19, () => event("mod-attribute", {}, "fallout4")));
+    expect(expired(later.mods)).toEqual([]);
+
+    const past = add(later, "mods", ...many(5, () => event("mod-attribute", {}, "fallout4")));
+    expect(past.mods.find(({ type }) => type === "files-cleaned")?.expired).toBeUndefined();
+  });
+
   it("shares 20 slots between mods and plugins of every game", () => {
     let stacks = add({}, "mods", event("recovery-batch"));
     stacks = add(stacks, "plugins", ...many(19, () => event("plugin-enabled", {}, "fallout4")));

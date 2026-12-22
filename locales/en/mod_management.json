@@ -656,6 +656,52 @@
         "linked": "To install again, download the archive from Nexus Mods first:",
         "unlinked": "No download link, so you'd have to find the archive yourself:"
       }
+    },
+    "leftovers": {
+      "title": "Unused files",
+      "looking": "Looking for unused files…",
+      "none": "No unused downloads or mod folders found.",
+      "failed": "The search failed: {{error}}",
+      "intro": "Nothing is ticked for you. What you choose moves to a holding folder on the same drive, and History can put it back until you delete it for good on the Storage page.",
+      "effect": "Archives you clean up also leave the Mods and Downloads pages. Moving them doesn't free space yet.",
+      "choose": "Clean up {{file}}",
+      "installed": "Installed: {{mod}}",
+      "selectAll": "Select all {{files}}",
+      "selectNone": "Select none",
+      "reasons": {
+        "uninstalled": {
+          "title": "Archives of uninstalled mods ({{files}})",
+          "hint": "Only needed to install these mods again."
+        },
+        "otherVersion": {
+          "title": "Archives of another version ({{files}})",
+          "hint": "The mod is installed from a different file. This may be an update you haven't installed yet."
+        },
+        "neverInstalled": {
+          "title": "Archives not installed yet ({{files}})",
+          "hint": "You may have downloaded these to install later."
+        },
+        "unfinished": {
+          "title": "Left by interrupted downloads ({{files}})",
+          "hint": "No download uses these any more."
+        },
+        "noMod": {
+          "title": "Folders no mod uses ({{files}})",
+          "hint": "AuraForge doesn't know what these are. Look inside before you clean them up."
+        }
+      },
+      "nothingChosen": "Nothing chosen",
+      "confirm": "Move {{files}} to holding folder, {{size}}",
+      "working": "Moving…",
+      "doneTitle": "Moved to the holding folder",
+      "doneNoneTitle": "Nothing was moved",
+      "done": "{{files}} moved, {{size}}. Delete them for good on the Storage page to free the space, or put them back there or from History.",
+      "kept": "Left where they were ({{files}})",
+      "keptReasons": {
+        "missing": "It isn't there any more",
+        "failed": "In use now, or Windows wouldn't move it",
+        "exists": "Something else is in its place"
+      }
     }
   },
   "modsDropTarget": {
