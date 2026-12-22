@@ -1,3 +1,4 @@
+import type { Stats } from "node:fs";
 import { lstat } from "node:fs/promises";
 import * as path from "path";
 
@@ -20,7 +21,7 @@ import type { DirectoryCleaningMode, IGame } from "../../types/IGame";
 import type { IState } from "../../types/IState";
 import { getGame, UserCanceled } from "../../util/api";
 import * as fs from "../../util/fs";
-import type { Normalize } from "../../util/getNormalizeFunc";
+import getNormalizeFunc, { type Normalize } from "../../util/getNormalizeFunc";
 import { activeGameId } from "../../util/selectors";
 import { truthy } from "../../util/util";
 import type { IDeploymentFailure } from "./actions/session";
@@ -72,6 +73,7 @@ interface IDeploymentContext {
   previousDeployment: IDeployment;
   newDeployment: IDeployment;
   onComplete: () => void;
+  record?: (previous: IDeployedFile[], next: IDeployedFile[]) => Promise<void>;
 }
 
 export async function mapWithConcurrency<T, R>(
@@ -181,6 +183,37 @@ abstract class LinkingActivator implements IDeploymentMethod {
     });
   }
 
+  public recordChanges(
+    record: (previous: IDeployedFile[], next: IDeployedFile[]) => Promise<void>,
+  ): void {
+    this.mContext.record = record;
+  }
+
+  public async settleInterrupted(
+    dataPath: string,
+    installationPath: string,
+    previous: IDeployedFile[],
+    next: IDeployedFile[],
+  ): Promise<IDeployedFile[]> {
+    const normalize = await getNormalizeFunc(dataPath);
+    const byPath = new Map<string, { before?: IDeployedFile; after?: IDeployedFile }>();
+    const entryFor = (file: IDeployedFile) => {
+      const key = normalize(path.join(file.target || "", file.relPath));
+      const entry = byPath.get(key) ?? {};
+      byPath.set(key, entry);
+      return entry;
+    };
+    previous.forEach((file) => (entryFor(file).before = file));
+    next.forEach((file) => (entryFor(file).after = file));
+
+    const settled = await mapWithConcurrency(
+      [...byPath.values()],
+      ({ before, after }) => this.settleFile(dataPath, installationPath, before, after),
+      50,
+    );
+    return settled.filter((file) => file !== undefined);
+  }
+
   public finalize(
     gameId: string,
     dataPath: string,
@@ -219,7 +252,6 @@ abstract class LinkingActivator implements IDeploymentMethod {
       modified: contentChanged.length,
     });
 
-    const total = added.length + removed.length + sourceChanged.length + contentChanged.length;
     let count = 0;
     const progress = () => {
       if (progressCB !== undefined) {
@@ -252,21 +284,36 @@ abstract class LinkingActivator implements IDeploymentMethod {
       recordFailure(file);
     };
 
+    const changed = [...sourceChanged, ...contentChanged];
+    const total = added.length + removed.length + changed.length;
+    const recorded =
+      context.record === undefined || total === 0
+        ? Promise.resolve()
+        : context.record(
+            [...removed, ...changed].map((key) => context.previousDeployment[key]),
+            [...added, ...changed].map((key) => context.newDeployment[key]),
+          );
+
     return (
-      mapWithConcurrency(
-        removed,
-        (key) =>
-          this.removeDeployedFile(installationPath, dataPath, key, true).catch((err: unknown) => {
-            // these keys are no longer in newDeployment
-            const file = context.previousDeployment[key];
-            log("warn", "failed to remove deployed file", {
-              link: file?.relPath,
-              error: getErrorMessageOrDefault(err),
-            });
-            recordFailure(file);
-          }),
-        50,
-      )
+      recorded
+        .then(() =>
+          mapWithConcurrency(
+            removed,
+            (key) =>
+              this.removeDeployedFile(installationPath, dataPath, key, true).catch(
+                (err: unknown) => {
+                  // these keys are no longer in newDeployment
+                  const file = context.previousDeployment[key];
+                  log("warn", "failed to remove deployed file", {
+                    link: file?.relPath,
+                    error: getErrorMessageOrDefault(err),
+                  });
+                  recordFailure(file);
+                },
+              ),
+            50,
+          ),
+        )
         .then(() =>
           this.unlinkChanged(sourceChanged, installationPath, dataPath, onRemoveError).then(
             (keys) => {
@@ -627,6 +674,14 @@ abstract class LinkingActivator implements IDeploymentMethod {
    */
   protected abstract canRestore(): boolean;
 
+  /**
+   * Called for a staged file that turned out not to be deployed after an interruption, for a method
+   * that keeps marks about its links in the staging folder.
+   */
+  protected forgetLink(_sourcePath: string): Promise<void> {
+    return Promise.resolve();
+  }
+
   protected get api(): IExtensionApi {
     return this.mApi;
   }
@@ -725,6 +780,56 @@ abstract class LinkingActivator implements IDeploymentMethod {
       50,
     );
     return keys.filter((key) => !failed.has(key));
+  }
+
+  /** Which of a file's two entries is on disk, if any; without one the game's own file goes back. */
+  private async settleFile(
+    dataPath: string,
+    installationPath: string,
+    before: IDeployedFile | undefined,
+    after: IDeployedFile | undefined,
+  ): Promise<IDeployedFile | undefined> {
+    const either = after ?? before;
+    const outputPath = path.join(dataPath, either.target || "", either.relPath);
+    const staged = (file: IDeployedFile) => path.join(installationPath, file.source, file.relPath);
+
+    let stats: Stats | undefined;
+    try {
+      stats = await lstat(outputPath);
+    } catch (err: unknown) {
+      if (getErrorCode(err) !== "ENOENT") {
+        // can't tell; an entry that's still listed is checked again by the next deployment
+        return either;
+      }
+    }
+    if (stats === undefined) {
+      for (const file of [before, after]) {
+        if (file !== undefined) {
+          await this.forgetLink(staged(file));
+        }
+      }
+      if (!(await isAbsent(outputPath + BACKUP_TAG))) {
+        await fs.renameAsync(outputPath + BACKUP_TAG, outputPath);
+      }
+      return undefined;
+    }
+    for (const file of [after, before]) {
+      if (file !== undefined && (await this.isLink(outputPath, staged(file)))) {
+        return file;
+      }
+    }
+    if (before === undefined) {
+      return undefined;
+    }
+    // no link: a copy of the deployed file, or the game's own file that is already back
+    if (!(await isAbsent(outputPath + BACKUP_TAG))) {
+      return before;
+    }
+    const source = await lstat(staged(before)).catch(() => undefined);
+    const isCopy =
+      Math.abs(stats.mtime.getTime() - before.time) < 1000 &&
+      (source === undefined || source.size === stats.size);
+    return isCopy ? before : undefined;
   }
 
   private removeDeployedFile(

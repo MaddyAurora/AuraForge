@@ -3,7 +3,12 @@ import { lstat, readFile } from "node:fs/promises";
 import * as path from "path";
 
 import type msgpackT from "@msgpack/msgpack";
-import { getErrorCode, getErrorMessageOrDefault, unknownToError } from "@vortex/shared";
+import {
+  getErrorCode,
+  getErrorMessageOrDefault,
+  unknownToError,
+  VortexGameId,
+} from "@vortex/shared";
 import { VortexError } from "@vortex/shared/errors";
 import { sync as writeAtomicSync } from "write-file-atomic";
 
@@ -15,6 +20,7 @@ import ConcurrencyLimiter from "../../../util/ConcurrencyLimiter";
 import { ProcessCanceled, UserCanceled } from "../../../util/CustomErrors";
 import * as fs from "../../../util/fs";
 import { writeFileAtomic } from "../../../util/fsAtomic";
+import getNormalizeFunc from "../../../util/getNormalizeFunc";
 import getVortexPath from "../../../util/getVortexPath";
 import type { TFunction } from "../../../util/i18n";
 import { log } from "../../../util/log";
@@ -25,6 +31,7 @@ import { getGame } from "../../gamemode_management/util/getGame";
 import type { IDeploymentManifest, ManifestFormat } from "../types/IDeploymentManifest";
 import type { IDeployedFile, IDeploymentMethod } from "../types/IDeploymentMethod";
 import { deployedFilePath } from "./deployedFilePath";
+import { abandonJournal, clearJournal, interruptedJournal, writeJournal } from "./deployJournal";
 import { getActivator, getCurrentActivator } from "./deploymentMethods";
 import format_1 from "./manifest_formats/format_1";
 
@@ -508,7 +515,120 @@ export function getManifest(
   }
 }
 
-export function loadActivation(
+/** What a deployment or purge changes, for one mod type. */
+export interface IDeployTarget {
+  gameId: VortexGameId;
+  modType: string;
+  deployPath: string;
+  stagingPath: string;
+}
+
+/** Finishes a deployment, noting beforehand what changes so an interruption can be sorted out. */
+export async function finalizeRecorded(
+  api: IExtensionApi,
+  method: IDeploymentMethod,
+  { gameId, modType, deployPath, stagingPath }: IDeployTarget,
+  progressCB?: (files: number, total: number) => void,
+): Promise<IDeployedFile[]> {
+  method.recordChanges?.((previous, next) =>
+    writeJournal(stagingPath, modType, {
+      instance: api.getState().app.instanceId,
+      gameId,
+      method: method.id,
+      targetPath: deployPath,
+      previous,
+      next,
+    }),
+  );
+  try {
+    return await method.finalize(gameId, deployPath, stagingPath, progressCB);
+  } catch (err) {
+    abandonJournal(stagingPath, modType);
+    throw err;
+  }
+}
+
+/** Notes that a mod type's deployed files are about to be removed. Saving the manifest ends it. */
+export async function recordPurge(
+  api: IExtensionApi,
+  method: IDeploymentMethod,
+  { gameId, modType, deployPath, stagingPath }: IDeployTarget,
+  deployed: IDeployedFile[],
+): Promise<void> {
+  if (deployed.length > 0 && method.settleInterrupted !== undefined) {
+    await writeJournal(stagingPath, modType, {
+      instance: api.getState().app.instanceId,
+      gameId,
+      method: method.id,
+      targetPath: deployPath,
+      previous: deployed,
+      next: [],
+    });
+  }
+}
+
+/**
+ * Sorts out a deployment or purge that was interrupted: every file it was changing is looked at,
+ * the game's own files that were set aside go back where no mod's file is, and the manifest then
+ * lists what is really deployed. Resolves to whether there was one.
+ */
+export async function settleInterrupted(
+  api: IExtensionApi,
+  { gameId, modType, deployPath, stagingPath }: IDeployTarget,
+): Promise<boolean> {
+  const journal = await interruptedJournal(stagingPath, modType);
+  if (journal === undefined) {
+    return false;
+  }
+  const instanceId = api.getState().app.instanceId;
+  const method = getActivator(journal.method);
+  if (
+    journal.instance !== instanceId ||
+    journal.gameId !== gameId ||
+    journal.targetPath !== deployPath ||
+    method?.settleInterrupted === undefined
+  ) {
+    log("warn", "a journal of another deployment is left alone", { gameId, modType });
+    return false;
+  }
+  const manifest = await getManifestImpl(
+    api,
+    instanceId,
+    manifestPaths(deployPath, stagingPath, modType),
+  );
+  const { previous, next } = journal;
+  const settled = await method.settleInterrupted(deployPath, stagingPath, previous, next);
+
+  const normalize = await getNormalizeFunc(deployPath);
+  const place = (file: IDeployedFile) => normalize(path.join(file.target || "", file.relPath));
+  const looked = new Set([...previous, ...next].map(place));
+  const files = [...manifest.files.filter((file) => !looked.has(place(file))), ...settled];
+  log("warn", "sorted out an interrupted deployment", {
+    gameId,
+    modType,
+    changing: looked.size,
+    deployed: settled.length,
+  });
+  // this also ends the journal
+  await saveActivation(gameId, modType, instanceId, deployPath, stagingPath, files, method.id);
+  return true;
+}
+
+/** Sorts out whatever deployment or purge of a game was interrupted, for all its mod types. */
+export async function settleGame(api: IExtensionApi, gameId: VortexGameId): Promise<boolean> {
+  const state = api.getState();
+  const gamePath = discoveryByGame(state, gameId)?.path;
+  const stagingPath = installPathForGame(state, gameId);
+  const modPaths = gamePath === undefined ? {} : (getGame(gameId)?.getModPaths?.(gamePath) ?? {});
+  let interrupted = false;
+  for (const modType of Object.keys(modPaths).filter((type) => truthy(modPaths[type]))) {
+    const target = { gameId, modType, deployPath: modPaths[modType], stagingPath };
+    interrupted = (await settleInterrupted(api, target)) || interrupted;
+  }
+  return interrupted;
+}
+
+export async function loadActivation(
   api: IExtensionApi,
   gameId: string,
   modType: string,
@@ -517,8 +637,9 @@ export function loadActivation(
   activator: IDeploymentMethod,
 ): Promise<IDeployedFile[]> {
   if (deployPath === undefined) {
-    return Promise.resolve([]);
+    return [];
   }
+  await settleInterrupted(api, { gameId: VortexGameId(gameId), modType, deployPath, stagingPath });
   const state: IState = api.store.getState();
   const instanceId = state.app.instanceId;
   return getManifestImpl(api, instanceId, manifestPaths(deployPath, stagingPath, modType)).then(
@@ -553,7 +674,26 @@ export function loadActivation(
   );
 }
 
-export function saveActivation(
+/** Saves a mod type's manifest, which ends the change that was noted for it. */
+export async function saveActivation(
+  gameId: string,
+  modType: string,
+  instance: string,
+  gamePath: string,
+  stagingPath: string,
+  activation: IDeployedFile[],
+  activatorId?: string,
+): Promise<void> {
+  try {
+    await writeManifest(gameId, modType, instance, gamePath, stagingPath, activation, activatorId);
+  } catch (err) {
+    abandonJournal(stagingPath, modType);
+    throw err;
+  }
+  await clearJournal(stagingPath, modType);
+}
+
+function writeManifest(
   gameId: string,
   modType: string,
   instance: string,

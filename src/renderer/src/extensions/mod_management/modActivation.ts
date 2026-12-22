@@ -1,5 +1,7 @@
 import * as path from "path";
 
+import { VortexGameId } from "@vortex/shared";
+
 import { log } from "../../logging";
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import { UserCanceled } from "../../util/CustomErrors";
@@ -9,6 +11,7 @@ import { truthy } from "../../util/util";
 import { mergedSourceName } from "./modMerging";
 import type { IDeployedFile, IDeploymentMethod } from "./types/IDeploymentMethod";
 import type { IMod } from "./types/IMod";
+import { finalizeRecorded } from "./util/activationStore";
 import type BlacklistSet from "./util/BlacklistSet";
 import { fileOverrideEntries } from "./util/BlacklistSet";
 import renderModName from "./util/modName";
@@ -103,7 +106,17 @@ async function deployMods(
       ? undefined
       : (files: number, total: number) =>
           progressCB(`${files}/${total} files`, 50 + (files * 50) / total);
-  return method.finalize(gameId, destinationPath, installationPath, cb);
+  return finalizeRecorded(
+    api,
+    method,
+    {
+      gameId: VortexGameId(gameId),
+      modType: typeId,
+      deployPath: destinationPath,
+      stagingPath: installationPath,
+    },
+    cb,
+  );
 }
 
 export default deployMods;

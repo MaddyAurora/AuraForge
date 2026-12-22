@@ -339,3 +339,12 @@ export const persistDiffMiddleware = createPersistDiffMiddleware();
 export function flushPendingDiffsSync(): void {
   activeSyncFlush?.();
 }
+
+/**
+ * AuraForge: resolves once every state change made so far is on disk. Wait for it before deleting
+ * files that the saved state still points to, or a crash right after leaves neither.
+ */
+export async function stateWritten(): Promise<void> {
+  flushPendingDiffsSync();
+  await window.api.persist.written();
+}

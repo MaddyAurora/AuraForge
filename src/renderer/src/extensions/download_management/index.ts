@@ -30,6 +30,7 @@ import * as selectors from "../../util/selectors";
 import { knownGames } from "../../util/selectors";
 import { getSafe } from "../../util/storeHelper";
 import { batchDispatch, toPromise, truthy } from "../../util/util";
+import { removeUnfinishedCopy } from "../history_management/folderMove";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import {
   addLocalDownload,
@@ -50,6 +51,7 @@ import { ensureDownloadsDirectory } from "./util/downloadDirectory";
 import { isForeignDownload, isTempDownloadName } from "./util/downloadNames";
 import extendAPI from "./util/extendApi";
 import getDownloadGames from "./util/getDownloadGames";
+import getDownloadPath from "./util/getDownloadPath";
 import { finalizeDownload } from "./util/postprocessDownload";
 import queryInfo from "./util/queryDLInfo";
 import { refreshDownloads } from "./util/refreshDownloads";
@@ -717,8 +719,9 @@ function checkPendingTransfer(api: IExtensionApi): PromiseBB<ITestResult> {
         // and only deleting the source when everything is transferred successfully,
         // so in case of an interrupted transfer we can always just delete the
         // incomplete target because the source is still there
-        return fs
-          .removeAsync(transferDestination)
+        return PromiseBB.resolve(
+          removeUnfinishedCopy(transferDestination, getDownloadPath(state.settings.downloads.path)),
+        )
           .then(() => {
             api.store.dispatch(setTransferDownloads(undefined));
             fixResolve();

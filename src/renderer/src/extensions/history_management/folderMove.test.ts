@@ -25,6 +25,9 @@ vi.mock("../mod_management/util/deploymentMethods", async (original) => ({
   getCurrentActivator: () => method,
 }));
 
+const saving = vi.hoisted(() => ({ written: () => Promise.resolve() }));
+vi.mock("../../store/persistDiffMiddleware", () => ({ stateWritten: () => saving.written() }));
+
 import { downloadsReducer } from "../../reducers/downloads";
 import { makeApiHarness } from "../../test-utils/builders";
 import type { IApiHarness } from "../../test-utils/harnessTypes";
@@ -35,7 +38,14 @@ import { settingsReducer as downloadSettings } from "../download_management/redu
 import { transactionsReducer as downloadTransactions } from "../download_management/reducers/transactions";
 import { settingsReducer as modSettings } from "../mod_management/reducers/settings";
 import { transactionsReducer as modTransactions } from "../mod_management/reducers/transactions";
-import { currentFolder, describeMoveError, moveFolder, planMove, verifyCopy } from "./folderMove";
+import {
+  currentFolder,
+  describeMoveError,
+  moveFolder,
+  planMove,
+  removeUnfinishedCopy,
+  verifyCopy,
+} from "./folderMove";
 
 const GAME = VortexGameId("cyberpunk2077");
 let harness: IApiHarness;
@@ -153,6 +163,27 @@ describe("moveFolder", () => {
     expect(progress).toHaveBeenCalledWith("Checking the moved files", 100);
   });
 
+  it("deletes the old folder only once the new one is saved as the one in use", async () => {
+    let there: boolean | undefined;
+    let inUse: string | undefined;
+    let noted: string | undefined;
+    saving.written = async () => {
+      there = existsSync(path.join(downloads, "skyrimse", "other.7z"));
+      inUse = currentFolder(harness.getState(), "downloads", GAME);
+      const { transfer } = harness.getState().persistent.transactions;
+      noted = (transfer as Record<string, string>).downloads;
+    };
+
+    await moveFolder(harness.api, await plan("downloads", at("new")), vi.fn());
+    saving.written = () => Promise.resolve();
+
+    expect(there).toBe(true);
+    expect(inUse).toBe(at("new"));
+    // so the next start can finish deleting it
+    expect(noted).toBe(downloads);
+    expect(existsSync(downloads)).toBe(false);
+  });
+
   it("moves downloads without a game open, and tells extensions", async () => {
     const moved = vi.fn();
     harness.api.events.on("did-move-downloads", moved);
@@ -232,6 +263,39 @@ describe("moveFolder", () => {
     await rm(downloads, { recursive: true });
 
     await expect(moveFolder(harness.api, move, vi.fn())).rejects.toThrow(/can't be found/);
+  });
+});
+
+describe("removeUnfinishedCopy", () => {
+  it("removes a copy that never got complete", async () => {
+    await writeInto(at("copy"), "skyrimse/other.7z");
+    await writeFile(at("copy", "skyrimse", "other.7z"), "half");
+    await writeInto(at("copy"), "__vortex_downloads_folder");
+
+    await removeUnfinishedCopy(at("copy"), downloads);
+
+    expect(existsSync(at("copy"))).toBe(false);
+    expect(existsSync(path.join(downloads, "skyrimse", "other.7z"))).toBe(true);
+  });
+
+  it("deletes nothing when the copy holds the only one of a file", async () => {
+    await writeInto(at("copy"), "cyberpunk2077/archive.zip");
+    await writeInto(at("copy"), "skyrimse/other.7z");
+    await rm(path.join(downloads, "skyrimse"), { recursive: true });
+
+    await expect(removeUnfinishedCopy(at("copy"), downloads)).rejects.toThrow(/Nothing was/);
+
+    expect(existsSync(at("copy", "cyberpunk2077", "archive.zip"))).toBe(true);
+    expect(existsSync(at("copy", "skyrimse", "other.7z"))).toBe(true);
+  });
+
+  it("never deletes the folder in use", async () => {
+    await expect(removeUnfinishedCopy(downloads, downloads)).rejects.toThrow(/in use/);
+    expect(existsSync(path.join(downloads, "skyrimse", "other.7z"))).toBe(true);
+  });
+
+  it("has nothing to do when the copy is gone", async () => {
+    await expect(removeUnfinishedCopy(at("copy"), downloads)).resolves.toBeUndefined();
   });
 });
 

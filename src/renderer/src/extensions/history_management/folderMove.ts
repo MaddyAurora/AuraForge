@@ -9,6 +9,7 @@ import type { IState } from "@/types/IState";
 
 import { setDownloadCheckpoint } from "../../actions/downloads";
 import { startActivity, stopActivity } from "../../actions/session";
+import { stateWritten } from "../../store/persistDiffMiddleware";
 import { InsufficientDiskSpace, NotFound, ProcessCanceled } from "../../util/CustomErrors";
 import * as vortexFs from "../../util/fs";
 import getVortexPath from "../../util/getVortexPath";
@@ -240,6 +241,42 @@ export async function verifyCopy(from: string, to: string): Promise<void> {
   }
 }
 
+/**
+ * Removes what an interrupted move left behind: an unfinished copy, or the rest of the old folder.
+ * Refuses if that holds a file the folder in use doesn't have, so the only copy is never deleted.
+ */
+export async function removeUnfinishedCopy(copy: string, inUse: string): Promise<void> {
+  if (overlap(await real(copy), await real(inUse))) {
+    throw refuse(`Nothing was deleted: ${copy} is in use.`);
+  }
+  const pending = [""];
+  while (pending.length > 0) {
+    const relative = pending.pop();
+    let entries: Dirent[];
+    try {
+      entries = await fs.readdir(path.join(copy, relative), { withFileTypes: true });
+    } catch (err) {
+      if (getErrorCode(err) === "ENOENT") {
+        continue;
+      }
+      throw err;
+    }
+    for (const entry of entries) {
+      const file = path.join(relative, entry.name);
+      if (entry.isDirectory()) {
+        pending.push(file);
+        continue;
+      }
+      // the app's own marks can be new in the copy
+      const known = entry.name.startsWith("__vortex");
+      if (!known && (await fs.lstat(path.join(inUse, file)).catch(() => undefined)) === undefined) {
+        throw refuse(`Nothing was deleted: ${copy} holds ${file}, which ${inUse} doesn't have.`);
+      }
+    }
+  }
+  await vortexFs.removeAsync(copy);
+}
+
 /** The setting for a folder; one in the app's data folder keeps working when that is moved. */
 function toSetting(folder: string): string {
   const appData = getVortexPath("userData");
@@ -248,12 +285,15 @@ function toSetting(folder: string): string {
     : folder;
 }
 
-/** Points the app at the new folder. From here on the old one is only leftovers. */
+/**
+ * Points the app at the new folder. From here on the old one is only leftovers, and is noted as
+ * such: if deleting it is interrupted, the next start offers to finish that.
+ */
 async function commit(api: IExtensionApi, { kind, gameId, from, to }: IFolderMove) {
   const { store } = api;
   if (kind === "staging") {
     store.dispatch(setInstallPath(gameId, toSetting(to)));
-    store.dispatch(setTransferMods(gameId, undefined));
+    store.dispatch(setTransferMods(gameId, from));
     return;
   }
   await writeDownloadsTag(api, to);
@@ -266,7 +306,7 @@ async function commit(api: IExtensionApi, { kind, gameId, from, to }: IFolderMov
     }
   }
   store.dispatch(setDownloadPath(toSetting(to)));
-  store.dispatch(setTransferDownloads(undefined));
+  store.dispatch(setTransferDownloads(from));
 }
 
 /** Takes the deployed mods out of the game: their links point into the folder that moves. */
@@ -340,6 +380,8 @@ export async function moveFolder(
         onProgress("Checking the moved files", 100);
         await verifyCopy(from, to);
         await commit(api, move);
+        // the old folder may only go once the next start is sure to use the new one
+        await stateWritten();
         committed = true;
         if (kind === "downloads") {
           api.events.emit("did-move-downloads");
@@ -356,6 +398,7 @@ export async function moveFolder(
   }
   try {
     await (kind === "staging" ? withActivationLock(transfer) : transfer());
+    setTransfer(undefined);
     return undefined;
   } catch (err) {
     if (committed) {
@@ -363,6 +406,8 @@ export async function moveFolder(
         from,
         err: getErrorMessageOrDefault(err),
       });
+      // the user is told where it is
+      setTransfer(undefined);
       return from;
     }
     // the folder was empty before, so everything in it is the unfinished copy

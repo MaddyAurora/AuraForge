@@ -42,11 +42,13 @@ import {
   fallbackPurgeType,
   getManifest,
   loadActivation,
+  recordPurge,
   ownDeployedFiles,
   savePurgeLeftovers,
   withActivationLock,
 } from "./activationStore";
 import BlacklistSet, { fileOverrideEntries, skipListEntries } from "./BlacklistSet";
+import { abandonJournal } from "./deployJournal";
 import { getActivator, getCurrentActivator } from "./deploymentMethods";
 import { NoDeployment } from "./exceptions";
 import { dealWithExternalChanges } from "./externalChanges";
@@ -335,6 +337,20 @@ async function purgeModsImpl(
         );
         onProgress(25, "Removing links");
 
+        // all of them first: mod types can share a folder, and purging one then empties it for all
+        for (const typeId of modTypes) {
+          await recordPurge(
+            api,
+            activator,
+            {
+              gameId: VortexGameId(gameId),
+              modType: typeId,
+              deployPath: modPaths[typeId],
+              stagingPath,
+            },
+            lastDeployment[typeId],
+          );
+        }
         for (const [idx, typeId] of modTypes.entries()) {
           const cover = 50 / modTypes.length;
           const progressType = (num: number, total: number) => {
@@ -460,6 +476,12 @@ export function purgeModsInPath(
           await activator.prePurge(stagingPath);
           const lastDeployment = await ownDeployedFiles(api, typeId, modPath, stagingPath);
           onProgress(25, "Removing links");
+          await recordPurge(
+            api,
+            activator,
+            { gameId: VortexGameId(gameId), modType: typeId, deployPath: modPath, stagingPath },
+            lastDeployment,
+          );
           await activator.purge(stagingPath, modPath, gameId);
           onProgress(50, "Saving updated manifest");
           await savePurgeLeftovers(
@@ -477,6 +499,8 @@ export function purgeModsInPath(
             throw err;
           }
         } finally {
+          // of a purge that failed; otherwise saving the manifest ended it
+          abandonJournal(stagingPath, typeId);
           onProgress(75, "Post purge events");
           await activator.postPurge();
           if (purgeSucceeded) {

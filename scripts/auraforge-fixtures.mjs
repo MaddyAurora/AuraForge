@@ -53,6 +53,15 @@ const cyberpunkMods = (count, enabledEvery = 0) =>
     });
   });
 
+/** Many small files, so an operation takes long enough to be interrupted halfway. */
+const manyFiles = (folder, count, text) =>
+  Object.fromEntries(
+    Array.from({ length: count }, (_, index) => {
+      const file = `${folder}/${String(index + 1).padStart(4, "0")}.txt`;
+      return [file, `${text} ${file}\n`];
+    }),
+  );
+
 /**
  * Each fixture names its game (or none), its mods, and anything unusual about it. `archives` are
  * files to install by hand; `mods` are put straight into the profile by `seed`.
@@ -149,6 +158,30 @@ const FIXTURE_LIST = {
       ...Array.from({ length: 8 }, (_, index) =>
         pluginMod(`filler-${index + 1}`, `Aura Filler ${index + 1}.esp`),
       ),
+    ],
+  },
+  interruptions: {
+    description: "Mods with thousands of files, some replacing the game's own: crash tests.",
+    game: CYBERPUNK,
+    gameFiles: manyFiles("engine/config", 1500, "the game's own"),
+    mods: [
+      mod("bulk-a", "Bulk A", "1.0.0", { paths: manyFiles("archive/pc/mod/bulk", 3000, "A") }),
+      mod("bulk-b", "Bulk B", "1.0.0", {
+        paths: manyFiles("archive/pc/mod/bulk", 3000, "B"),
+        rules: [rule("after", "bulk-a")],
+      }),
+      mod("replacer", "Replacer", "1.0.0", {
+        paths: manyFiles("engine/config", 1500, "replaced"),
+      }),
+    ],
+    archives: [
+      { name: "Big Mod.zip", kind: "zip", files: manyFiles("archive/pc/mod/big", 3000, "one") },
+      // the same mod again, with other contents
+      {
+        name: "update/Big Mod.zip",
+        kind: "zip",
+        files: manyFiles("archive/pc/mod/big", 3000, "two"),
+      },
     ],
   },
   "manual-archives": {
@@ -266,7 +299,7 @@ const modFiles = (name) => ({
 
 const writeArchive = (dir, archive) => {
   const target = path.join(dir, "archives", archive.name);
-  const files = modFiles(path.parse(archive.name).name);
+  const files = archive.files ?? modFiles(path.parse(archive.name).name);
   if (archive.kind === "zip") {
     writeFile(target, zip(files));
     return true;
@@ -348,26 +381,35 @@ const create = (names) => {
       const gameFolder = path.join(dir, "games", "Cyberpunk 2077");
       writeFile(path.join(gameFolder, "bin", "x64", "Cyberpunk2077.exe"), "");
       fs.mkdirSync(path.join(gameFolder, "archive", "pc", "mod"), { recursive: true });
+      for (const [file, text] of Object.entries(fixture.gameFiles ?? {})) {
+        writeFile(path.join(gameFolder, file), text);
+      }
       seed.gamePath = fixture.missingDrive ? missingDrivePath() : gameFolder;
       seed.staging = path.join(dir, "profile", CYBERPUNK, "mods");
 
       for (const entry of fixture.mods ?? []) {
         // `file` names the mod's one file, or is null for a mod whose files are gone; `files` gives
-        // each file's contents, for mods that have the same one
+        // each file's contents, for mods that have the same one, and `paths` does with full paths
         const files =
-          entry.files !== undefined
-            ? Object.fromEntries(
-                Object.entries(entry.files).map(([file, text]) => [`archive/pc/mod/${file}`, text]),
-              )
-            : entry.file === undefined
-              ? modFiles(entry.name)
-              : entry.file === null
-                ? {}
-                : { [`archive/pc/mod/${entry.file}`]: `${entry.file} from ${entry.name}\n` };
+          entry.paths !== undefined
+            ? entry.paths
+            : entry.files !== undefined
+              ? Object.fromEntries(
+                  Object.entries(entry.files).map(([file, text]) => [
+                    `archive/pc/mod/${file}`,
+                    text,
+                  ]),
+                )
+              : entry.file === undefined
+                ? modFiles(entry.name)
+                : entry.file === null
+                  ? {}
+                  : { [`archive/pc/mod/${entry.file}`]: `${entry.file} from ${entry.name}\n` };
         for (const [file, text] of Object.entries(files)) {
           writeFile(path.join(seed.staging, entry.id, file), text);
         }
-        seed.mods.push(entry);
+        const { paths: _paths, ...described } = entry;
+        seed.mods.push(described);
       }
     }
 

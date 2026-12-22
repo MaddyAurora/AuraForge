@@ -396,6 +396,9 @@ export interface InvokeChannels {
     filePath: string,
   ) => Promise<{ hash: string; numBytes: number }>;
 
+  // Persistence: Resolves once every diff received so far is on disk
+  "persist:written": () => Promise<void>;
+
   // Persistence: Get all hydration data at startup (called once during init)
   "persist:get-hydration": () => Promise<Partial<PersistedState>>;
 

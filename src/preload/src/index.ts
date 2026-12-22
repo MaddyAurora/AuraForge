@@ -66,6 +66,8 @@ try {
         ipcRenderer.sendSync("persist:diff-sync", hive, operations);
       },
 
+      written: () => betterIpcRenderer.invoke("persist:written"),
+
       getHydration: () => betterIpcRenderer.invoke("persist:get-hydration"),
 
       onHydrate: (callback: (hive: PersistedHive, data: Serializable) => void) =>

@@ -226,6 +226,27 @@ export interface IDeploymentMethod {
   ) => PromiseLike<IDeployedFile[]>;
 
   /**
+   * AuraForge: called after `prepare`. `finalize` then calls `record` with what it is about to
+   * change, and waits for it before it touches a file. `previous` holds the manifest entries of the
+   * files that change or go, `next` the entries of those that change or are new.
+   */
+  recordChanges?: (
+    record: (previous: IDeployedFile[], next: IDeployedFile[]) => Promise<void>,
+  ) => void;
+
+  /**
+   * AuraForge: finds out how far an interrupted deployment or purge got. Of the entries that were
+   * recorded, returns those whose files are deployed now, and brings back the game's own file
+   * wherever none is.
+   */
+  settleInterrupted?: (
+    dataPath: string,
+    installationPath: string,
+    previous: IDeployedFile[],
+    next: IDeployedFile[],
+  ) => Promise<IDeployedFile[]>;
+
+  /**
    * if defined, this gets called instead of finalize if an error occurred since prepare was called.
    * This allows the deployment method to reset all state without actually doing anything in case
    * things went wrong.

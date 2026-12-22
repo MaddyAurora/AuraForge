@@ -45,7 +45,7 @@ The app, its settings and its data stay in one folder, apart from any Vortex you
 
 ## Not there yet
 
-- Automatic mod updates with Nexus Mods Premium are next.
+- Automatic mod updates with Nexus Mods Premium are planned.
 - "Mod manager download" links on the Nexus Mods website don't open AuraForge.
 - The app doesn't update itself.
 

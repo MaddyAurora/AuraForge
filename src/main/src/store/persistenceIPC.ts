@@ -50,6 +50,9 @@ export function setupPersistenceIPC(persistor: ReduxPersistorIPC): void {
     },
   );
 
+  // For a change on disk that only holds together with the state saved before it
+  betterIpcMain.handle("persist:written", () => persistor.finalizeWrite());
+
   // Handle hydration request from renderer at startup
   // Auto-discovers all hives in the database and registers them
   betterIpcMain.handle("persist:get-hydration", async (_event) => {

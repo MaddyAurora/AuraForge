@@ -67,14 +67,18 @@ import type { IMod, IModRule } from "./types/IMod";
 import type { IRemoveModOptions } from "./types/IRemoveModOptions";
 import {
   getManifest,
+  finalizeRecorded,
   loadActivation,
+  recordPurge,
   purgeDeployedFiles,
   saveActivation,
   savePurgeLeftovers,
+  settleGame,
   withActivationLock,
 } from "./util/activationStore";
 import allTypesSupported from "./util/allTypesSupported";
 import { genSubDirFunc, purgeMods } from "./util/deploy";
+import { abandonJournal } from "./util/deployJournal";
 import { reportRecordedFailures, resetDeploymentFailures } from "./util/deploymentFailures";
 import {
   getCurrentActivator,
@@ -201,6 +205,21 @@ async function purgeOldMethod(
     await api.emitAndAwait("will-purge", profile.id, deployments);
     await oldActivator.prePurge(instPath);
     try {
+      for (const typeId of Object.keys(modPaths)) {
+        if (manifests[typeId].instance === state.app.instanceId) {
+          await recordPurge(
+            api,
+            oldActivator,
+            {
+              gameId: VortexGameId(gameId),
+              modType: typeId,
+              deployPath: modPaths[typeId],
+              stagingPath,
+            },
+            deployments[typeId],
+          );
+        }
+      }
       // sequential: purge order matters per mod type
       for (const typeId of Object.keys(modPaths)) {
         const normalize = await getNormalizeFunc(modPaths[typeId]);
@@ -239,6 +258,8 @@ async function purgeOldMethod(
         ),
       );
     } finally {
+      // of a purge that failed; otherwise saving the manifests ended them
+      Object.keys(modPaths).forEach((typeId) => abandonJournal(stagingPath, typeId));
       await oldActivator.postPurge();
     }
   } catch (err) {
@@ -278,6 +299,27 @@ export async function updateDeploymentMethod(api: IExtensionApi, profile: IProfi
       displayMS: 5000,
     });
   }
+}
+
+/** Sorts out a deployment or purge the last session didn't finish, and says so. */
+async function reportInterruptedDeploy(api: IExtensionApi, gameId: VortexGameId) {
+  try {
+    if (!(await withActivationLock(() => settleGame(api, gameId)))) {
+      return;
+    }
+  } catch (err) {
+    api.showErrorNotification("An interrupted deployment couldn't be sorted out", err, {
+      allowReport: false,
+    });
+    return;
+  }
+  api.store.dispatch(setDeploymentNecessary(gameId, true));
+  api.sendNotification({
+    id: "auraforge-interrupted-deploy",
+    type: "warning",
+    title: "The last deploy or purge didn't finish",
+    message: "The game folder was checked and put in order. Deploy to finish it.",
+  });
 }
 
 export function onGameModeActivated(
@@ -374,7 +416,8 @@ export function onGameModeActivated(
       .then(() => ensureStagingDirectory(api, instPath, gameId))
       .then((updatedPath) => {
         instPath = updatedPath;
-      });
+      })
+      .then(() => reportInterruptedDeploy(api, VortexGameId(gameId)));
 
   const configuredActivatorId = currentActivator(state);
 
@@ -730,7 +773,12 @@ async function undeploy(
           }
           throw err;
         }
-        const newActivation = await activator.finalize(gameMode, deployPath, stagingPath);
+        const newActivation = await finalizeRecorded(api, activator, {
+          gameId: VortexGameId(gameMode),
+          modType: typeId,
+          deployPath,
+          stagingPath,
+        });
         await saveActivation(
           gameMode,
           typeId,

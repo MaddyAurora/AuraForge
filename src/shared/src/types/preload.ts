@@ -387,6 +387,9 @@ export interface PersistApi {
    */
   sendDiffSync(hive: PersistedHive, operations: DiffOperation[]): void;
 
+  /** Resolves once everything sent before is on disk. */
+  written(): Promise<void>;
+
   /**
    * Get all hydration data from main process at startup.
    * Returns persisted state for all hives.

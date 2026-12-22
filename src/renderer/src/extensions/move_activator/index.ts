@@ -1,6 +1,7 @@
 import * as path from "path";
 import * as util from "util";
 
+import { getErrorCode } from "@vortex/shared";
 import PromiseBB from "bluebird";
 import type { TFunction } from "i18next";
 import type { IEntry } from "turbowalk";
@@ -288,6 +289,19 @@ class DeploymentMethod extends LinkingDeployment {
         }
       })
       .catch((err) => (err.code === "ENOENT" ? PromiseBB.resolve(false) : PromiseBB.reject(err)));
+  }
+
+  protected async forgetLink(sourcePath: string): Promise<void> {
+    // the mark of a file that is in the staging folder is stale: following it later would take the
+    // game's own file for the mod's
+    try {
+      await fs.statAsync(sourcePath);
+      await fs.removeAsync(sourcePath + LNK_EXT);
+    } catch (err: unknown) {
+      if (getErrorCode(err) !== "ENOENT") {
+        throw err;
+      }
+    }
   }
 
   protected canRestore(): boolean {

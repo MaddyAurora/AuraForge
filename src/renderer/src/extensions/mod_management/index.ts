@@ -64,6 +64,7 @@ import { getGame } from "../gamemode_management/util/getGame";
 import { getModType } from "../gamemode_management/util/modTypeExtensions";
 import { recordAcceptedProblems, recordDeployment } from "../history_management/deploymentActions";
 import { checkpoint } from "../history_management/deploymentCheckpoint";
+import { removeUnfinishedCopy } from "../history_management/folderMove";
 import { convertGameIdReverse } from "../nexus_integration/util/convertGameId";
 import {
   type IEnableOptions,
@@ -127,8 +128,10 @@ import type { TestSupported } from "./types/TestSupported";
 import {
   fallbackPurge,
   getManifest,
+  finalizeRecorded,
   loadActivation,
   saveActivation,
+  settleGame,
   withActivationLock,
 } from "./util/activationStore";
 import allTypesSupported from "./util/allTypesSupported";
@@ -680,6 +683,8 @@ function genUpdateModDeployment(installManager: InstallManager) {
       if (installManager.getActiveInstallationCount() > 0) {
         await installManager.waitForIdle();
       }
+      // before looking for outside changes: a half-finished deployment isn't one
+      await withActivationLock(() => settleGame(api, VortexGameId(profile.gameId)));
     };
     if (deployOptions?.review !== true) {
       await ready();
@@ -1251,11 +1256,13 @@ function cleanupIncompleteInstalls(api: IExtensionApi) {
   const store: Redux.Store<IState> = api.store;
 
   const { mods } = store.getState().persistent;
+  const unfinished: string[] = [];
 
   Object.keys(mods).forEach((gameId) => {
     Object.keys(mods[gameId]).forEach((modId) => {
       const mod = mods[gameId][modId];
       if (mod.state === "installing") {
+        unfinished.push(renderModName(mod) || modId);
         if (mod.installationPath !== undefined) {
           const instPath = installPathForGame(store.getState(), gameId);
           const fullPath = path.join(instPath, mod.installationPath);
@@ -1287,6 +1294,27 @@ function cleanupIncompleteInstalls(api: IExtensionApi) {
       }
     });
   });
+
+  // AuraForge: an update has removed the old version by then, so the mod would just be gone
+  if (unfinished.length > 0) {
+    api.sendNotification({
+      id: "auraforge-interrupted-install",
+      type: "warning",
+      title: "An installation didn't finish",
+      message:
+        `Install again: ${unfinished.join(", ")}. ` +
+        "If it was an update, the old version can be restored from History.",
+      actions: [
+        {
+          title: "History",
+          action: (dismiss) => {
+            api.events.emit("show-main-page", "auraforge-history");
+            dismiss();
+          },
+        },
+      ],
+    });
+  }
 }
 
 function onModsEnabled(api: IExtensionApi, deploymentTimer: Debouncer) {
@@ -1392,7 +1420,12 @@ function onDeploySingleMod(api: IExtensionApi) {
           await activator.prepare(dataPath, false, lastActivation, normalize);
           await activator.deactivate(modPath, subdir(mod), mod.installationPath);
         }
-        const newActivation = await activator.finalize(gameId, dataPath, stagingPath);
+        const newActivation = await finalizeRecorded(api, activator, {
+          gameId: VortexGameId(gameId),
+          modType: mod.type,
+          deployPath: dataPath,
+          stagingPath,
+        });
         await doSaveActivation(
           api,
           gameId,
@@ -1907,14 +1940,13 @@ function checkPendingTransfer(api: IExtensionApi): Promise<ITestResult> {
     },
     automaticFix: () =>
       new Promise<void>((fixResolve, fixReject) => {
-        return fs
-          .removeAsync(transferDestination)
+        return removeUnfinishedCopy(transferDestination, installPathForGame(state, gameMode))
           .then(() => {
             api.store.dispatch(setTransferMods(gameMode, undefined));
             fixResolve();
           })
           .catch((err) => {
-            if (err.code === "ENOENT") {
+            if (getErrorCode(err) === "ENOENT") {
               // Destination is already gone, that's fine.
               api.store.dispatch(setTransferMods(gameMode, undefined));
               fixResolve();
