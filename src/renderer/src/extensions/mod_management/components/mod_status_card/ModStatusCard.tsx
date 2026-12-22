@@ -1,5 +1,6 @@
 import * as path from "path";
 
+import { VortexGameId } from "@vortex/shared";
 import React, { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSelector } from "react-redux";
@@ -19,6 +20,8 @@ import { nexusModPageUrl } from "../../../nexus_integration/util/nexus_urls/nexu
 import { activeGameId } from "../../../profile_management/selectors";
 import { installPathForGame } from "../../selectors";
 import type { IModWithState } from "../../types/IModProps";
+import { downloadArchives } from "../../util/mod_archives/downloadArchives";
+import { missingArchive } from "../../util/mod_archives/modArchives";
 import { modHasUpdate } from "../../util/mod_has_update/modHasUpdate";
 import { updateUnknown } from "../../util/modUpdateState";
 import { ModRelations } from "./ModRelations";
@@ -154,6 +157,10 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
   const newest = modHasUpdate(mod) ? mod.attributes?.newestVersion : undefined;
   const unknown = installed ? updateUnknown(mod) : undefined;
 
+  const canDownloadAgain = useSelector(
+    (state: IState) => missingArchive(state, VortexGameId(gameId ?? ""), mod) !== undefined,
+  );
+
   const install = () => {
     if (mod.archiveId) {
       api.events.emit("start-install-download", mod.archiveId);
@@ -201,6 +208,19 @@ export const ModStatusCard = ({ mod }: { mod: IModWithState }) => {
         {!installed && archiveKept && (
           <Button size="sm" onClick={install}>
             {t("modsTable::status::install")}
+          </Button>
+        )}
+        {canDownloadAgain && (
+          <Button
+            appearance="moderate"
+            brand="neutral"
+            data-testid="mod-download-archive"
+            leftIcon="download"
+            size="sm"
+            title={t("modsTable::archives::downloadHint")}
+            onClick={() => void downloadArchives(api, VortexGameId(gameId), [mod.id])}
+          >
+            {t("modsTable::actions::downloadArchive")}
           </Button>
         )}
         {/* AuraForge: Open on Nexus Mods sits beside Show description, on the mod's card */}

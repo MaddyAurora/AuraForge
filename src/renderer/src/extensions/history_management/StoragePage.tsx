@@ -5,6 +5,7 @@ import { VortexGameId } from "@vortex/shared";
 import React, { useCallback, useEffect, useState } from "react";
 import { useSelector } from "react-redux";
 
+import { useMainContext } from "@/contexts";
 import type { IState } from "@/types/IState";
 import { Button } from "@/ui/components/button/Button";
 import calculateFolderSize from "@/util/calculateFolderSize";
@@ -16,6 +17,10 @@ import { PageScroll } from "@/views/components/Page/PageScroll";
 import getVortexPath from "../../util/getVortexPath";
 import { downloadPathForGame } from "../download_management/selectors";
 import { installPathForGame } from "../mod_management/selectors";
+import {
+  DELETE_ARCHIVES_EVENT,
+  hasInstalledArchives,
+} from "../mod_management/util/mod_archives/modArchives";
 import { MoveFolder } from "./MoveFolder";
 import { size } from "./useRecovery";
 
@@ -59,7 +64,8 @@ const countOf = (value: object | undefined) => Object.keys(value ?? {}).length;
 /**
  * AuraForge: where the active game's files are kept, and how much room each takes: its
  * downloaded archives, its installed mods' staging folder, and the backups History restores from.
- * Downloads and installed mods can be moved from here; clearing a folder happens elsewhere.
+ * Downloads and installed mods can be moved from here; the archives of installed mods can be
+ * deleted, and other clearing happens elsewhere.
  */
 export default function StoragePage(props: { active?: boolean; pageId?: string }) {
   const activeId = useSelector(activeGameId);
@@ -138,6 +144,11 @@ function shallowAreas(left: IStorageArea[], right: IStorageArea[]) {
 function StorageCard({ area, gameId }: { area: IStorageArea; gameId: VortexGameId }) {
   const [measured, setMeasured] = useState<IMeasure>();
   const [revision, setRevision] = useState(0);
+  const { api } = useMainContext();
+  const deletable = useSelector(
+    (state: IState) =>
+      area.id === "downloads" && gameId !== undefined && hasInstalledArchives(state, gameId),
+  );
   const remeasure = useCallback(() => setRevision((value) => value + 1), []);
 
   useEffect(() => {
@@ -201,6 +212,19 @@ function StorageCard({ area, gameId }: { area: IStorageArea; gameId: VortexGameI
         >
           Open folder
         </Button>
+        {area.id === "downloads" && gameId !== undefined && (
+          <Button
+            appearance="moderate"
+            brand="neutral"
+            data-testid="storage-delete-archives"
+            disabled={!deletable}
+            leftIcon="folder_delete"
+            size="sm"
+            onClick={() => api.events.emit(DELETE_ARCHIVES_EVENT, gameId)}
+          >
+            Delete archives…
+          </Button>
+        )}
         {area.id !== "backups" && <MoveFolder gameId={gameId} kind={area.id} title={area.title} />}
         <Button
           appearance="weak"

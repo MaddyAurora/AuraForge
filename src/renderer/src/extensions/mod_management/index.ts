@@ -81,6 +81,7 @@ import { cacheModReference, removeMod } from "./actions/mods";
 import { setDeploymentProblem } from "./actions/session";
 import { setTransferMods } from "./actions/transactions";
 import { CollectionUpdateWarning } from "./components/collection_update_warning/CollectionUpdateWarning";
+import { DeleteArchivesDialog } from "./components/delete_archives/DeleteArchivesDialog";
 import { DeployProblemsDialog } from "./components/deploy_problems/DeployProblemsDialog";
 import {
   onAddMod,
@@ -162,6 +163,7 @@ import { dealWithExternalChanges } from "./util/externalChanges";
 import { attributeExtractor, upgradeExtractor } from "./util/extractors";
 import { registerAttributeExtractor } from "./util/filterModInfo";
 import { findModByRef } from "./util/findModByRef";
+import { linkArchive } from "./util/mod_archives/downloadArchives";
 import { modAttributeActions } from "./util/mod_attribute_actions/modAttributeActions";
 import { MOD_ORDER_PAGE } from "./util/mod_order/modOrder";
 import ModHistory from "./util/ModHistory";
@@ -1623,6 +1625,13 @@ function once(api: IExtensionApi) {
     deploymentTimer.wait(callback);
   });
 
+  // AuraForge: an archive downloaded again goes back to the installed mod it was deleted from.
+  api.events.on("did-finish-download", (downloadId: string, outcome: string) => {
+    if (outcome === "finished") {
+      linkArchive(api, downloadId);
+    }
+  });
+
   api.events.on("mods-enabled", onModsEnabled(api, deploymentTimer));
 
   api.events.on("gamemode-activated", (newMode: string) =>
@@ -2359,6 +2368,7 @@ function init(context: IExtensionContext): boolean {
 
   context.registerDialog("collection-update-warning", CollectionUpdateWarning);
   context.registerDialog("deploy-problems", DeployProblemsDialog);
+  context.registerDialog("delete-archives", DeleteArchivesDialog);
 
   // one function, as the dialog loads the manifest again whenever it changes
   const loadManifest = (gameId: VortexGameId) => getManifest(context.api, "", gameId);

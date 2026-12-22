@@ -3,6 +3,7 @@ import React, { type ReactNode, useCallback, useMemo, useState, useSyncExternalS
 import { useTranslation } from "react-i18next";
 import { useSelector, useStore } from "react-redux";
 
+import { useMainContext } from "@/contexts";
 import { registerAction } from "@/controls/ActionControl";
 import type { ITableRowAction } from "@/controls/Table";
 import { useExtensionObjects } from "@/ExtensionProvider";
@@ -17,6 +18,12 @@ import { getIcon } from "@/views/components/icon_map/iconMap";
 
 import { calculateModSize } from "../../util/calculate_mod_size/calculateModSize.util";
 import { isBeingRemoved, removableMods } from "../../util/confirm_remove_mods/confirmRemoveMods";
+import { downloadArchives } from "../../util/mod_archives/downloadArchives";
+import {
+  DELETE_ARCHIVES_EVENT,
+  installedArchives,
+  missingArchive,
+} from "../../util/mod_archives/modArchives";
 import { useCheckModUpdate } from "../use_check_mod_update/useCheckModUpdate.hook";
 import { useRemoveMods } from "../use_remove_mods/useRemoveMods.hook";
 import { useUninstallMods } from "../use_uninstall_mods/useUninstallMods.hook";
@@ -100,6 +107,16 @@ const ROW_MENU: Array<{ section: string; items: IRowMenuItem[] }> = [
       { title: "Unpack (as-is)", label: "modsTable::actions::unpack" },
       { title: "Reinstall", label: "modsTable::actions::reinstall", icon: "reset_tv" },
       { title: "Uninstall", label: "modsTable::actions::uninstall", icon: "do_not_disturb_on" },
+      {
+        title: "Download Archive",
+        label: "modsTable::actions::downloadArchive",
+        icon: "download",
+      },
+      {
+        title: "Delete Archive",
+        label: "modsTable::actions::deleteArchive",
+        icon: "folder_delete",
+      },
       { title: "Remove related", label: "modsTable::actions::removeRelated", icon: "delete" },
       { title: "Remove", label: "modsTable::actions::remove", icon: "delete" },
       { title: "Check for Update", label: "modsTable::actions::checkForUpdates", icon: "refresh" },
@@ -188,6 +205,8 @@ const SELECTION_MANAGE_ORDER = [
   "Unpack (as-is)",
   "Reinstall",
   "Uninstall",
+  "Download Archive",
+  "Delete Archive",
   "Remove related",
   "Remove",
 ];
@@ -208,7 +227,13 @@ const REFRESH_CONTENT = "Refresh Content";
  * being removed: Remove related removes straight away, and the others install from an archive
  * a removal may be deleting, or into a mod it's taking away.
  */
-const NOT_WHILE_REMOVING = new Set(["Remove related", "Install", "Unpack (as-is)", "Reinstall"]);
+const NOT_WHILE_REMOVING = new Set([
+  "Remove related",
+  "Install",
+  "Unpack (as-is)",
+  "Reinstall",
+  "Download Archive",
+]);
 
 type IMenuItems = Map<string, IRowMenuItem & { section: string; order: number }>;
 
@@ -274,6 +299,7 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
   const pins = useSelector(
     (state: IState) => state.settings.toolbars?.[source.pinningId]?.pinned ?? NO_PINS,
   );
+  const { api } = useMainContext();
   const store = useStore<IState>();
   const checkForUpdate = useCheckModUpdate();
   const uninstall = useUninstallMods();
@@ -288,19 +314,13 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
       return modIds.some((modId) => state.persistent.mods?.[activeGameId(state)]?.[modId]);
     };
 
-    // Installed, and with the archive to install it again from: one without would be gone
-    // for good, which is Remove's to do, as it asks first. Not while it's being removed.
+    // Installed, and not being removed. One without its archive is asked about first.
     const uninstallable = (modIds: string[]) => {
       const state = store.getState();
       const installed = state.persistent.mods?.[activeGameId(state)] ?? {};
-      return modIds.filter((modId) => {
-        const archiveId = installed[modId]?.archiveId;
-        return (
-          archiveId !== undefined &&
-          state.persistent.downloads.files[archiveId] !== undefined &&
-          !isBeingRemoved(state, modId)
-        );
-      });
+      return modIds.filter(
+        (modId) => installed[modId] !== undefined && !isBeingRemoved(state, modId),
+      );
     };
 
     const removable = (modIds: string[]) => {
@@ -320,6 +340,32 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
       title: "Uninstall",
       action: (modIds: string[]) => void uninstall(uninstallable(modIds)),
       condition: (modIds: string[]) => uninstallable(modIds).length > 0,
+    };
+
+    const deleteArchiveAction: IActionDefinition = {
+      title: "Delete Archive",
+      action: (modIds: string[]) =>
+        api.events.emit(DELETE_ARCHIVES_EVENT, activeGameId(store.getState()), modIds),
+      condition: (modIds: string[]) => {
+        const state = store.getState();
+        return installedArchives(state, activeGameId(state), modIds).length > 0;
+      },
+    };
+
+    const redownloadable = (modIds: string[]) => {
+      const state = store.getState();
+      const gameId = activeGameId(state);
+      const installed = state.persistent.mods?.[gameId] ?? {};
+      return modIds.filter(
+        (modId) => missingArchive(state, gameId, installed[modId]) !== undefined,
+      );
+    };
+
+    const downloadArchiveAction: IActionDefinition = {
+      title: "Download Archive",
+      action: (modIds: string[]) =>
+        void downloadArchives(api, activeGameId(store.getState()), redownloadable(modIds)),
+      condition: (modIds: string[]) => redownloadable(modIds).length > 0,
     };
 
     // In place of the legacy table's, so the rows being removed show it and can't be again.
@@ -345,6 +391,31 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
             },
           };
 
+    // It installs from the archive, so mods without theirs are left out: Download Archive is theirs.
+    const withArchive = (definition: IActionDefinition): IActionDefinition => {
+      if (definition.title !== "Reinstall") {
+        return definition;
+      }
+      const reinstallable = (instanceIds: string | string[]) => {
+        const state = store.getState();
+        const installed = state.persistent.mods?.[activeGameId(state)] ?? {};
+        return (Array.isArray(instanceIds) ? instanceIds : [instanceIds]).filter((modId) => {
+          const archiveId = installed[modId]?.archiveId;
+          return archiveId === undefined || !!state.persistent.downloads.files?.[archiveId];
+        });
+      };
+      return {
+        ...definition,
+        action: (instanceIds, ...rest) => definition.action?.(reinstallable(instanceIds), ...rest),
+        condition: (instanceIds, ...rest) => {
+          const allowed = definition.condition?.(instanceIds, ...rest) ?? true;
+          return allowed === true && reinstallable(instanceIds).length === 0
+            ? t("modsTable::status::archiveMissing")
+            : allowed;
+        },
+      };
+    };
+
     // So none of these starts on a mod that's being removed or uninstalled.
     const notWhileBusy = (definition: IActionDefinition): IActionDefinition =>
       !NOT_WHILE_REMOVING.has(definition.title)
@@ -365,6 +436,8 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
     return [
       checkForUpdateAction,
       uninstallAction,
+      deleteArchiveAction,
+      downloadArchiveAction,
       removeAction,
       // The classic Remove comes first by position, so it's dropped rather than outranked.
       ...rowActions.filter(
@@ -373,6 +446,7 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
       ...registered,
     ]
       .map(withSizeRefresh)
+      .map(withArchive)
       .map(notWhileBusy)
       .filter(
         (definition) =>
@@ -384,7 +458,7 @@ const useModActions = (rowActions: ITableRowAction[], source: IModActionsSource)
       .sort(byPosition)
       .sort((a, b) => menuOrder(source.menu, a) - menuOrder(source.menu, b))
       .filter((definition) => !seen.has(definition.title) && !!seen.add(definition.title));
-  }, [checkForUpdate, registered, remove, rowActions, source, store, uninstall]);
+  }, [api, checkForUpdate, registered, remove, rowActions, source, store, t, uninstall]);
 
   const isPinned = useCallback(
     (title: string) => pins[title] ?? source.defaultPins.has(title),

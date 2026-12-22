@@ -186,12 +186,16 @@ describe("useModRowActions", () => {
     expect(ids(result.current.actionsFor("b"))).toEqual([]);
   });
 
-  it("leaves Uninstall out for an installed mod without its archive, as it couldn't come back", () => {
+  it("offers Uninstall for an installed mod without its archive too, as it asks first", () => {
     const { result } = renderRowActions([{ title: "Remove" }], [], {
       c: { id: "c", archiveId: "archive-gone" },
     });
 
-    expect(ids(result.current.actionsFor("c"))).toEqual(["Remove", "Check for Update"]);
+    expect(ids(result.current.actionsFor("c"))).toEqual([
+      "Uninstall",
+      "Remove",
+      "Check for Update",
+    ]);
   });
 
   it("orders the first section as the design does", () => {
@@ -599,20 +603,32 @@ describe("useModSelectionActions", () => {
     ).toEqual(["Combine", "Highlight Mods"]);
   });
 
-  it("uninstalls only the selected mods it could install again, leaving the rest to Remove", () => {
-    const { result } = renderSelectionActions([], ["a", "c", "d"]);
+  it("uninstalls the installed ones of the selected mods, with or without their archives", () => {
+    const { result } = renderSelectionActions([], ["a", "c", "d", "none"]);
 
     act(() => result.current.find(({ id }) => id === "Uninstall")?.onClick?.());
 
-    expect(uninstall).toHaveBeenCalledWith(["a"]);
+    expect(uninstall).toHaveBeenCalledWith(["a", "c", "d"]);
   });
 
-  it("disables a pinned Uninstall when no selected mod has its archive", () => {
-    const { result } = renderSelectionActions([], ["c", "d"]);
+  it("disables a pinned Uninstall when no selected mod is installed", () => {
+    const { result } = renderSelectionActions([], ["archive-only"]);
 
     expect(result.current.find(({ id }) => id === "Uninstall")).toMatchObject({
       disabled: true,
     });
+  });
+
+  it("reinstalls only the selected mods whose archives are there", () => {
+    const action = vi.fn();
+    const reinstall = { title: "Reinstall", condition: () => true, action };
+    const some = renderSelectionActions([reinstall], ["a", "c"]).result;
+
+    act(() => some.current.find(({ id }) => id === "Reinstall")?.onClick?.());
+    expect(action).toHaveBeenCalledWith(["a"]);
+
+    const none = renderSelectionActions([reinstall], ["c"]).result;
+    expect(none.current.find(({ id }) => id === "Reinstall")).toMatchObject({ disabled: true });
   });
 
   it("disables the pinned Remove and Uninstall while every selected mod is being removed", () => {

@@ -91,6 +91,17 @@ describe("confirmRemoveMods", () => {
     removeMods.mockResolvedValue(undefined);
   });
 
+  it("says so when a mod's archive was deleted, as it'd have to be downloaded again", async () => {
+    const { api, state } = makeApi();
+    state.persistent.downloads.files = { dl: DOWNLOADS.dl } as typeof DOWNLOADS;
+    api.showDialog.mockResolvedValue({ action: "Cancel" });
+
+    await remove(api, ["a"]);
+
+    expect(api.showDialog.mock.calls[0][2].bbcode).toContain("aren't in Downloads");
+    expect(removeMods).not.toHaveBeenCalled();
+  });
+
   it("asks with the classic table's dialog and removes the installed mods once confirmed", async () => {
     const { api } = makeApi();
     confirmWith(api, { mod: true, archive: false });

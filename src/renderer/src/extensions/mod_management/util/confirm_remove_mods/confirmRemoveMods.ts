@@ -105,16 +105,28 @@ const askToRemove = async (
         { id: "archive", text: t("Delete Archive"), value: false },
       ];
 
+  // AuraForge: an archive deleted while its mod was installed, which removing the mod needs saying of
+  const files = state.persistent.downloads?.files ?? {};
+  const archiveGone = modIds.some((modId) => {
+    const archiveId = installed[modId]?.archiveId;
+    return archiveId !== undefined && files[archiveId] === undefined;
+  });
+  const note = archiveGone
+    ? "\n\n" +
+      t("Some of the archives aren't in Downloads. You'd have to download them to install again.")
+    : "";
+
   const insert = " [style=dialog-danger-text]" + t("from all profiles") + "[/style]";
 
   return api.showDialog?.(
     "question",
     "Confirm removal",
     {
-      bbcode: t("Do you really want to remove this mod{{insert}}?", {
-        count: modIds.length,
-        replace: { insert },
-      }),
+      bbcode:
+        t("Do you really want to remove this mod{{insert}}?", {
+          count: modIds.length,
+          replace: { insert },
+        }) + note,
       message: names.join("\n"),
       checkboxes,
     },

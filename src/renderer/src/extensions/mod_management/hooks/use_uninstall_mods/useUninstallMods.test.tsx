@@ -7,7 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { startActivity, stopActivity } from "@/actions/session";
 import { ProcessCanceled, UserCanceled } from "@/util/CustomErrors";
 
-const { api, removeMods } = vi.hoisted(() => ({
+const { api, confirmed, removeMods } = vi.hoisted(() => ({
+  confirmed: vi.fn(async () => true),
   api: {
     getState: vi.fn(() => ({ settings: { profiles: { activeProfileId: "p" } } })),
     store: { dispatch: vi.fn() },
@@ -22,6 +23,7 @@ vi.mock("@/util/selectors", async () => {
   const shared = await import("@vortex/shared");
   return { activeGameId: () => shared.VortexGameId("game") };
 });
+vi.mock("../../util/mod_archives/downloadArchives", () => ({ confirmWithoutArchive: confirmed }));
 vi.mock("../../util/removeMods", () => ({ removeMods }));
 
 import { useUninstallMods } from "./useUninstallMods.hook";
@@ -47,6 +49,14 @@ describe("useUninstallMods", () => {
     expect(await uninstall(["a", "b"])).toBe(true);
     expect(removeMods).toHaveBeenCalledWith(api, GAME, ["a", "b"]);
     expect(api.showErrorNotification).not.toHaveBeenCalled();
+  });
+
+  it("leaves the mods alone when the user doesn't want to without their archives", async () => {
+    confirmed.mockResolvedValueOnce(false);
+
+    expect(await uninstall(["a"])).toBe(false);
+    expect(removeMods).not.toHaveBeenCalled();
+    expect(api.store.dispatch).not.toHaveBeenCalled();
   });
 
   it("lists each mod as uninstalling while it is, and not once done, even on failure", async () => {

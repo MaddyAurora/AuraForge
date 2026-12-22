@@ -222,7 +222,9 @@
       "assignCategory": "Assign category",
       "refreshContent": "Refresh content",
       "fixMissingIds": "Fix missing IDs",
-      "generateModReport": "Generate mod report"
+      "generateModReport": "Generate mod report",
+      "downloadArchive": "Download archive again",
+      "deleteArchive": "Delete archive, keep mod"
     },
     "collectionGroup": {
       "view": "View collection",
@@ -616,6 +618,44 @@
       "found_plural": "{{count}} problems to look at first",
       "looking": "Checking for problems…",
       "none": "No problems found."
+    },
+    "archives": {
+      "title": "Delete archives of installed mods",
+      "intro": "The mods stay installed and keep working. An archive is only needed to install a mod again.",
+      "effect": "Deleting an archive can't be undone. To install a mod again, download its archive again from the mod's menu.",
+      "check": "Before deleting, AuraForge asks Nexus Mods whether each file is still there, and keeps any archive it can't confirm. An author can still remove a file later.",
+      "none": "None of these mods has an archive in Downloads.",
+      "withLink": "Can be downloaded again ({{archives}})",
+      "withoutLink": "No download link ({{archives}})",
+      "withoutLinkHint": "These weren't installed from a Nexus Mods file AuraForge knows, so they can't be deleted here.",
+      "choose": "Delete the archive of {{mod}}",
+      "selectAll": "Select all",
+      "selectNone": "Select none",
+      "nothingChosen": "Nothing chosen",
+      "chosen": "{{archives}} chosen, {{size}}",
+      "confirm": "Delete {{archives}} archives, {{size}}",
+      "confirmOne": "Delete archive, {{size}}",
+      "working": "Checking and deleting…",
+      "doneTitle": "Archives deleted",
+      "doneNoneTitle": "No archives deleted",
+      "done": "{{archives}} deleted, {{size}} freed.",
+      "doneNone": "Nothing was deleted.",
+      "kept": "Kept ({{archives}})",
+      "reasons": {
+        "gone": "Nexus Mods no longer has this file",
+        "different": "The file on Nexus Mods has another size",
+        "unknown": "Couldn't ask Nexus Mods. Check that you're signed in and online",
+        "busy": "In use right now",
+        "failed": "Windows wouldn't delete it. Another program may be using it"
+      },
+      "close": "Close",
+      "downloadHint": "Downloads the same file this mod was installed from. It isn't installed again.",
+      "uninstall": {
+        "title": "Uninstall without an archive?",
+        "text": "These mods' archives aren't in Downloads. History keeps a backup of what you uninstall, but only for its most recent changes.",
+        "linked": "To install again, download the archive from Nexus Mods first:",
+        "unlinked": "No download link, so you'd have to find the archive yourself:"
+      }
     }
   },
   "modsDropTarget": {
