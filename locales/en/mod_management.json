@@ -698,8 +698,8 @@
           "hint": "Often a mod's settings or logs. The mod may start over without them."
         },
         "gameUnknown": {
-          "title": "In the game folder: not from any mod you have ({{files}})",
-          "hint": "Left by a removed mod, made by the game or a mod, or put there by hand. Clean up only what you recognise."
+          "title": "In the game folder: origin unknown ({{files}})",
+          "hint": "Often left by a removed mod. The game or a mod may also have made them, or someone put them there by hand. Clean up only what you recognise."
         }
       },
       "nothingChosen": "Nothing chosen",

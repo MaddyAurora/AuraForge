@@ -218,6 +218,40 @@ describe("findGameLeftovers", () => {
     expect(await search(api)).toEqual({ note: "record", found: {} });
   });
 
+  it("knows a loader's own settings and logs, but not another mod's file next to it", async () => {
+    const { api } = await setup({
+      Loader: ["loader/Loader.dll"],
+      A: ["loader/plugins/a/a.dll"],
+      B: ["loader/plugins/b/b.dll"],
+    });
+    await write(game, [
+      "loader/config.ini",
+      "loader/logs/1.log",
+      "loader/other.dll",
+      "loader/stuff/x.bin",
+    ]);
+
+    expect((await search(api)).found).toEqual({
+      "loader\\config.ini": ["gameMade", "Loader"],
+      "loader\\logs": ["gameMade", "Loader"],
+      "loader\\other.dll": "gameUnknown",
+      "loader\\stuff": "gameUnknown",
+    });
+  });
+
+  it("gathers a folder whose only link is to a file next to it", async (test) => {
+    const { api } = await setup({ Mod: ["mods/a/a.txt"] });
+    await write(game, ["mods/old/1.log", "mods/old/2.log"]);
+    try {
+      await fs.symlink("2.log", path.join(game, "mods", "old", "new.log"), "file");
+    } catch {
+      // Windows only allows this with developer mode or as an administrator
+      test.skip();
+    }
+
+    expect((await search(api)).found).toEqual({ "mods\\old": "gameUnknown" });
+  });
+
   it("follows no links", async () => {
     const { api } = await setup({ Mod: ["mods/a.txt"] });
     const outside = path.join(mocks.root, "outside");

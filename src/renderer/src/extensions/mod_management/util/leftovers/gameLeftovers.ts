@@ -88,6 +88,15 @@ const entriesOf = async (folder: string): Promise<Dirent[]> => {
   }
 };
 
+/** Whether a link leads to a file next to it, as some logs have one to the newest. */
+const linksWithin = async (folder: string, name: string): Promise<boolean> => {
+  const target = path.resolve(folder, await fs.readlink(path.join(folder, name)));
+  return (
+    path.dirname(target).toLowerCase() === folder.toLowerCase() &&
+    (await fs.lstat(target).catch(() => undefined))?.isFile() === true
+  );
+};
+
 /** Calls back for each file below a folder, following no links. */
 const eachFile = async (
   folder: string,
@@ -128,6 +137,7 @@ const steamFiles = async (
 /** Files by the mod they're from, and the mods each folder has files of. */
 class ModFiles {
   readonly owners = new Map<string, string>();
+  readonly #kinds = new Map<string, Set<string>>();
   readonly #direct = new Map<string, Set<string>>();
   readonly #below = new Map<string, Set<string>>();
 
@@ -138,6 +148,8 @@ class ModFiles {
       this.owners.set(key, mod);
     }
     note(this.#direct, parentOf(key));
+    const kinds = this.#kinds.get(parentOf(key)) ?? new Set();
+    this.#kinds.set(parentOf(key), kinds.add(path.extname(key)));
     for (let folder = parentOf(key); folder !== ""; folder = parentOf(folder)) {
       note(this.#below, folder);
     }
@@ -146,6 +158,17 @@ class ModFiles {
   /** The folders files go straight into. */
   folders(): string[] {
     return [...this.#direct.keys()];
+  }
+
+  /**
+   * The mod that would have made a file right in a folder: the only one with files there, unless
+   * the file is of a kind mods put there, as then it's as likely another mod's.
+   */
+  makerOf(folder: string, key: string): string | undefined {
+    const mods = this.#direct.get(folder);
+    return mods?.size === 1 && this.#kinds.get(folder)?.has(path.extname(key)) !== true
+      ? [...mods][0]
+      : undefined;
   }
 
   /** The one mod a folder belongs to; `null` when several do, `undefined` when none does. */
@@ -262,19 +285,24 @@ const why = (
   { modFiles }: ISearch,
   key: string,
   root: string,
+  deep: boolean,
 ): { reason: GameLeftoverReason; mod?: string } => {
   const owner = modFiles.owners.get(key);
   if (owner !== undefined) {
     return { reason: "gameCopy", mod: owner };
   }
-  // the folder searched from is shared by all mods, so it says nothing
+  // the folder searched from is shared by all mods, so only what's right in it or its logs count
   for (let folder = parentOf(key); folder !== root && folder !== ""; folder = parentOf(folder)) {
     const mod = modFiles.modOf(folder);
     if (mod !== undefined) {
       return mod === null ? { reason: "gameUnknown" } : { reason: "gameMade", mod };
     }
   }
-  return { reason: "gameUnknown" };
+  const maker =
+    deep && [root, join(root, "logs")].includes(parentOf(key))
+      ? modFiles.makerOf(root, key)
+      : undefined;
+  return maker === undefined ? { reason: "gameUnknown" } : { reason: "gameMade", mod: maker };
 };
 
 /**
@@ -306,7 +334,10 @@ const look = async (
       const inside = await look(search, root, name, true);
       items.push(...inside.items);
       other ||= inside.other;
-    } else if (MARKERS.has(entry.name.toLowerCase())) {
+    } else if (
+      MARKERS.has(entry.name.toLowerCase()) ||
+      (entry.isSymbolicLink() && (await linksWithin(folder, entry.name)))
+    ) {
       // goes along with its folder
     } else if (
       !entry.isFile() ||
@@ -323,7 +354,7 @@ const look = async (
         bytes: size,
         time: mtimeMs,
         files: 1,
-        ...why(search, key, root),
+        ...why(search, key, root, deep),
       });
     }
   }
