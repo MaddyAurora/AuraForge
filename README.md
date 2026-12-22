@@ -1,17 +1,67 @@
 # AuraForge
 
-AuraForge is a Windows mod manager fork of [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). It is in development, and there is no release to download.
+AuraForge is a portable mod manager for Windows, forked from [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). It keeps Vortex's game support and mod engine, and adds a new interface, undo, and checks before anything reaches the game folder.
 
-What it changes:
+> [!WARNING]
+> AuraForge is in development, and there is no release to download.
 
-- **Portable.** The app, its settings and its data stay in one folder. Installed mods can live beside a game on another drive, which hardlink deployment needs.
-- **Undo and backups.** History undoes recent changes, and removing or updating a mod keeps a backup to restore.
-- **Changes wait for Deploy.** The Deploy button shows what's waiting and previews it first.
-- **A new interface.** One sidebar, a new Mods table with a details panel, and pages for Games, Profiles, Downloads, Storage and History.
+AuraForge is an independent project, not made or supported by Nexus Mods. Please don't report its problems to them.
 
-Start with the [development status and guarded launcher](docs/auraforge-status.md), then the [roadmap](docs/auraforge-roadmap.md).
+## What it adds to Vortex
 
-The original Vortex project information follows. Its feature descriptions and build instructions refer to upstream Vortex.
+### Deploy when you're ready
+
+- **Changes wait for Deploy.** Switching a mod on or off leaves the game folder alone until you press Deploy. Automatic deployment is a setting, off by default.
+- **See the files first.** The deploy window lists the files that will be added, replaced or removed, and which mod each comes from.
+- **Problems stop a deploy.** Undecided file conflicts, missing required mods and missing files are listed with ways to fix them. For most, you can still deploy anyway.
+- **Description for AI.** If the fixes don't help, copy a plain-text description of the problem to give to an AI assistant. It leaves out your account and Windows user name, and the app sends it nowhere.
+- **Files changed outside the app** are listed before a deploy, and you choose which version to keep.
+
+### Undo and backups
+
+- **History** undoes your last 20, 50 or 100 changes, and says why when one can't be undone.
+- **Removing or updating a mod keeps a backup**, so you can restore the mod or go back to the version before. Backups last as long as the change stays in History, up to 20 GiB in all.
+
+### Mod order and plugin order
+
+- **Mod order** shows which mods contain the same files and whose files the game gets, and lets you settle each case.
+- **Plugin order** on Bethesda games: Sort Now shows what LOOT would move, and you apply it or discard it.
+
+### Storage
+
+- **Choose your folders.** Move downloads or installed mods to another folder from the Storage page. Downloads can go to another drive.
+- **Delete the archives of installed mods** to free space, and download them again when you need them.
+- **Clean up unused downloads and mod folders.** What you pick is held until you delete it for good, so you can put it back.
+
+### Interface
+
+- **One sidebar** with the current game's pages and the app's own, in a dark theme.
+- **A new Mods table** with search, quick filters and a details panel for the selected mod.
+- **Redesigned pages** for Games, Profiles, Storage and History.
+
+### Portable
+
+The app, its settings and its data stay in one folder, apart from any Vortex you have installed. Installed mods can live on the game's drive, which hardlink deployment needs.
+
+## Not there yet
+
+- Cleaning up leftovers in the game folder is next. Automatic mod updates with Nexus Mods Premium come after that.
+- "Mod manager download" links on the Nexus Mods website don't open AuraForge.
+- The app doesn't update itself.
+
+The [roadmap](docs/auraforge-roadmap.md) has the full picture.
+
+## Running it
+
+AuraForge runs from a prepared source checkout on Windows, where `AuraForge.bat` builds and opens it. The [development status](docs/auraforge-status.md) lists what it needs, and what has and hasn't been tested.
+
+## License
+
+AuraForge is licensed under [GPL-3.0](LICENSE.md), like Vortex.
+
+# About Vortex
+
+The rest of this page is the original Vortex README. Its downloads, support links and build instructions are for Vortex, not AuraForge.
 
 ---
 
