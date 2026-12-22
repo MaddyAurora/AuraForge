@@ -9,15 +9,12 @@ const api = vi.hoisted(() => ({
   events: { emit: vi.fn() },
   getState: vi.fn(() => ({ persistent: { mods: {} } })),
 }));
-// the warning confirms the update unless a test says the user cancelled it
-const confirm = vi.hoisted(() => vi.fn(() => Promise.resolve(true)));
+const updateMod = vi.hoisted(() => vi.fn());
 
 vi.mock("@/contexts", () => ({ useMainContext: () => ({ api }) }));
 const updating = vi.hoisted(() => ({ now: false }));
 vi.mock("react-redux", () => ({ useSelector: () => updating.now }));
-vi.mock("../../util/collection_update_warning/collectionUpdateWarning", () => ({
-  confirmCollectionModUpdate: confirm,
-}));
+vi.mock("../../util/update_mod/updateMod", () => ({ updateMod }));
 vi.mock("@/util/selectors", () => ({ activeGameId: () => "stardewvalley" }));
 // Nexus Mods identifies each file, so an installed mod from it needs its file id.
 vi.mock("../../util/modSource", () => ({
@@ -83,25 +80,18 @@ describe("ModUpdate", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("updates to the newest file from its button", async () => {
-    render(<ModUpdate mod={mod({ newestVersion: "1.1", newestFileId: 101 })} />);
+  it("updates the mod from its button, and shows it while that runs", async () => {
+    const outdated = mod({ newestVersion: "1.1", newestFileId: 101 });
+    const { rerender } = render(<ModUpdate mod={outdated} />);
 
     await userEvent.click(screen.getByTestId("mod-update-button"));
+    expect(updateMod).toHaveBeenCalledWith(api, outdated, "stardewvalley");
 
-    expect(api.events.emit).toHaveBeenCalledWith("mod-update", "stardewvalley", 12, 101, "nexus");
-  });
-
-  it("updates only once the collection warning is confirmed", async () => {
-    confirm.mockResolvedValueOnce(false);
-    render(<ModUpdate mod={mod({ newestVersion: "1.1", newestFileId: 101 })} />);
-    const button = screen.getByTestId("mod-update-button");
-
-    await userEvent.click(button);
-    expect(confirm).toHaveBeenCalledWith(api, "stardewvalley", "b");
-    expect(api.events.emit).not.toHaveBeenCalled();
-
-    await userEvent.click(button);
-    expect(api.events.emit).toHaveBeenCalledWith("mod-update", "stardewvalley", 12, 101, "nexus");
+    updating.now = true;
+    rerender(<ModUpdate mod={{ ...outdated }} />);
+    await userEvent.click(screen.getByTestId("mod-update-button"));
+    expect(updateMod).toHaveBeenCalledTimes(1);
+    updating.now = false;
   });
 
   it("groups only what it offers an update for, not a bugged version without one", () => {

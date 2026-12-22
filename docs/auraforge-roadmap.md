@@ -2,14 +2,14 @@
 
 Where the fork is going, phase by phase. What works today and how to run it is in [auraforge-status.md](auraforge-status.md).
 
-| Phase                          | State                                                                                                   |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------- |
-| 0 · Fork and inventory         | Done for development.                                                                                   |
-| 1 · Portable isolation         | Done for development. A packaged build moved between drives is untested.                                |
-| 2 · History and recovery       | Working. How it behaves is in the [status page](auraforge-status.md#history-and-recovery).              |
-| 3 · Interface                  | Built.                                                                                                  |
-| 4 · Deploys, order and storage | Built. See [how each part works](auraforge-phase-4.md).                                                 |
-| 5 · Ready for daily use        | Under way. Steps 1 to 4 are done, and the first of the last three items. See [below](#phase-5-outline). |
+| Phase                          | State                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------- |
+| 0 · Fork and inventory         | Done for development.                                                                             |
+| 1 · Portable isolation         | Done for development. A packaged build moved between drives is untested.                          |
+| 2 · History and recovery       | Working. How it behaves is in the [status page](auraforge-status.md#history-and-recovery).        |
+| 3 · Interface                  | Built.                                                                                            |
+| 4 · Deploys, order and storage | Built. See [how each part works](auraforge-phase-4.md).                                           |
+| 5 · Ready for daily use        | Under way. Steps 1 to 4 are done, and two of the last three items. See [below](#phase-5-outline). |
 
 ## Phase 5 outline
 
@@ -24,7 +24,11 @@ In this order:
 4. **Keep up with Vortex (done).** A safe routine for taking over fixes from upstream: see [how it works](auraforge-upstream.md). It has brought in Vortex's changes up to 22 December 2026.
 5. **Last, in this order (next):**
     1. **Names of mods installed by hand (done).** `.zip`, `.7z` and `.rar` are left out of the names shown, and every mod that isn't from Nexus Mods has a "Manual" tag beside its name on the Mods page.
-    2. Nexus Mods Premium: update mods automatically. To decide: which mods update by themselves, and whether an update waits for Deploy. Each update keeps a backup, so Revert update still works.
+    2. **Updating mods with Nexus Mods Premium (built).** Tested on a fake game; a real download still needs a Premium account.
+        - No mod updates by itself. After Check for Updates, each mod has its own update button, and **Update all** beside Check for Updates updates every enabled one.
+        - AuraForge deploys once, after the last update found. Before that, a message offers Deploy now.
+        - If an update fails, the old version is put back and nothing deploys until you choose to. Each update keeps a backup, so Revert update still works.
+        - Without Premium, a mod's update button opens its page on Nexus Mods, and the deploy afterwards is by hand.
     3. A real portable build: one folder that runs without a build step and can be moved between drives.
 
 ## Phase 4 outline

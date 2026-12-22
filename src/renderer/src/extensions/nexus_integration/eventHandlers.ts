@@ -478,8 +478,18 @@ export function onModsUpdate(api: IExtensionApi, nexus: Nexus) {
   };
 }
 
+/**
+ * Downloads a mod's update and installs it. AuraForge: given `onDownloaded`, it's told the finished
+ * download, or why there is none, and installs it itself.
+ */
 export function onModUpdate(api: IExtensionApi, nexus: Nexus) {
-  return (gameId: string, modId: number, fileId: number, source: string) => {
+  return (
+    gameId: string,
+    modId: number,
+    fileId: number,
+    source: string,
+    onDownloaded?: (err: Error | null, downloadId?: string) => void,
+  ) => {
     let game = gameId === SITE_ID ? null : gameById(api.store.getState(), gameId);
 
     if (!game) {
@@ -518,13 +528,20 @@ export function onModUpdate(api: IExtensionApi, nexus: Nexus) {
         const state = api.getState();
         const downloads = state.persistent.downloads.files;
 
-        if (!truthy(downloadId)) {
+        if (onDownloaded !== undefined) {
+          const isFinished = truthy(downloadId) && downloads[downloadId]?.state === "finished";
+          onDownloaded(null, isFinished ? downloadId : undefined);
+        } else if (!truthy(downloadId)) {
           // nop
         } else if (downloads[downloadId]?.state !== "finished") {
           api.store.dispatch(setDownloadModInfo(downloadId, "startedAsUpdate", true));
         } else {
           api.events.emit("start-install-download", downloadId);
         }
+      })
+      .catch((err: unknown) => {
+        onDownloaded?.(unknownToError(err));
+        throw err;
       })
       .catch((err: unknown) => {
         // "DownloadIsHTML": the server answered the file request with a web page

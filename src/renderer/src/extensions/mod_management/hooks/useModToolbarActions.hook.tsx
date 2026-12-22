@@ -25,12 +25,14 @@ import { batchDispatch } from "@/util/util";
 import { getIcon } from "@/views/components/icon_map/iconMap";
 
 import NXMUrl from "../../nexus_integration/NXMUrl";
+import { isPremium } from "../../nexus_integration/selectors";
 import { setAutoDeployment } from "../../settings_interface/actions/automation";
 import { setBetaModsTable } from "../actions/settings";
-import { selectModsToUpdate } from "../util/collection_update_warning/collectionUpdateWarning";
 import { NoDeployment } from "../util/exceptions";
 import metaLookupMatch from "../util/metaLookupMatch";
 import updateState from "../util/modUpdateState";
+import { updatableModIds, UPDATING_ACTIVITY } from "../util/update_mod/updatableMods";
+import { updateAllMods } from "../util/update_mod/updateMod";
 import type { IModWithState } from "../views/CheckModVersionsButton";
 import { useActivator, useDeployMods, useNoMethodWarning } from "./useDeployMods.hook";
 
@@ -61,6 +63,7 @@ const POSITION = {
   installFromFile: 25,
   open: 30,
   checkVersions: 50,
+  updateAll: 51,
   deploy: 105,
   purge: 110,
   import: 120,
@@ -434,9 +437,7 @@ const useCheckVersionsAction = (t: TFunction): IPositionedAction => {
   const updateRunning = useSelector((state: IState) =>
     getSafe<boolean>(state, ["session", "mods", "updatingMods", gameMode], false),
   );
-  const isPremium = useSelector((state: IState) =>
-    getSafe<boolean>(state, ["persistent", "nexus", "userInfo", "isPremium"], false),
-  );
+  const premium = useSelector(isPremium);
 
   /**
    * The mods as they are *now*, not as they were when this action was built. The
@@ -461,33 +462,6 @@ const useCheckVersionsAction = (t: TFunction): IPositionedAction => {
       return prev;
     }, {});
   }, [api]);
-
-  const updateAll = useCallback(
-    async (modIds: string[]) => {
-      const mods = readModsWithState();
-      const updateAble = modIds.filter((modId) => {
-        const mod = mods[modId];
-        if (mod?.attributes == null) {
-          return false;
-        }
-        return updateState(mod.attributes) === "update" && mod.type !== "collection";
-      });
-
-      if (updateAble.length < modIds.length) {
-        api.sendNotification({
-          id: "check-mods-version-partial",
-          type: "info",
-          message: "Some mods could not be updated automatically.",
-        });
-      }
-
-      const toUpdate = await selectModsToUpdate(api, gameMode, updateAble);
-      if (toUpdate.length > 0) {
-        api.events.emit("mods-update", gameMode, toUpdate);
-      }
-    },
-    [api, gameMode, readModsWithState],
-  );
 
   const check = useCallback(() => {
     const modsAtStart = readModsWithState();
@@ -520,13 +494,13 @@ const useCheckVersionsAction = (t: TFunction): IPositionedAction => {
               ? "All mods up to date"
               : `${outdated.length} mod update${outdated.length === 1 ? "" : "s"} available`,
           actions:
-            isPremium && outdated.length > 0
+            premium && outdated.length > 0
               ? [
                   {
                     title: "Update All",
                     action: (dismiss: () => void) => {
                       dismiss();
-                      void updateAll(outdated);
+                      void updateAllMods(api, outdated);
                     },
                   },
                 ]
@@ -534,7 +508,7 @@ const useCheckVersionsAction = (t: TFunction): IPositionedAction => {
           displayMS: outdated.length === 0 ? 5000 : undefined,
         });
       });
-  }, [api, gameMode, isPremium, readModsWithState, updateAll]);
+  }, [api, gameMode, premium, readModsWithState]);
 
   return useMemo(
     () => ({
@@ -559,6 +533,52 @@ const useCheckVersionsAction = (t: TFunction): IPositionedAction => {
     }),
     [check, t, updateRunning],
   );
+};
+
+/**
+ * AuraForge: updates every mod the last check found an update for, then deploys once. Only there
+ * while there are any, and nothing updates before it's pressed.
+ */
+const useUpdateAllAction = (t: TFunction): IPositionedAction | undefined => {
+  const { api } = useMainContext();
+  const count = useSelector((state: IState) => updatableModIds(state).length) ?? 0;
+  const isUpdating =
+    useSelector(
+      (state: IState) => (state.session.base.activity[UPDATING_ACTIVITY] ?? []).length > 0,
+    ) ?? false;
+  const premium = useSelector(isPremium) ?? false;
+
+  return useMemo(() => {
+    if (count === 0 && !isUpdating) {
+      return undefined;
+    }
+    const action = {
+      id: "update-all",
+      icon: "download",
+      pinned: true,
+      testId: "update-all-mods",
+    } as const;
+    return {
+      position: POSITION.updateAll,
+      action: isUpdating
+        ? { ...action, label: t("Updating mods"), disabled: true, isLoading: true }
+        : {
+            ...action,
+            label: `${t("Update all")} (${count})`,
+            brand: "info",
+            description: t(
+              "Updates every enabled mod that has a newer version, then deploys once, after the last one.",
+            ),
+            disabledReason: premium
+              ? undefined
+              : t(
+                  "Updating all mods at once needs Nexus Mods Premium. " +
+                    "You can still update them one by one.",
+                ),
+            onClick: () => void updateAllMods(api),
+          },
+    };
+  }, [api, count, isUpdating, premium, t]);
 };
 
 /** Icons the new table draws in place of the classic ones, by the name an action registers. */
@@ -700,7 +720,7 @@ const useActionMenu = (
  * AuraForge: the actions shown with their titles, right beside the Deploy button, in this order.
  * History is the registered title; the others are the page's own ids.
  */
-export const LABELLED_ACTIONS = ["History", "check-versions", "purge"];
+export const LABELLED_ACTIONS = ["History", "check-versions", "update-all", "purge"];
 
 const labelledIndex = (action: IToolbarAction) => LABELLED_ACTIONS.indexOf(action.id ?? "");
 
@@ -732,6 +752,7 @@ export const useModToolbarActions = (
 ): IToolbarAction[] => {
   const installFromFile = useInstallFromFileAction(t);
   const checkVersions = useCheckVersionsAction(t);
+  const updateAll = useUpdateAllAction(t);
   const deploy = useDeployAction(t);
   const purge = usePurgeAction(t);
   const autoApply = useAutoApplyAction(t);
@@ -758,6 +779,7 @@ export const useModToolbarActions = (
         [
           installFromFile,
           checkVersions,
+          updateAll,
           deploy,
           autoApply,
           purge,
@@ -770,6 +792,17 @@ export const useModToolbarActions = (
           .sort((lhs, rhs) => lhs.position - rhs.position)
           .map((entry) => entry.action),
       ),
-    [autoApply, betaTable, checkVersions, deploy, importFrom, installFromFile, open, ownRow, purge],
+    [
+      autoApply,
+      betaTable,
+      checkVersions,
+      deploy,
+      importFrom,
+      installFromFile,
+      open,
+      ownRow,
+      purge,
+      updateAll,
+    ],
   );
 };

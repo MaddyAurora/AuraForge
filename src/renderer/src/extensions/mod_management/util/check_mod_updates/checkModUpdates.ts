@@ -6,6 +6,7 @@ import { activeGameId, activeProfile } from "../../../../util/selectors";
 import type { IMod } from "../../types/IMod";
 import type { IModWithState } from "../../types/IModProps";
 import updateState from "../modUpdateState";
+import { updateAllMods } from "../update_mod/updateMod";
 
 /** What the check found: how many updates, called collection updates when they all are. */
 const updateMessage = (outdated: string[], mods: { [modId: string]: IMod }): string => {
@@ -72,7 +73,7 @@ export const checkModUpdates = async (api: IExtensionApi, modIds: string[]): Pro
               title: "Update All",
               action: (dismiss: () => void) => {
                 dismiss();
-                api.events.emit("mods-update", gameId, updatable);
+                void updateAllMods(api, updatable);
               },
             },
           ]

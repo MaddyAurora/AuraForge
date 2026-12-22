@@ -95,6 +95,28 @@ const FIXTURE_LIST = {
       kind: "zip",
     })),
   },
+  "mod-updates": {
+    description:
+      "Three outdated mods with their updates downloaded, a broken fourth, and Premium pretended.",
+    game: CYBERPUNK,
+    premium: true,
+    mods: [1, 2, 3, 4].map((n) =>
+      mod(`outdated-${n}`, `Outdated Mod ${n}`, "1.0.0", {
+        enabled: true,
+        nexus: { modId: 99000000 + n, fileId: n * 10, newestFileId: n * 10 + 1, version: "2.0.0" },
+      }),
+    ),
+    downloads: [1, 2, 3, 4].map((n) => ({
+      name: `Outdated Mod ${n}-2.0.0.zip`,
+      title: `Outdated Mod ${n}`,
+      kind: "zip",
+      modId: 99000000 + n,
+      fileId: n * 10 + 1,
+      version: "2.0.0",
+      broken: n === 4,
+      files: { [`archive/pc/mod/Outdated_Mod_${n}.archive`]: `version 2.0.0 of mod ${n}\n` },
+    })),
+  },
   "deploy-problems": {
     description:
       "One of each problem that stops a deploy: a conflict, requirements, files gone, a rule loop.",
@@ -297,8 +319,12 @@ const modFiles = (name) => ({
   [`archive/pc/mod/${name.replace(/[^A-Za-z0-9]+/g, "_")}.archive`]: `fixture archive for ${name}\n`,
 });
 
-const writeArchive = (dir, archive) => {
-  const target = path.join(dir, "archives", archive.name);
+const writeArchive = (dir, archive, folder = "archives") => {
+  const target = path.join(dir, folder, archive.name);
+  if (archive.broken) {
+    writeFile(target, "not an archive");
+    return true;
+  }
   const files = archive.files ?? modFiles(path.parse(archive.name).name);
   if (archive.kind === "zip") {
     writeFile(target, zip(files));
@@ -443,6 +469,11 @@ const create = (names) => {
 
     const made = (fixture.archives ?? []).filter((archive) => writeArchive(dir, archive));
     seed.archives = made.map((archive) => path.join(dir, "archives", archive.name));
+    seed.premium = fixture.premium === true;
+    seed.downloads = fixture.downloads ?? [];
+    for (const download of seed.downloads) {
+      writeArchive(dir, download, "updates");
+    }
 
     writeFile(path.join(dir, "fixture.json"), JSON.stringify(seed, null, 2));
     console.log(`${name}: ${fixture.description}`);
@@ -597,6 +628,12 @@ const seed = async (name) => {
         JSON.stringify({ instance, game: data.game }),
       );
     }
+    // only now, as the app marks its downloads folder itself and distrusts one it didn't make
+    for (const download of data.downloads ?? []) {
+      const target = path.join(dir, "profile", "downloads", data.game, download.name);
+      fs.mkdirSync(path.dirname(inside(target)), { recursive: true });
+      fs.copyFileSync(path.join(dir, "updates", download.name), target);
+    }
     const profileId = `fixture-${name}`;
     const now = Date.now();
     const mods = data.mods.map((entry, index) => ({
@@ -613,6 +650,18 @@ const seed = async (name) => {
         source: "fixture",
         category: entry.category,
         variant: entry.variant,
+        // as the update check leaves a mod with a newer file
+        ...(entry.nexus === undefined
+          ? {}
+          : {
+              source: "nexus",
+              downloadGame: data.game,
+              modId: entry.nexus.modId,
+              fileId: entry.nexus.fileId,
+              newestFileId: entry.nexus.newestFileId,
+              newestVersion: entry.nexus.version,
+              updateCheckedAt: now,
+            }),
       },
     }));
     const modState = Object.fromEntries(
@@ -630,6 +679,30 @@ const seed = async (name) => {
       for (let tries = 0; tries < 100; tries++) {
         if (store.getState().settings.profiles.activeProfileId === ${JSON.stringify(profileId)}) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      if (${JSON.stringify(data.premium === true)}) {
+        store.dispatch({ type: "SET_USER_INFO", payload: { userId: 0, name: "Fixture",
+          isPremium: true, isSupporter: false, isLifetime: false } });
+      }
+      const info = (id, key, value) =>
+        store.dispatch({ type: "SET_DOWNLOAD_MODINFO", payload: { id, key, value } });
+      for (const file of ${JSON.stringify(data.downloads ?? [])}) {
+        // the app may have found the file in its folder already
+        const known = Object.entries(store.getState().persistent.downloads.files)
+          .find(([, download]) => download.localPath === file.name)?.[0];
+        const id = known ?? "fixture-" + file.fileId;
+        if (known === undefined) {
+          store.dispatch({ type: "ADD_LOCAL_DOWNLOAD", payload: { id, game: gameId,
+            localPath: file.name, fileSize: 300 } });
+        }
+        info(id, "source", "nexus");
+        info(id, "name", file.title);
+        info(id, "nexus", {
+          ids: { gameId: gameId, modId: file.modId, fileId: file.fileId },
+          modInfo: { mod_id: file.modId, name: file.title, version: file.version },
+          fileInfo: { file_id: file.fileId, name: file.title, version: file.version,
+            file_name: file.name },
+        });
       }
       const state = store.getState();
       return { active: state.settings.profiles.activeProfileId,

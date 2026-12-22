@@ -9,8 +9,8 @@ import { activeGameId, activeProfile } from "../../../util/selectors";
 import { getSafe } from "../../../util/storeHelper";
 import type { IProfileMod } from "../../profile_management/types/IProfile";
 import type { IMod } from "../types/IMod";
-import { selectModsToUpdate } from "../util/collection_update_warning/collectionUpdateWarning";
 import updateState from "../util/modUpdateState";
+import { updateAllMods } from "../util/update_mod/updateMod";
 
 export type IModWithState = IMod & IProfileMod;
 
@@ -73,7 +73,7 @@ class CheckVersionsButton extends ComponentEx<IProps, {}> {
                 title: "Update All",
                 action: (dismiss) => {
                   dismiss();
-                  void this.updateAll(modIds);
+                  void updateAllMods(this.context.api, modIds);
                 },
               },
             ]
@@ -127,29 +127,6 @@ class CheckVersionsButton extends ComponentEx<IProps, {}> {
       .then((modIds: string[]) => {
         this.raiseUpdateAllNotification(modIds);
       });
-  };
-
-  private updateAll = async (modIds: string[]) => {
-    const { gameMode } = this.props;
-    const updateAble = modIds.filter((modId) => {
-      const mod = this.props.mods[modId];
-      if (mod?.attributes == null) {
-        return false;
-      }
-      const state = updateState(mod.attributes);
-      return state === "update" && mod.type !== "collection";
-    });
-    if (updateAble.length < modIds.length) {
-      this.context.api.sendNotification({
-        id: "check-mods-version-partial",
-        type: "info",
-        message: "Some mods could not be updated automatically.",
-      });
-    }
-    const toUpdate = await selectModsToUpdate(this.context.api, gameMode, updateAble);
-    if (toUpdate.length > 0) {
-      this.context.api.events.emit("mods-update", gameMode, toUpdate);
-    }
   };
 }
 

@@ -1217,6 +1217,7 @@ export async function onStartInstallDownload(
           "tried to refresh it, please try again.",
         { allowReport: false },
       );
+      callback?.(new DataInvalid("Incomplete download details"), undefined);
     });
     return Promise.resolve();
   }

@@ -18,6 +18,7 @@ import type { IMod } from "../../types/IMod";
 import { offersUpdate } from "../../util/mod_has_update/modHasUpdate";
 import type { UpdateState, UpdateUnknown } from "../../util/modUpdateState";
 import updateState, { isIdValid, updateUnknown } from "../../util/modUpdateState";
+import { UPDATING_ACTIVITY } from "../../util/update_mod/updatableMods";
 import { updateMod } from "../../util/update_mod/updateMod";
 import { ChangelogButton } from "../changelog_button/ChangelogButton";
 
@@ -122,6 +123,9 @@ const UpdateUnknownIcon = ({ unknown }: { unknown: UpdateUnknown }) => {
 export const ModUpdate = ({ mod, details = modUpdateDetails(mod) }: IModUpdateProps) => {
   const { t } = useTranslation("mod_management");
   const { api } = useMainContext();
+  const isUpdating = useSelector((state: IState) =>
+    (state.session.base.activity[UPDATING_ACTIVITY] ?? []).includes(mod.id),
+  );
   const { attributes = {} } = mod;
   const { valid, state, changelog, shows, unknown } = details;
 
@@ -172,6 +176,7 @@ export const ModUpdate = ({ mod, details = modUpdateDetails(mod) }: IModUpdatePr
           appearance="moderate"
           brand="info"
           data-testid="mod-update-button"
+          isLoading={isUpdating}
           label={t("modsTable::update::updateTo", { version: attributes.newestVersion ?? "?" })}
           leftIcon="download"
           size="sm"

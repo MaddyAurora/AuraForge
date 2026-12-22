@@ -79,7 +79,7 @@ import {
 } from "../../hooks/use_registered_mods_columns/useRegisteredModsColumns.hook";
 import { useRemoveMods } from "../../hooks/use_remove_mods/useRemoveMods.hook";
 import type { IModWithState } from "../../types/IModProps";
-import { isFromNexus } from "../../util/fromNexus";
+import { showsManualTag } from "../../util/fromNexus";
 import groupMods from "../../util/modGrouping";
 import { filterMods, isFilteringMods } from "../../util/mods_table_filters/modsTableFilters";
 import {
@@ -448,7 +448,7 @@ export const ModsTableSwitch = ({
 
             <span className="ml-2 truncate">{name}</span>
 
-            {!isFromNexus(mod) && <ManualTag />}
+            {showsManualTag(mod) && <ManualTag />}
           </>
         ),
         groupCell: ({ avatar, collection, label, rows }) => (

@@ -11,6 +11,13 @@ export const isFromNexus = ({ attributes, type }: Pick<IMod, "attributes" | "typ
   attributes?.source === "nexus" ||
   (attributes?.source === undefined && attributes?.modId !== undefined);
 
-/** The same, for an archive that isn't installed. */
+/**
+ * Whether a mod gets the Manual tag. One that's still being installed doesn't yet, as its details
+ * only arrive at the end.
+ */
+export const showsManualTag = (mod: Pick<IMod, "attributes" | "state" | "type">): boolean =>
+  mod.state !== "installing" && !isFromNexus(mod);
+
+/** Whether an archive that isn't installed is known to come from Nexus Mods. */
 export const isDownloadFromNexus = ({ modInfo }: Pick<IDownload, "modInfo">): boolean =>
   modInfo?.source === "nexus" || modInfo?.nexus?.ids?.modId !== undefined;

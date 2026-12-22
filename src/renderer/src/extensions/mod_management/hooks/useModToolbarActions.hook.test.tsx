@@ -66,6 +66,15 @@ vi.mock("react-redux", async () => {
 });
 
 import { setAutoDeployment } from "../../settings_interface/actions/automation";
+const updates = vi.hoisted(() => ({ ids: [] as string[], premium: true }));
+vi.mock("../util/update_mod/updatableMods", () => ({
+  UPDATING_ACTIVITY: "mods-updating",
+  updatableModIds: () => updates.ids,
+}));
+const updateAllMods = vi.hoisted(() => vi.fn());
+vi.mock("../util/update_mod/updateMod", () => ({ updateAllMods }));
+vi.mock("../../nexus_integration/selectors", () => ({ isPremium: () => updates.premium }));
+
 import { setBetaModsTable } from "../actions/settings";
 import { LABELLED_ACTIONS, useModToolbarActions } from "./useModToolbarActions.hook";
 
@@ -326,6 +335,37 @@ describe("useModToolbarActions labelled actions", () => {
     const unpinned = actionsFor([history]).filter((action) => !action.pinned);
 
     expect(unpinned.at(-1)?.id).toBe("auto-apply");
+  });
+});
+
+describe("useModToolbarActions update all", () => {
+  afterEach(() => {
+    updates.ids = [];
+    updates.premium = true;
+  });
+
+  const updateAll = () => actionsFor([]).find((action) => action.id === "update-all");
+
+  it("is there only while updates are found", () => {
+    expect(updateAll()).toBeUndefined();
+  });
+
+  it("comes right after Check for Updates, with how many there are", () => {
+    updates.ids = ["a", "b"];
+    const ids = actionsFor([]).map((action) => action.id);
+
+    expect(ids.indexOf("update-all")).toBe(ids.indexOf("check-versions") + 1);
+    expect(updateAll()).toMatchObject({ label: "Update all (2)", disabledReason: undefined });
+    expect(updateAllMods).not.toHaveBeenCalled();
+    updateAll()?.onClick?.();
+    expect(updateAllMods).toHaveBeenCalledTimes(1);
+  });
+
+  it("says it needs Premium without it", () => {
+    updates.ids = ["a"];
+    updates.premium = false;
+
+    expect(updateAll()?.disabledReason).toContain("Premium");
   });
 });
 

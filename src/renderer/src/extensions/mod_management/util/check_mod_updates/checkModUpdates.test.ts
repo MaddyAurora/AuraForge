@@ -15,6 +15,9 @@ vi.mock("../modUpdateState", () => ({
   default: (attributes: { hasUpdate?: boolean }) => (attributes.hasUpdate ? "update" : "current"),
 }));
 
+const { updateAllMods } = vi.hoisted(() => ({ updateAllMods: vi.fn() }));
+vi.mock("../update_mod/updateMod", () => ({ updateAllMods }));
+
 import { checkModUpdates } from "./checkModUpdates";
 
 const stateWith = (
@@ -77,7 +80,7 @@ describe("checkModUpdates", () => {
 
     const { actions } = api.sendNotification.mock.lastCall[0];
     actions[0].action(vi.fn());
-    expect(api.events.emit).toHaveBeenCalledWith("mods-update", "game", ["a"]);
+    expect(updateAllMods).toHaveBeenCalledWith(api, ["a"]);
   });
 
   it("reports a failed check rather than a result", async () => {
@@ -126,6 +129,6 @@ describe("checkModUpdates", () => {
     const notification = api.sendNotification.mock.lastCall![0];
     expect(notification.message).toBe("2 mod updates available");
     notification.actions[0].action(vi.fn());
-    expect(api.events.emit).toHaveBeenLastCalledWith("mods-update", "game", ["a"]);
+    expect(updateAllMods).toHaveBeenLastCalledWith(api, ["a"]);
   });
 });

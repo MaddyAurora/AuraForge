@@ -4,7 +4,7 @@ import { useSelector } from "react-redux";
 import { activeGameId } from "@/extensions/profile_management/selectors";
 import type { IState } from "@/types/IState";
 
-import { isDownloadFromNexus, isFromNexus } from "../../util/fromNexus";
+import { isDownloadFromNexus, showsManualTag } from "../../util/fromNexus";
 import { ManualTag } from "./ManualTag";
 
 interface IModNameWithTagProps {
@@ -17,7 +17,7 @@ export const ModNameWithTag = ({ rowId, children }: PropsWithChildren<IModNameWi
   const isManual = useSelector((state: IState) => {
     const mod = state.persistent.mods[activeGameId(state)]?.[rowId];
     if (mod !== undefined) {
-      return !isFromNexus(mod);
+      return showsManualTag(mod);
     }
     const download = state.persistent.downloads.files[rowId];
     return download !== undefined && !isDownloadFromNexus(download);

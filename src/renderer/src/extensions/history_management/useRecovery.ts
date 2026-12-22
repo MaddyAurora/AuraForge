@@ -3,26 +3,22 @@ import * as path from "path";
 import { getErrorMessageOrDefault } from "@vortex/shared";
 import { useCallback, useEffect, useState } from "react";
 import { useStore } from "react-redux";
-import { batch } from "redux-act";
 
 import type { IExtensionApi } from "../../types/IExtensionContext";
 import type { IState } from "../../types/IState";
 import getVortexPath from "../../util/getVortexPath";
-import { setDeploymentNecessary } from "../mod_management/actions/deployment";
-import { addMod } from "../mod_management/actions/mods";
 import { installPathForGame } from "../mod_management/selectors";
 import modName from "../mod_management/util/modName";
-import { setModEnabled } from "../profile_management/actions/profiles";
 import { activeGameId } from "../profile_management/selectors";
 import { offerDeploy, progressNotice } from "./progressNotice";
 import {
-  isSameInstall,
   listRecovery,
   recover,
   recoverAll,
   rollbackUpdate,
   type RecoveryBatch,
 } from "./recoveryStore";
+import { restoreChecks } from "./restoreChecks";
 
 export function size(bytes: number) {
   if (bytes < 1024) return bytes + " B";
@@ -144,7 +140,7 @@ export function useRecovery(api: IExtensionApi): IRecovery {
       return;
     }
     const staging = installPathForGame(store.getState(), record.game);
-    const { validate, register } = checks(record, staging);
+    const { validate, register } = restoreChecks(store, record, staging);
     const notice = progressNotice(api, names(record));
     await recover(root, record.id, index, staging, validate, register, notice.report).finally(
       notice.done,
@@ -158,7 +154,7 @@ export function useRecovery(api: IExtensionApi): IRecovery {
       throw new Error("Close running tools and wait for mod operations to finish.");
     }
     const staging = installPathForGame(store.getState(), record.game);
-    const { validate, register } = checks(record, staging);
+    const { validate, register } = restoreChecks(store, record, staging);
     const notice = progressNotice(api, names(record));
     const result = await recoverAll(
       root,
@@ -181,50 +177,6 @@ export function useRecovery(api: IExtensionApi): IRecovery {
 
   function names(record: RecoveryBatch): Record<string, string> {
     return Object.fromEntries(record.items.map((item) => [item.mod.id, modName(item.mod)]));
-  }
-
-  // The checks a restore repeats just before it changes staging, and how it registers the mod.
-  function checks(record: RecoveryBatch, staging: string) {
-    return {
-      validate: (batch: RecoveryBatch, { mod }: RecoveryBatch["items"][number]) => {
-        const state = store.getState();
-        if (
-          record.game !== batch.game ||
-          activeGameId(state) !== batch.game ||
-          installPathForGame(state, batch.game) !== staging
-        ) {
-          throw new Error("Switch to the original game and confirm its staging location first.");
-        }
-        const mods = state.persistent.mods[batch.game] ?? {};
-        if (
-          (mods[mod.id] && !isSameInstall(mods[mod.id], mod)) ||
-          Object.values(mods).some(
-            (other) =>
-              other.id !== mod.id &&
-              other.installationPath?.toLowerCase() === mod.installationPath.toLowerCase(),
-          )
-        ) {
-          throw new Error("A mod already occupies this ID or folder. No files replaced.");
-        }
-      },
-      register: ({ mod, enabledIn }: RecoveryBatch["items"][number]) => {
-        const profiles = Object.values(store.getState().persistent.profiles).filter(
-          (profile) => profile.gameId === record.game,
-        );
-        store.dispatch(
-          batch([
-            addMod(record.game, mod),
-            ...profiles.map((profile) =>
-              setModEnabled(profile.id, mod.id, enabledIn.includes(profile.id)),
-            ),
-            setDeploymentNecessary(record.game, true),
-          ]),
-        );
-        if (!store.getState().persistent.mods[record.game]?.[mod.id]) {
-          throw new Error("Files restored, but registration failed. Inspect the staging folder.");
-        }
-      },
-    };
   }
 
   function isRollback(record: RecoveryBatch, index: number) {

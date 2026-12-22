@@ -93,4 +93,5 @@ Move deployment is covered by `deployJournal.test.ts`, which stops deploys at ev
 - `src/renderer/src/extensions/history_management/deploymentActions.ts` and `src/renderer/src/extensions/history_management/deploymentCheckpoint.ts` handle checkpoint eligibility and restoration.
 - `src/renderer/src/extensions/history_management/StoragePage.tsx`, `folderMove.ts` and `HeldFiles.tsx` hold the Storage page, folder moves and the holding folder's card.
 - `src/renderer/src/extensions/mod_management/util/` has a folder per Phase 4 feature: `deploy_problems/`, `mod_order/`, `mod_archives/` and `leftovers/`.
+- `src/renderer/src/extensions/mod_management/util/update_mod/runUpdates.ts` updates mods and deploys after the last one; `history_management/restoreReplaced.ts` puts the old version back when an update fails.
 - `src/renderer/src/extensions/history_management/*.test.ts(x)` and `src/renderer/src/extensions/mod_management/eventHandlers.removalBackup.test.ts` contain the regression cases.

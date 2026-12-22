@@ -13,6 +13,7 @@ const store = createStore(() => ({
     mods: {
       game: {
         nexus: { type: "", attributes: { source: "nexus" } },
+        installing: { type: "", state: "installing" },
         manual: { type: "", attributes: { fileName: "a.zip" } },
       },
     },
@@ -35,7 +36,7 @@ describe("ModNameWithTag", () => {
     expect(screen.getByTestId("mod-manual-tag")).toBeInTheDocument();
   });
 
-  it.each(["nexus", "page", "gone"])("leaves %s as it is", (rowId) => {
+  it.each(["nexus", "page", "gone", "installing"])("leaves %s as it is", (rowId) => {
     renderName(rowId);
 
     expect(screen.queryByTestId("mod-manual-tag")).not.toBeInTheDocument();
