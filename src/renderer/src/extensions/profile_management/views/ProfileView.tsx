@@ -272,11 +272,11 @@ class ProfileView extends ComponentEx<IProps, IViewState> {
     const desktopLocation = getVortexPath("desktop");
     const shortcutPath = path.join(
       desktopLocation,
-      `Start Vortex Profile_${profileId}(${profile.gameId}).lnk`,
+      `Start AuraForge Profile_${profileId}(${profile.gameId}).lnk`,
     );
 
     // In development, electron.exe needs the app directory as first argument
-    const target = isDevelopment ? exePath : path.join(path.dirname(exePath), "Vortex.exe");
+    const target = exePath;
 
     const args = isDevelopment
       ? `"${getVortexPath("package")}" --profile ${profileId}`
@@ -289,7 +289,7 @@ class ProfileView extends ComponentEx<IProps, IViewState> {
 
     const displayMS = 5000;
     const message = created
-      ? t("Vortex profile shortcut saved to desktop")
+      ? t("Shortcut to this profile saved to the desktop")
       : t("Failed to save profile shortcut to desktop");
 
     const type = created ? "info" : "error";

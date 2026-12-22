@@ -50,4 +50,6 @@ If you opened the app on the new version and its settings no longer work on the 
 - **The E2E suite**, which needs a packaged app and a real game.
 - **What Vortex's changes mean.** `look` points at saved data, startup, new web addresses, GitHub's automatic jobs and files both sides changed. Read those yourself.
 
+`VORTEX_VERSION` in `src/renderer/src/util/vortexVersion.ts` tells extensions and mod installers which Vortex this build matches. After taking over a new release, set it to that release; a test fails until it matches the changelog.
+
 What an update must never undo is listed as `KEEP` in the script. Add to it when AuraForge gains something a merge could quietly remove.

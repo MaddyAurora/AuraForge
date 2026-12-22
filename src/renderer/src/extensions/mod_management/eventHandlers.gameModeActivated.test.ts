@@ -52,7 +52,8 @@ test("replacing a deployment method keeps the files its purge left in the manife
   expect(await game.recordedFiles()).toEqual(["left-behind.esp"]);
 });
 
-test("replacing a deployment method leaves another instance's files out of this instance's manifest", async () => {
+test("replacing a deployment method leaves a game alone that another instance deployed to", async () => {
+  const purge = vi.spyOn(unsupported, "purge");
   const game = await makeDeployedGame({ methodId: unsupported.id, stagingTag: true });
   const otherInstances = await game.deployFile("left-behind.esp");
   await saveActivation(
@@ -67,5 +68,6 @@ test("replacing a deployment method leaves another instance's files out of this 
 
   await activate(game);
 
-  expect(await game.recordedFiles()).toEqual([]);
+  expect(purge).not.toHaveBeenCalled();
+  expect(await game.recordedFiles()).toEqual(["left-behind.esp"]);
 });

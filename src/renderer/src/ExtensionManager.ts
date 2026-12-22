@@ -128,6 +128,7 @@ import {
   wrapExtCBAsync,
   wrapExtCBSync,
 } from "./util/util";
+import { VORTEX_VERSION } from "./util/vortexVersion";
 import { webpackRequireHack } from "./util/webpack-hacks";
 import { isToastSystemDisabled } from "./views/layout/ToastContainer";
 
@@ -543,7 +544,7 @@ class ContextProxyHandler implements ProxyHandler<any> {
     this.getCalls("requireVersion").forEach((call) => {
       if (
         process.env.NODE_ENV !== "development" &&
-        !semver.satisfies(getApplication().version, call.arguments[0], {
+        !semver.satisfies(VORTEX_VERSION, call.arguments[0], {
           includePrerelease: true,
         })
       ) {

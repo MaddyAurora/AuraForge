@@ -73,6 +73,21 @@ export const KEEP = [
     file: "src/renderer/src/extensions/download_management/index.ts",
     has: /if \(isForeignDownload\(/,
   },
+  {
+    why: "mods may be kept in the portable folder's own data folder",
+    file: "src/renderer/src/extensions/mod_management/index.ts",
+    has: /isChildPath\(instPath, basePath\) && !isChildPath\(instPath, getVortexPath\("userData"\)\)/,
+  },
+  {
+    why: "a game that another copy deployed to isn't cleaned up unasked",
+    file: "src/renderer/src/extensions/mod_management/eventHandlers.ts",
+    has: /if \(managedElsewhere\)/,
+  },
+  {
+    why: "a hardlink purge never compares files across drives",
+    file: "src/renderer/src/extensions/hardlink_activator/index.ts",
+    has: /if \(this\.onDifferentDrives\(installationPath, dataPath\)\)/,
+  },
   { why: "personal data stays out of git", file: ".gitignore", has: /^\/AuraForgeData\/\r?$/m },
 ];
 

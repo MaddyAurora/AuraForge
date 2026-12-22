@@ -219,11 +219,25 @@ class DeploymentMethod extends LinkingDeployment {
     return PromiseBB.resolve();
   }
 
+  private onDifferentDrives(installationPath: string, dataPath: string): boolean {
+    try {
+      return fs.statSync(installationPath).dev !== fs.statSync(dataPath).dev;
+    } catch {
+      return false; // a missing folder is handled by the purge itself
+    }
+  }
+
   protected purgeLinks(
     installationPath: string,
     dataPath: string,
     onProgress?: (num: number, total: number) => void,
   ): PromiseBB<void> {
+    // AuraForge: file ids are only unique within a drive. Across drives nothing can be a link, but
+    // an unrelated game file can have the id of a mod's file and would be deleted.
+    if (this.onDifferentDrives(installationPath, dataPath)) {
+      return PromiseBB.resolve();
+    }
+
     let installEntryProm: PromiseBB<Set<string>>;
 
     // find ids of all files in our mods directory

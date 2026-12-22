@@ -4,7 +4,9 @@ import { defineConfig } from "rolldown";
 
 export const mode = process.env.NODE_ENV === "production" ? "production" : "development";
 
-export const mainOutputDirectory = path.resolve(import.meta.dirname, "src", "main", "build");
+// AURAFORGE_OUT keeps the portable build's bundles apart from the ones the checkout runs.
+export const mainOutputDirectory =
+  process.env.AURAFORGE_OUT ?? path.resolve(import.meta.dirname, "src", "main", "build");
 
 /**
  * @param {import("rolldown").InputOptions} input

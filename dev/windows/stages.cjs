@@ -11,24 +11,19 @@ if (stage === "main") {
         process.exitCode = 1;
     });
 } else if (stage === "renderer") {
-    const ui = path.join(root, "src/renderer");
-    process.chdir(ui);
-    const load = createRequire(path.join(ui, "package.json"));
-    const config = load("./webpack.config.cjs")({});
-    config.parallelism = 1;
-    config.plugins = [];
-    config.devtool = false;
-    config.cache = false;
-    for (const rule of config.module.rules)
-        for (const item of rule.use)
-            if (item.loader === "ts-loader") item.options.transpileOnly = true;
-    load("webpack")(config, (e, s) => {
-        if (e) throw e;
-        if (s.hasErrors()) {
-            console.error(s.toString({ all: false, errors: true }).slice(0, 1500));
+    require("./renderer.cjs")
+        .buildRenderer(root)
+        .catch((e) => {
+            console.error(e.message);
             process.exitCode = 1;
-        } else console.log("Webpack complete. Warnings:", s.compilation.warnings.length);
-    });
+        });
+} else if (stage === "package") {
+    require("./package.cjs")
+        .buildPackage(root)
+        .catch((e) => {
+            console.error(e);
+            process.exitCode = 1;
+        });
 } else if (stage === "styles") {
     // The interface's Tailwind stylesheet, straight into the app's assets, as tailwind:watch does.
     // In this process: the guarded job allows no child processes for a build step.
@@ -50,6 +45,11 @@ if (stage === "main") {
     // The window pages, which copy-assets.mjs also copies and the guarded build otherwise skips.
     for (const page of ["index.html", "splash.html"])
         fs.copyFileSync(path.join(root, "src/renderer/src", page), path.join(main, "build", page));
+    // AuraForge's icon, for the tray and notifications.
+    fs.copyFileSync(
+        path.join(root, "assets/images/auraforge.ico"),
+        path.join(main, "build/assets/images/auraforge.ico"),
+    );
     // The translations, which copy-assets.mjs also copies.
     fs.cpSync(path.join(root, "locales"), path.join(main, "build/locales"), { recursive: true });
     process.chdir(sheets);

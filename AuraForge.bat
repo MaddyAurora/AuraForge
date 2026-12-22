@@ -5,16 +5,19 @@ pushd "%~dp0" || exit /b 1
 if /I "%~1"=="--build-only" goto build
 if /I "%~1"=="--run-only" goto launch
 if /I "%~1"=="--smoke" goto smoke
+if /I "%~1"=="--portable" goto portable
 echo.
 echo   AuraForge    /    Desktop testing
 echo.
 echo   B   Build changes and open AuraForge
 echo   R   Run the last build
+echo   P   Make the portable folder, dist\AuraForge
 echo   Q   Quit
 echo.
 echo   Close the previous test window before building.
-choice /c BRQ /n /m "  Choose B, R or Q [B in 8 seconds] " /t 8 /d B
-if errorlevel 3 goto done
+choice /c BRPQ /n /m "  Choose B, R, P or Q [B in 8 seconds] " /t 8 /d B
+if errorlevel 4 goto done
+if errorlevel 3 goto portable
 if errorlevel 2 goto launch
 if not errorlevel 1 goto failed
 :build
@@ -35,6 +38,15 @@ if /I "%~1"=="--build-only" goto done
 echo Opening AuraForge. Keep this console open until you close the app.
 python -B dev\windows\guard.py desktop
 if errorlevel 1 goto failed
+goto done
+:portable
+echo [1/2] Building the stylesheet...
+python -B dev\windows\guard.py styles
+if errorlevel 1 goto failed
+echo [2/2] Building the portable folder. This takes about five minutes...
+python -B dev\windows\guard.py package
+if errorlevel 1 goto failed
+if "%~1"=="" pause
 goto done
 :smoke
 python -B dev\windows\guard.py smoke

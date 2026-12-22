@@ -29,7 +29,14 @@ In this order:
         - AuraForge deploys once, after the last update found. Before that, a message offers Deploy now.
         - If an update fails, the old version is put back and nothing deploys until you choose to. Each update keeps a backup, so Revert update still works.
         - Without Premium, a mod's update button opens its page on Nexus Mods, and the deploy afterwards is by hand.
-    3. A real portable build: one folder that runs without a build step and can be moved between drives.
+    3. **A real portable build (built).** One folder that runs without a build step and can be moved: see [how to make and use it](auraforge-status.md#portable-build). Still to try: "Mod manager download" links, symlink deployment and another computer.
+
+### Still open
+
+- A real download with Nexus Mods Premium.
+- The E2E suite, which needs a packaged app. It hasn't been run on AuraForge.
+- At the smallest window width, **Update all** moves into the "More actions" menu.
+- An idea, not planned yet: without Premium, recognise a file downloaded in the browser as the update of an installed mod, and deploy after the last one.
 
 ## Phase 4 outline
 

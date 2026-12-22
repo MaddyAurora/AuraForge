@@ -4,9 +4,9 @@ What the fork does today, how to run it and where its limits are. Where it is go
 
 ## Running this checkout
 
-Double-click `AuraForge.bat`. Choose **B** to build the main process, preload bridge and renderer in sequence and open the desktop app. **R** reopens the most recent build. **Q** exits. B is selected automatically after eight seconds. Close the previous session before building and keep its console open while testing.
+Double-click `AuraForge.bat`. Choose **B** to build the main process, preload bridge and renderer in sequence and open the desktop app. **R** reopens the most recent build. **P** makes the [portable folder](#portable-build). **Q** exits. B is selected automatically after eight seconds. Close the previous session before building and keep its console open while testing.
 
-The launcher requires the prepared checkout, Python, the private Node runtime, installed dependencies and generated assets. It does not create a release. The local smoke harness also depends on disposable fixtures outside version control. Keep `AuraForgeData/` private.
+The launcher requires the prepared checkout, Python, the private Node runtime, installed dependencies and generated assets. The local smoke harness also depends on disposable fixtures outside version control. Keep `AuraForgeData/` private.
 
 Use the guarded stages one at a time, and stop on failure. They keep a build from taking over the computer.
 
@@ -32,7 +32,21 @@ The stages are `types-main`, `types-renderer`, `lint-main`, `lint-renderer`, `te
 
 The portable entry runs before application imports. The normal profile is `AuraForgeData/Profile/`. Main and renderer share its startup settings. The fork uses its own app identity, blocks upstream self-update and does not claim login startup. It takes over Windows' `nxm:` download links only while the owner has that switched on in Settings: `src/main/src/nxmLinks.ts` writes the program that had them to `nxm-links.json` in the profile first, and gives them back when it's switched off. Optional development extension downloads and the default debug port require opt-in.
 
-A packaged release and every possible Windows write remain unverified.
+Not every possible Windows write has been checked.
+
+## Portable build
+
+`AuraForge.bat`, then **P**, makes `dist/AuraForge`, about 700 MB. It takes about five minutes and downloads nothing. Close AuraForge first. The stages behind it are `styles` and `package`; `dev/windows/package.cjs` puts the folder together, `brand.py` gives the program its name and icon, and `check-native.cjs` starts the finished program to check that it loads every native part. The upstream installer pipeline isn't used.
+
+- **Data** goes into `AuraForgeData` beside `AuraForge.exe`. Building again keeps an `AuraForgeData` that is in `dist/AuraForge`.
+- **Moving:** close AuraForge and move the whole folder. Mods kept inside it are recognised at the new place. If the old folder still exists, AuraForge asks which one to use, because two copies must not manage the same mods.
+- **Another drive:** hardlinks only work within a drive. If the mods are inside the folder and it moves to another drive than the game, deploying stops until the mods are back on the game's drive. Mods with a folder of their own aren't affected.
+- **Needs** 64-bit Windows 10 or 11 and the Visual C++ Redistributable 2015-2022 (x64).
+- **Not tested:** "Mod manager download" links, real downloads and symlink deployment from the portable build, and another computer. The program isn't signed.
+
+## Games managed by another copy
+
+When a game's deployment method stops working, Vortex cleans the game folder without asking, even if another copy deployed those mods. AuraForge leaves the folder alone if the record in it belongs to another copy (`purgeOldMethod` in `mod_management/eventHandlers.ts`). A hardlink purge also deletes nothing when mods and game are on different drives, because file ids are only unique within one drive.
 
 ## History and recovery
 

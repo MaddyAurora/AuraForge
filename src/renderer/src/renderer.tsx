@@ -169,7 +169,7 @@ import { GameEntryNotFound } from "./types/IGameStore";
 import type { IState } from "./types/IState";
 import { relaunch } from "./util/commandLine";
 import { ProcessCanceled, UserCanceled } from "./util/CustomErrors";
-import { recordErrorSpan, setOutdated, terminate, toError } from "./util/errorHandling";
+import { recordErrorSpan, terminate, toError } from "./util/errorHandling";
 import {} from "./util/extensionRequire";
 import { setTFunction } from "./util/fs";
 import GlobalNotifications from "./util/GlobalNotifications";
@@ -181,6 +181,7 @@ import { applyReduceMotion, reduceMotionFromState } from "./util/reduceMotion";
 import { readStartupSettings } from "./util/startupSettings";
 import { getSafe } from "./util/storeHelper";
 import { bytesToString, getAllPropertyNames } from "./util/util";
+import { FORKED_FROM } from "./util/vortexVersion";
 import { AppLayout } from "./views/AppLayout";
 import LoadingScreen from "./views/LoadingScreen";
 
@@ -238,10 +239,6 @@ function sanityCheckCB(err: StateError) {
 }
 
 let store: ThunkStore<IState>;
-// Captured between hydration and `applyAppMetadata` (which overwrites
-// state.app.appVersion with the running version). migrate() reads it to
-// gate version-keyed migrations during an upgrade.
-let priorAppVersion: string = "";
 
 const terminateFromError = (error: any, allowReport?: boolean) => {
   log("warn", "about to report an error", { stack: new Error().stack });
@@ -637,12 +634,6 @@ async function init(): Promise<ExtensionManager | null> {
     });
   }
 
-  // Capture the previously-persisted appVersion before applyAppMetadata
-  // overwrites it with the currently-running version. migrate() reads this
-  // value to decide which version-gated migrations need to run for an
-  // upgrade; once setApplicationVersion fires, the signal is gone.
-  priorAppVersion = store.getState().app?.appVersion ?? "";
-
   // Apply app init metadata (commandLine, version, etc.) before extensions
   // interact with the store — extensions depend on commandLine state
   if (appInitMetadata !== null) {
@@ -650,7 +641,6 @@ async function init(): Promise<ExtensionManager | null> {
   }
 
   extensions.setStore(store);
-  setOutdated(extensions.getApi());
   extensions.applyExtensionsOfExtensions();
   log("debug", "renderer connected to store");
 
@@ -877,7 +867,9 @@ async function load(extensions: ExtensionManager): Promise<void> {
   // fresh profile's empty appVersion would trip every version-gated migration.
   if (process.env.NODE_ENV !== "development") {
     try {
-      await migrate(store, priorAppVersion);
+      // AuraForge: its data was never written by an older Vortex than the one it started from, so
+      // only migrations Vortex adds later apply, whatever AuraForge's own version is
+      await migrate(store, FORKED_FROM);
     } catch (err) {
       log("warn", "migration sequence failed", {
         err: getErrorMessageOrDefault(err),

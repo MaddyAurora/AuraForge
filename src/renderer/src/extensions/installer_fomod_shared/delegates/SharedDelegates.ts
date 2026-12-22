@@ -1,6 +1,6 @@
 import type { IExtensionApi } from "../../../types/IExtensionContext";
 import type { IState } from "../../../types/IState";
-import { getApplication } from "../../../util/application";
+import { VORTEX_VERSION } from "../../../util/vortexVersion";
 import { discoveryByGame } from "../../gamemode_management/selectors";
 import { getGame } from "../../gamemode_management/util/getGame";
 import { hasLoadOrder, hasSessionPlugins } from "../utils/guards";
@@ -30,16 +30,8 @@ export class SharedDelegates {
     this.mGameVersion = (await gameInfo?.getInstalledVersion?.(discovery)) ?? null;
   };
 
-  /**
-   * Get the application version
-   */
-  public getAppVersion = (): string => {
-    try {
-      return getApplication().version;
-    } catch (error) {
-      return "";
-    }
-  };
+  /** The Vortex version, which an installer may need a minimum of. */
+  public getAppVersion = (): string => VORTEX_VERSION;
 
   /**
    * Get the current game version

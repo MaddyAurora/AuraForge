@@ -88,6 +88,7 @@ import {
 import { dropMissingMods } from "./util/dropMissingMods";
 import { keepMissingMods } from "./util/keepMissingMods";
 import modName from "./util/modName";
+import { movedWithFolder } from "./util/movedWithFolder";
 import queryGameId from "./util/queryGameId";
 import refreshMods from "./util/refreshMods";
 
@@ -132,6 +133,24 @@ async function checkStagingFolder(
   const normalize = manifestPath !== undefined ? await getNormalizeFunc(manifestPath) : undefined;
 
   if (manifestPath !== undefined && normalize(manifestPath) !== normalize(configuredPath)) {
+    // AuraForge: moving its folder is allowed, and takes the mods along
+    const moved = await movedWithFolder(
+      {
+        configured: configuredPath,
+        deployedFrom: manifestPath,
+        userData: getVortexPath("userData"),
+      },
+      normalize,
+      (folder) =>
+        fs.statAsync(folder).then(
+          () => true,
+          () => false,
+        ),
+    );
+    if (moved) {
+      log("info", "the AuraForge folder was moved, and the mods with it", { from: manifestPath });
+      return false;
+    }
     log("error", "staging folder stored in manifest differs from configured one", {
       configured: configuredPath,
       manifest: manifestPath,
@@ -202,6 +221,15 @@ async function purgeOldMethod(
         }),
       ),
     );
+    // AuraForge: nobody asked for this purge, so it never touches a game folder that another copy
+    // of the app deployed to. Deploying there asks first.
+    const managedElsewhere = Object.values(manifests).some(
+      (manifest) => manifest.instance !== state.app.instanceId && manifest.files.length > 0,
+    );
+    if (managedElsewhere) {
+      log("warn", "not purging, the game's mods were deployed by another instance", { gameId });
+      return;
+    }
     await api.emitAndAwait("will-purge", profile.id, deployments);
     await oldActivator.prePurge(instPath);
     try {

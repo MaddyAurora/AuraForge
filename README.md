@@ -3,7 +3,7 @@
 AuraForge is a portable mod manager for Windows, forked from [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). It keeps Vortex's game support and mod engine, and adds a new interface, undo, and checks before anything reaches the game folder.
 
 > [!WARNING]
-> AuraForge is in development, and there is no release to download.
+> AuraForge is in development, and there is no release to download. You can [build the portable folder](#running-it) yourself.
 
 AuraForge is an independent project, not made or supported by Nexus Mods. Please don't report its problems to them.
 
@@ -47,19 +47,27 @@ AuraForge is an independent project, not made or supported by Nexus Mods. Please
 
 ### Portable
 
-The app, its settings and its data stay in one folder, apart from any Vortex you have installed. Installed mods can live on the game's drive, which hardlink deployment needs.
+- **One folder.** The app, its settings and its data stay together, apart from any Vortex you have installed. There is nothing to install.
+- **Move it whenever you like.** Close AuraForge and move the whole folder; it keeps your games, mods and settings.
+- **Mods on the game's drive.** Hardlink deployment needs the installed mods and the game on the same drive, so the mods can have a folder of their own there.
 
 ## Not there yet
 
 - Updating with Nexus Mods Premium has been tested on a fake game only, not yet with a real download.
 - "Mod manager download" links on the Nexus Mods website open AuraForge only if you switch that on in **Settings > Download**. It's off at first, because it changes a Windows setting outside AuraForge's folder. Switching it off gives the links back to the program that had them.
-- The app doesn't update itself.
+- The app doesn't update itself. To move to a newer build, replace the program files and keep the `AuraForgeData` folder.
+- The portable build isn't signed, so Windows may warn about an unknown publisher. It has been tested on one computer only.
 
 The [roadmap](docs/auraforge-roadmap.md) has the full picture.
 
 ## Running it
 
-AuraForge runs from a prepared source checkout on Windows, where `AuraForge.bat` builds and opens it. The [development status](docs/auraforge-status.md) lists what it needs, and what has and hasn't been tested.
+AuraForge is built from a prepared source checkout on Windows with `AuraForge.bat`:
+
+- **B** builds it and opens it from the checkout.
+- **P** makes the portable folder, `dist/AuraForge`. Copy it anywhere you can write to and start `AuraForge.exe`.
+
+The [development status](docs/auraforge-status.md) lists what it needs, and what has and hasn't been tested.
 
 ## License
 

@@ -2107,15 +2107,16 @@ function checkStagingFolder(api: IExtensionApi): Promise<ITestResult> {
     vortexPath: basePath,
     gamePath: discovery?.path,
   });
-  if (isChildPath(instPath, basePath)) {
+  // AuraForge: its own data folder sits beside the program, and moving to a newer build keeps it
+  if (isChildPath(instPath, basePath) && !isChildPath(instPath, getVortexPath("userData"))) {
     result = {
       severity: "warning",
       description: {
         short: "Invalid staging folder",
         long:
-          "Your mod staging folder is inside the Vortex application directory. " +
-          "This is a very bad idea because that folder gets removed during updates so you would " +
-          "lose all your files on the next update.",
+          "Your installed mods are kept among AuraForge's program files. " +
+          "Those are replaced when you move to a newer build, so your mods could be lost. " +
+          "Choose another folder on the Storage page.",
       },
     };
   } else if (

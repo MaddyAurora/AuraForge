@@ -18,7 +18,7 @@ class TrayIcon {
     this.mImagePath = path.resolve(
       getVortexPath("assets"),
       "images",
-      process.platform === "win32" ? "vortex.ico" : "vortex.png",
+      process.platform === "win32" ? "auraforge.ico" : "vortex.png",
     );
     try {
       this.initTrayIcon();

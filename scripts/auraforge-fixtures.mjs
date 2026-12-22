@@ -11,8 +11,8 @@
 //   node scripts/auraforge-fixtures.mjs clean                 delete every fixture
 //
 // `run` needs a built app (the guarded "B" stages) and no other AuraForge open on the debug port.
-// Don't press Refresh on the Games page in a fixture: it looks for real installs, and points the
-// profile at the real game's folder if it finds one. `create` again to undo that.
+// A fake game's folder is stored as chosen by hand. Without that, the search for installed games at
+// startup points the profile at the real game, and AuraForge then changes the real game's folder.
 // `seed` and `time` talk to the app over the Chrome DevTools Protocol on 127.0.0.1:9222.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -671,7 +671,7 @@ const seed = async (name) => {
       const store = ${FIND_STORE};
       const gameId = ${JSON.stringify(data.game)};
       store.dispatch({ type: "ADD_DISCOVERED_GAME", payload: { id: gameId, result: {
-        path: ${JSON.stringify(data.gamePath)}, hidden: false } } });
+        path: ${JSON.stringify(data.gamePath)}, pathSetManually: true, hidden: false } } });
       store.dispatch({ type: "SET_PROFILE", payload: { id: ${JSON.stringify(profileId)}, gameId,
         name: "Fixture", modState: ${JSON.stringify(modState)}, lastActivated: ${now} } });
       store.dispatch({ type: "ADD_MODS", payload: { gameId, mods: ${JSON.stringify(mods)} } });

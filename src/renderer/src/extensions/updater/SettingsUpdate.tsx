@@ -83,6 +83,15 @@ class SettingsUpdate extends ComponentEx<IProps, ISettingsUpdateState> {
 
     const { checkUpdateButtonDisabled } = this.state;
 
+    // AuraForge: Vortex's updater can't update it, so it never runs
+    if (!updaterActive) {
+      return this.renderCallout(
+        t(
+          "AuraForge doesn't update itself. To move to a newer build, replace the program files and keep the AuraForgeData folder.",
+        ),
+      );
+    }
+
     // managed or development
     if (installType === "managed") {
       // managed and not development
@@ -95,15 +104,6 @@ class SettingsUpdate extends ComponentEx<IProps, ISettingsUpdateState> {
       }
 
       // managed and development
-    }
-
-    // nothing below would do anything: the updater is not running
-    if (!updaterActive && process.env.NODE_ENV === "development") {
-      return this.renderCallout(
-        t(
-          "Updates are off in development mode. Set VORTEX_DEV_UPDATER=1 before starting Vortex to turn them on.",
-        ),
-      );
     }
 
     // regular
