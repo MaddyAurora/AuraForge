@@ -31,7 +31,7 @@ describe("NoResults", () => {
 
     it("renders no message paragraph when message is omitted and not an error", () => {
       renderComponent();
-      expect(screen.queryByText(/contact our support team/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/please report it/i)).not.toBeInTheDocument();
     });
 
     it("renders an icon when given an SVG path", () => {
@@ -54,7 +54,7 @@ describe("NoResults", () => {
     it("falls back to default error title and message", () => {
       renderComponent({ isError: true, title: undefined as unknown as string });
       expect(screen.getByText("Something went wrong")).toBeInTheDocument();
-      expect(screen.getByText(/contact our support team/i)).toBeInTheDocument();
+      expect(screen.getByText(/please report it/i)).toBeInTheDocument();
     });
 
     it("shows an icon when isError even without an icon", () => {
@@ -63,29 +63,31 @@ describe("NoResults", () => {
       expect(document.querySelector('[data-symbol="error"]')).toBeInTheDocument();
     });
 
-    it("renders a Contact support button that opens the help URL", async () => {
+    it("renders a Report a problem button that opens the report form", async () => {
       const openUrl = vi.fn();
       (window as unknown as { api: { shell: { openUrl: typeof openUrl } } }).api.shell = {
         openUrl,
       };
       renderComponent({ isError: true, title: "" });
 
-      await userEvent.click(screen.getByRole("button", { name: /contact support/i }));
-      expect(openUrl).toHaveBeenCalledWith(expect.stringContaining("help.nexusmods.com"));
+      await userEvent.click(screen.getByRole("button", { name: /report a problem/i }));
+      expect(openUrl).toHaveBeenCalledWith(
+        expect.stringContaining("MaddyAurora/AuraForge/issues/new"),
+      );
     });
 
-    it("offers to try again before contacting support, given a retry", async () => {
+    it("offers to try again before reporting it, given a retry", async () => {
       const onRetry = vi.fn();
       renderComponent({ isError: true, onRetry, title: "" });
 
       const buttons = screen.getAllByRole("button").map((button) => button.textContent);
-      expect(buttons).toEqual(["Try again", "Contact support"]);
+      expect(buttons).toEqual(["Try again", "Report a problem"]);
 
       await userEvent.click(screen.getByRole("button", { name: "Try again" }));
       expect(onRetry).toHaveBeenCalled();
     });
 
-    it("offers only to contact support without a retry", () => {
+    it("offers only to report it without a retry", () => {
       renderComponent({ isError: true, title: "" });
 
       expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
@@ -98,7 +100,7 @@ describe("NoResults", () => {
         title: "",
       });
       expect(screen.getByTestId("custom")).toBeInTheDocument();
-      expect(screen.queryByRole("button", { name: /contact support/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /report a problem/i })).not.toBeInTheDocument();
     });
   });
 

@@ -1,6 +1,6 @@
 import { getErrorMessage, getErrorMessageOrDefault } from "@vortex/shared";
 import { UserCanceled } from "@vortex/shared/errors";
-import { app, dialog } from "electron";
+import { app, dialog, shell } from "electron";
 
 import {
   reportCrash,
@@ -68,6 +68,10 @@ export async function terminateAsync(error: Error): Promise<void> {
   app.exit(1);
 }
 
+/** The form also says how to add the log. */
+const REPORT_PROBLEM_URL =
+  "https://github.com/MaddyAurora/AuraForge/issues/new?template=problem.yml";
+
 const BUTTON_IGNORE = "Ignore";
 const BUTTON_QUIT = "Quit";
 const BUTTON_DETAILS = "Show Details";
@@ -110,6 +114,7 @@ async function showTerminateError(
       undefined,
       isTelemetryEnabled(),
     );
+    await shell.openExternal(REPORT_PROBLEM_URL);
     return false;
   }
 

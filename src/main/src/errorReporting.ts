@@ -149,7 +149,7 @@ export async function sendPendingCrashReport(): Promise<void> {
   }
   try {
     await sendReportFile(claimedPath);
-    log("info", "sent pending crash report from previous session");
+    log("info", "handled pending crash report from previous session");
   } catch (err) {
     log("warn", "failed to send pending crash report", {
       error: getErrorMessageOrDefault(err),
@@ -285,7 +285,7 @@ async function reportNativeDump(
       isTelemetryEnabled(),
       attributes,
     );
-    log("info", "reported native crash from previous session", {
+    log("info", "handled native crash from previous session", {
       processType: primary?.processType,
       unreadableReason: result.unreadableReason,
       exception: primary?.exceptionCode,
@@ -474,6 +474,8 @@ export function crashFingerprint(
  * flush the export, and shut down.
  *
  * Without a `context`, the span carries the renderer's current error context.
+ *
+ * With no collector set, which is normal for AuraForge, the crash is only written to the log.
  */
 export async function reportCrash(
   type: CrashType,
@@ -483,6 +485,11 @@ export async function reportCrash(
   consentGiven = false,
   attributes?: CrashAttributes,
 ): Promise<void> {
+  if (COLLECTOR_URL === undefined) {
+    log("error", "crash", { type, error, sourceProcess, ...attributes });
+    return;
+  }
+
   // reports raised before persistence is read (early crashes, the --report
   // helper) take the instance id from the previous session
   await restoreTelemetryIdentity();

@@ -7,7 +7,7 @@ import { Icon } from "@/ui/components/icon/Icon";
 import { Modal } from "@/ui/components/modal/Modal";
 import { Typography } from "@/ui/components/typography/Typography";
 import { TypographyLink } from "@/ui/components/typography/TypographyLink";
-import { nxmDiscord } from "@/ui/icon-paths";
+import { REPORT_PROBLEM_URL } from "@/util/issueTracker";
 
 import { usePrepareSupportBundle } from "../hooks/usePrepareSupportBundle";
 
@@ -15,13 +15,6 @@ export interface ISupportBundleDialogProps {
   visible: boolean;
   onHide: () => void;
 }
-
-/** Where a user can hand the archive to the team. Same forum the feedback extension points at. */
-export const SUPPORT_FORUM_URL =
-  "https://forums.nexusmods.com/index.php?/forum/4306-vortex-support";
-/** The #vortex-support channel in the Nexus Mods server. */
-export const SUPPORT_DISCORD_URL =
-  "https://discord.com/channels/215154001799413770/1481578064478736537";
 
 export const SupportBundleDialog = ({ visible, onHide }: ISupportBundleDialogProps) => {
   const { t } = useTranslation(["support_bundle", "common"]);
@@ -49,21 +42,11 @@ export const SupportBundleDialog = ({ visible, onHide }: ISupportBundleDialogPro
           <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
             <TypographyLink
               brand="primary"
-              data-testid="support-bundle-link-forums"
+              data-testid="support-bundle-link-report"
               rightIcon="open_in_new"
-              onClick={() => window.api.shell.openUrl(SUPPORT_FORUM_URL)}
+              onClick={() => window.api.shell.openUrl(REPORT_PROBLEM_URL)}
             >
-              {t("dialog::links::forums")}
-            </TypographyLink>
-
-            <TypographyLink
-              brand="primary"
-              data-testid="support-bundle-link-discord"
-              leftIcon={{ path: nxmDiscord }}
-              rightIcon="open_in_new"
-              onClick={() => window.api.shell.openUrl(SUPPORT_DISCORD_URL)}
-            >
-              {t("dialog::links::discord")}
+              {t("dialog::links::report")}
             </TypographyLink>
           </div>
 

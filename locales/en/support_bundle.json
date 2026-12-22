@@ -1,15 +1,14 @@
 {
   "dialog": {
     "title": "Create support bundle",
-    "intro": "Vortex is packaging its log files, the current app state and any recent crash dumps into a single archive. No login details are included.",
-    "sendTo": "Send the archive to the Vortex team, with a short description of the problem, in the Vortex forums or on Discord:",
+    "intro": "AuraForge is packaging its log files, the current app state and any recent crash dumps into a single archive. No login details are included.",
+    "sendTo": "Report the problem on GitHub and add the archive there. Reports are public, and the archive can contain your Windows user name, folder paths and the names of your games and mods. Look through it first, and don't add it if you want to keep those private.",
     "links": {
-      "forums": "Vortex support forum",
-      "discord": "Nexus Mods Discord"
+      "report": "Report a problem"
     },
     "building": "Building support bundle...",
     "archiveReady": "Your support bundle is ready.",
-    "failed": "Vortex could not build the support bundle.",
+    "failed": "AuraForge could not build the support bundle.",
     "buttons": {
       "open": "Show in folder",
       "cancel": "Cancel",

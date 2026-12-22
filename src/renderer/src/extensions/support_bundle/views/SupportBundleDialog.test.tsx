@@ -7,10 +7,11 @@ import type { Store } from "redux";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
 import { settleTransitions } from "@/test-utils/transitions";
+import { REPORT_PROBLEM_URL } from "@/util/issueTracker";
 
 import type { IState } from "../../../types/IState";
 import type { ISupportBundle } from "../util/prepareSupportBundle";
-import { SUPPORT_DISCORD_URL, SUPPORT_FORUM_URL, SupportBundleDialog } from "./SupportBundleDialog";
+import { SupportBundleDialog } from "./SupportBundleDialog";
 
 const { prepareMock } = vi.hoisted(() => ({ prepareMock: vi.fn() }));
 
@@ -100,14 +101,12 @@ describe("SupportBundleDialog", () => {
     await settleTransitions();
   });
 
-  it("opens the forum and Discord links in the system browser", async () => {
+  it("opens the report form in the system browser", async () => {
     renderDialog(vi.fn());
 
-    await userEvent.click(screen.getByTestId("support-bundle-link-forums"));
-    await userEvent.click(screen.getByTestId("support-bundle-link-discord"));
+    await userEvent.click(screen.getByTestId("support-bundle-link-report"));
 
-    expect(shell().openUrl).toHaveBeenNthCalledWith(1, SUPPORT_FORUM_URL);
-    expect(shell().openUrl).toHaveBeenNthCalledWith(2, SUPPORT_DISCORD_URL);
+    expect(shell().openUrl).toHaveBeenCalledWith(REPORT_PROBLEM_URL);
   });
 
   it("reveals the archive without deleting it when Open is clicked", async () => {

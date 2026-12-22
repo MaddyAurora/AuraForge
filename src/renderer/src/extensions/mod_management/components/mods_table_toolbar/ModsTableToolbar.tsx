@@ -14,6 +14,7 @@ import { DeleteViewModal } from "@/ui/components/view_picker/delete_view_modal/D
 import { ViewNameModal } from "@/ui/components/view_picker/view_name_modal/ViewNameModal";
 import { type IViewPickerView, ViewPicker } from "@/ui/components/view_picker/ViewPicker";
 import { useSplitRoom } from "@/ui/utils/split_room/useSplitRoom.hook";
+import { GIVE_FEEDBACK_URL } from "@/util/issueTracker";
 
 import {
   MODS_TABLE_TOOLBARS,
@@ -31,10 +32,6 @@ import {
   type IModsQuickFilter,
   ModsQuickFilters,
 } from "../mods_quick_filters/ModsQuickFilters";
-
-/** Where the new Mods table's users tell us what they think of it, while it's in beta. */
-export const MODS_TABLE_FEEDBACK_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSeQgFzQQjWgVGwsFOC22JL2KZpKcKltN6_narrxyxUYydChxQ/viewform";
 
 interface IModsTableToolbarProps {
   /** The views to offer: the built-in ones, then the user's own. */
@@ -156,7 +153,7 @@ export const ModsTableToolbar = ({
       label: t("modsTable::toolbar::giveFeedback"),
       testId: "mods-table-feedback",
       icon: "rate_review",
-      onClick: () => window.api.shell.openUrl(MODS_TABLE_FEEDBACK_URL),
+      onClick: () => window.api.shell.openUrl(GIVE_FEEDBACK_URL),
     },
     {
       id: "filter",

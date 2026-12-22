@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { IError } from "../types/IError";
 import { COMPANY_ID, NEXUSMODS_EXT_ID } from "./constants";
 import { genHash } from "./genHash";
+import { REPORT_PROBLEM_URL } from "./issueTracker";
 import { log } from "./log";
 
 // reportRenderError logs to vortex.log and emits an OTel error span. We assert
@@ -18,7 +19,7 @@ vi.mock("./genHash", () => ({ genHash: vi.fn() }));
 vi.mock("./application", () => ({ getApplication: () => ({ version: "1.2.3" }) }));
 vi.mock("@vortex/shared/telemetry", () => ({ recordErrorOnSpan: vi.fn() }));
 
-import { reportRenderError, resolveAllowReport } from "./errorHandling";
+import { createErrorReport, reportRenderError, resolveAllowReport } from "./errorHandling";
 
 const errorInfo = { componentStack: "\n    in Foo\n    in Bar" };
 
@@ -115,5 +116,21 @@ describe("resolveAllowReport", () => {
 
   it("leaves the decision undefined when nothing determines it", () => {
     expect(resolveAllowReport(err({}))).toBeUndefined();
+  });
+});
+
+describe("createErrorReport", () => {
+  it("logs the error and opens AuraForge's form without sending the error itself", () => {
+    const openUrl = vi.fn();
+    (window as unknown as { api: Record<string, unknown> }).api.shell = { openUrl };
+
+    createErrorReport("Crash", { message: "it broke" } as IError, {}, undefined, "renderer");
+
+    expect(log).toHaveBeenCalledWith(
+      "error",
+      "problem to report",
+      expect.objectContaining({ error: { message: "it broke" } }),
+    );
+    expect(openUrl.mock.calls).toEqual([[REPORT_PROBLEM_URL]]);
   });
 });

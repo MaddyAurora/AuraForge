@@ -38,11 +38,6 @@ import { hasEditPermissions } from "../../util/util";
 import CollectionThumbnail from "../CollectionTile";
 import CollectionThumbnailRemote from "../CollectionTile/RemoteTile";
 
-const FEEDBACK_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSc3csy4ycVBECvHQDgri37Gqq1gOuTQ7LcpiIaOkGHpDsW4kA/viewform?usp=sf_link";
-const BUG_REPORT_URL =
-  "https://docs.google.com/forms/d/e/1FAIpQLSdmDBdGjTQVRa7wRouN4yP6zMvqsxTT86R-DwmQXZq7SWGCSg/viewform?usp=sf_link";
-
 export interface IStartPageProps {
   t: TFunction;
   game: IGameStored;
@@ -558,14 +553,6 @@ class StartPage extends ComponentEx<IProps, IComponentState> {
 
   private trackEvent = (namespace: string, eventName: string) => {
     this.context.api.events.emit("analytics-track-click-event", namespace, eventName);
-  };
-
-  private openFeedback = () => {
-    window.api.shell.openUrl(FEEDBACK_URL);
-  };
-
-  private openBugReport = () => {
-    window.api.shell.openUrl(BUG_REPORT_URL);
   };
 
   private quickCollection = async () => {

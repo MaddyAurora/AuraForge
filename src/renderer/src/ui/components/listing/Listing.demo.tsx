@@ -309,7 +309,7 @@ export const ListingDemo = () => {
 
         <Typography appearance="subdued" typographyType="body-sm">
           Use the errorTitle and errorMessage props to display API errors or other failure messages.
-          The default error icon and "Contact support" link are shown automatically when the status
+          The default error icon and "Report a problem" link are shown automatically when the status
           is failed.
         </Typography>
 

@@ -14,8 +14,11 @@ import {
   setProcessor,
 } from "./state";
 
-export const COLLECTOR_URL =
-  process.env.VORTEX_COLLECTOR_URL ?? "https://vortex-collector.nexusmods.com";
+/**
+ * Where error and crash reports are sent. Unset unless a developer sets it, so nothing is sent:
+ * Vortex's own collector belongs to Nexus Mods, who don't support AuraForge.
+ */
+export const COLLECTOR_URL: string | undefined = process.env.VORTEX_COLLECTOR_URL;
 
 export const OTLP_HEADERS: Record<string, string> = {};
 
@@ -26,18 +29,23 @@ export const OTLP_HEADERS: Record<string, string> = {};
 export const createMainTelemetryProvider = (options?: RingBufferOptions): void => {
   const resource = createVortexResource("main");
 
-  const exporter = new SanitizingSpanExporter(
-    new OTLPTraceExporter({
-      url: `${COLLECTOR_URL}/v1/traces`,
-      headers: OTLP_HEADERS,
-    }),
-    isTelemetryEnabled,
-    lateResourceAttributes,
-  );
+  // the exporter refuses to start without a valid address
+  const exporter =
+    COLLECTOR_URL === undefined
+      ? undefined
+      : new SanitizingSpanExporter(
+          new OTLPTraceExporter({
+            url: `${COLLECTOR_URL}/v1/traces`,
+            headers: OTLP_HEADERS,
+          }),
+          isTelemetryEnabled,
+          lateResourceAttributes,
+        );
 
   const processor = new RingBufferSpanProcessor({
     ...options,
     onExportSpans: (spans) => {
+      if (exporter === undefined) return;
       if (!isTelemetryEnabled() && !isUnconsentedReportingEnabled()) return;
       exporter.export(spans, (result) => {
         if (result.error) {

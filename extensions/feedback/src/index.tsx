@@ -2,23 +2,15 @@ import * as path from "path";
 
 import { fs, log, types, util } from "@nexusmods/vortex-api";
 import Bluebird from "bluebird";
-import * as tmp from "tmp";
 import * as winapiT from "winapi-bindings";
 
-import {
-  addFeedbackFile,
-  setFeedbackHash,
-  setFeedbackMessage,
-  setFeedbackTitle,
-  setFeedbackType,
-} from "./actions/session";
 import { sessionReducer } from "./reducers/session";
 import { IFeedbackFile } from "./types/IFeedbackFile";
-import FeedbackView from "./views/FeedbackView";
 
-const FEEDBACK_GOOGLE_FORM = "https://forms.gle/YF9ED2Xe4ef9jKf99";
+const GIVE_FEEDBACK_URL = "https://github.com/MaddyAurora/AuraForge/issues/new/choose";
 
-const VORTEX_ISSUE_TRACKER = "https://github.com/Nexus-Mods/Vortex/issues";
+const REPORT_PROBLEM_URL =
+  "https://github.com/MaddyAurora/AuraForge/issues/new?template=problem.yml";
 
 const WHITESCREEN_THREAD =
   "https://forums.nexusmods.com/index.php?/topic/7151166-whitescreen-reasons/";
@@ -147,41 +139,6 @@ function reportKnownError(api: types.IExtensionApi, dismiss: () => void, errType
   );
 }
 
-function sendCrashFeedback(api: types.IExtensionApi, dismiss: () => void, crashDumps: string[]) {
-  api.store.dispatch(setFeedbackType("bugreport", "crash"));
-  return (
-    Bluebird.map(
-      crashDumps.reduce((prev, iter) => prev.concat(iter, iter + ".log"), []),
-      (dump) =>
-        fs
-          .statAsync(dump)
-          .then((stats) => ({ filePath: dump, stats }))
-          // This shouldn't happen unless the user deleted the
-          //  crashdump before hitting the Send Report button.
-          //  Either way the application shouldn't crash; keep going.
-          .catch((err) => (err.code === "ENOENT" ? undefined : Bluebird.reject(err))),
-    )
-      .filter((iter) => iter !== undefined)
-      .each((iter: { filePath: string; stats: fs.Stats }) => {
-        api.store.dispatch(
-          addFeedbackFile({
-            filename: path.basename(iter.filePath),
-            filePath: iter.filePath,
-            size: iter.stats.size,
-            type: "Dump",
-          }),
-        );
-      })
-      // Do we actually want to report an issue with the native
-      //  crash dumps at this point? Or should we just keep going ?
-      .catch(() => undefined)
-      .then(() => {
-        api.events.emit("show-main-page", "Feedback");
-        dismiss();
-      })
-  );
-}
-
 function nativeCrashCheck(api: types.IExtensionApi): Bluebird<void> {
   return findCrashDumps()
     .then((crashDumps) =>
@@ -228,7 +185,8 @@ function nativeCrashCheck(api: types.IExtensionApi): Bluebird<void> {
                       {
                         label: "Report",
                         action: () => {
-                          sendCrashFeedback(api, dismiss, crashDumps);
+                          util.opn(REPORT_PROBLEM_URL).catch(() => null);
+                          dismiss();
                         },
                       },
                       { label: "Close" },
@@ -259,113 +217,8 @@ function nativeCrashCheck(api: types.IExtensionApi): Bluebird<void> {
     });
 }
 
-function readReferenceIssues() {
-  return fs
-    .readFileAsync(path.join(__dirname, "issues.json"), { encoding: "utf-8" })
-    .then((data) => {
-      return JSON.parse(data);
-    });
-}
-
-function identifyAttachment(filePath: string, type?: string): Bluebird<IFeedbackFile> {
-  return fs.statAsync(filePath).then((stats) => ({
-    filename: path.basename(filePath),
-    filePath,
-    size: stats.size,
-    type: type || path.extname(filePath).slice(1),
-  }));
-}
-
-function logPath(fileName: string): string {
-  return path.join(util.getVortexPath("userData"), fileName);
-}
-
-function dumpStateToFileImpl(
-  api: types.IExtensionApi,
-  stateKey: string,
-  name: string,
-): Bluebird<IFeedbackFile> {
-  return new Bluebird<IFeedbackFile>((resolve, reject) => {
-    const data: Buffer = Buffer.from(JSON.stringify(api.store.getState()[stateKey]));
-    tmp.file(
-      {
-        prefix: `${stateKey}-`,
-        postfix: ".json",
-      },
-      (err, tmpPath: string, fd: number) => {
-        if (err !== null) {
-          return reject(err);
-        }
-
-        fs.writeAsync(fd, data, 0, data.byteLength, 0)
-          .then(() => fs.closeAsync(fd))
-          .then(() => {
-            resolve({
-              filename: name,
-              filePath: tmpPath,
-              size: data.byteLength,
-              type: "State",
-            });
-          })
-          .catch(reject);
-      },
-    );
-  });
-}
-
-function dumpReduxActionsToFile(name: string): Bluebird<IFeedbackFile> {
-  return new Bluebird<IFeedbackFile>((resolve, reject) => {
-    tmp.file(
-      {
-        prefix: "events-",
-        postfix: ".json",
-      },
-      (err, tmpPath: string, fd: number) => {
-        if (err !== null) {
-          return reject(err);
-        }
-        util.getReduxLog().then((logData: any) => {
-          const data = Buffer.from(JSON.stringify(logData, undefined, 2));
-          fs.writeAsync(fd, data, 0, data.byteLength, 0)
-            .then(() => fs.closeAsync(fd))
-            .then(() => {
-              resolve({
-                filename: name,
-                filePath: tmpPath,
-                size: data.byteLength,
-                type: "State",
-              });
-            })
-            .catch(reject);
-        });
-      },
-    );
-  });
-}
-
-function removeFiles(fileNames: string[]): Bluebird<void> {
-  return Bluebird.all(fileNames.map((removeFile) => fs.removeAsync(removeFile))).then(() => null);
-}
-
 function init(context: types.IExtensionContext) {
   context.registerReducer(["session", "feedback"], sessionReducer);
-
-  const dumpStateToFile = (stateKey: string, name: string) =>
-    dumpStateToFileImpl(context.api, stateKey, name);
-
-  context.registerMainPage("", "Feedback", FeedbackView, {
-    hotkey: "F",
-    group: "hidden",
-    props: () => ({
-      readReferenceIssues,
-      identifyAttachment,
-      logPath,
-      dumpStateToFile,
-      dumpReduxActionsToFile,
-      removeFiles,
-    }),
-    menuIcon: "comment",
-  });
 
   context.registerAction(
     "global-icons",
@@ -373,7 +226,7 @@ function init(context: types.IExtensionContext) {
     "feedback",
     { classicOnly: true } as any,
     "Send Feedback",
-    () => util.opn(FEEDBACK_GOOGLE_FORM).catch(() => null) as any,
+    () => util.opn(GIVE_FEEDBACK_URL).catch(() => null) as any,
   );
 
   context.registerAction(
@@ -382,7 +235,7 @@ function init(context: types.IExtensionContext) {
     "bug",
     { classicOnly: true } as any,
     "Report Bug",
-    () => util.opn(VORTEX_ISSUE_TRACKER).catch(() => null) as any,
+    () => util.opn(REPORT_PROBLEM_URL).catch(() => null) as any,
   );
 
   context.once(() => {
@@ -394,12 +247,12 @@ function init(context: types.IExtensionContext) {
         context.api.sendNotification({
           id: "report-feedback",
           type: "info",
-          message: "Please report this on our issue tracker",
+          message: "Please report this problem on GitHub",
           actions: [
             {
-              title: "View Logs/Open issue tracker",
+              title: "Report",
               action: () => {
-                util.opn(VORTEX_ISSUE_TRACKER).catch(() => null);
+                util.opn(REPORT_PROBLEM_URL).catch(() => null);
                 (files || []).forEach((file) => {
                   util.opn(file.filePath).catch(() => null);
                 });
@@ -414,12 +267,12 @@ function init(context: types.IExtensionContext) {
       context.api.sendNotification({
         id: "report-log-error",
         type: "info",
-        message: "Please report this on our issue tracker",
+        message: "Please report this problem on GitHub",
         actions: [
           {
-            title: "View Log/Open issue tracker",
+            title: "Report",
             action: () => {
-              util.opn(VORTEX_ISSUE_TRACKER).catch(() => null);
+              util.opn(REPORT_PROBLEM_URL).catch(() => null);
               util.opn(logSessionPath).catch(() => null);
             },
           },

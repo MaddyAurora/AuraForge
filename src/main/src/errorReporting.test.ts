@@ -10,7 +10,9 @@ import {
   dumpReportProcess,
   errorToReportableError,
   isFromCurrentBuild,
+  reportCrash,
 } from "./errorReporting";
+import { log } from "./logging";
 
 describe("dumpReportProcess", () => {
   it.each([
@@ -116,5 +118,20 @@ describe("isFromCurrentBuild", () => {
     expect(isFromCurrentBuild(undefined, "2.6.3", 50, 100)).toBe(false);
     expect(isFromCurrentBuild(undefined, "2.6.3", 150, 100)).toBe(true);
     expect(isFromCurrentBuild(undefined, "2.6.3", 50, undefined)).toBe(true);
+  });
+});
+
+describe("reportCrash", () => {
+  it("only writes to the log when no collector is set", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    await reportCrash("Crash", { message: "it broke" });
+
+    expect(log).toHaveBeenCalledWith(
+      "error",
+      "crash",
+      expect.objectContaining({ type: "Crash", error: { message: "it broke" } }),
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

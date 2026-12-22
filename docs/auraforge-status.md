@@ -28,6 +28,12 @@ python -B dev\windows\guard.py test-renderer src/extensions/history_management
 
 The stages are `types-main`, `types-renderer`, `lint-main`, `lint-renderer`, `test-main` and `test-renderer`. These stages do not replace `pnpm run verify`, which still runs everything at once.
 
+## Problem reports
+
+AuraForge doesn't send error or crash reports. Vortex sends them to Nexus Mods, some without asking, but they don't support this fork. A crash is written to `vortex.log`, and the report buttons open AuraForge's form on GitHub, where the user decides what to add. `VORTEX_COLLECTOR_URL` turns sending back on for a developer's own collector.
+
+The usage data setting is separate. It's Vortex's own, needs the user's consent, and still goes to Nexus Mods, as do the feedback votes in Browse and Health Check.
+
 ## Portable isolation
 
 The portable entry runs before application imports. The normal profile is `AuraForgeData/Profile/`. Main and renderer share its startup settings. The fork uses its own app identity, blocks upstream self-update and does not claim login startup. It takes over Windows' `nxm:` download links only while the owner has that switched on in Settings: `src/main/src/nxmLinks.ts` writes the program that had them to `nxm-links.json` in the profile first, and gives them back when it's switched off. Optional development extension downloads and the default debug port require opt-in.

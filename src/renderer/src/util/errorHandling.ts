@@ -13,7 +13,6 @@ import * as semver from "semver";
 import {} from "uuid";
 
 import { hasPersistentWithNexus } from "../extensions/nexus_integration/guards";
-import { isTelemetryEnabled } from "../telemetry/selectors";
 import type { IErrorOptions, IExtensionApi, IState } from "../types/api";
 import type { IError } from "../types/IError";
 import { getApplication } from "./application";
@@ -22,8 +21,9 @@ import { genHash } from "./genHash";
 import getVortexPath from "./getVortexPath";
 import { fallbackTFunc } from "./i18n";
 import { isContributed } from "./isContributed";
+import { REPORT_PROBLEM_URL } from "./issueTracker";
 import { log } from "./log";
-import { flatten, getAllPropertyNames, spawnSelf } from "./util";
+import { flatten, getAllPropertyNames } from "./util";
 
 // Async dialog helpers for cross-process compatibility
 const showMessageBox = async (
@@ -40,29 +40,19 @@ type IErrorContext = Record<string, string>;
 
 const globalContext: IErrorContext = {};
 
+/**
+ * Records the error in the log and opens the form to report it. Nothing is sent: Vortex sends these
+ * to Nexus Mods, who don't support AuraForge.
+ */
 export function createErrorReport(
   type: CrashType,
   error: IError,
   context: IErrorContext,
-  state: IState | undefined,
+  _state: IState | undefined,
   sourceProcess?: string,
 ) {
-  const userData = getVortexPath("userData");
-  const reportPath = path.join(userData, "crashinfo.json");
-  const consentGiven = state !== undefined && isTelemetryEnabled(state);
-  fs.writeFileSync(
-    reportPath,
-    JSON.stringify({
-      type,
-      error,
-      context,
-      reportProcess: process.type,
-      sourceProcess,
-      userData,
-      consentGiven,
-    }),
-  );
-  spawnSelf(["--report", reportPath]);
+  log("error", "problem to report", { type, error, context, sourceProcess });
+  window.api.shell.openUrl(REPORT_PROBLEM_URL);
 }
 
 let outdated: boolean = false;

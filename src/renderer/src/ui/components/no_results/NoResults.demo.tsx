@@ -76,7 +76,7 @@ export const NoResultsDemo = () => (
     </Section>
 
     <Section
-      description="isError fills in a title, message and icon, with Try again given onRetry, and Contact support."
+      description="isError fills in a title, message and icon, with Try again given onRetry, and Report a problem."
       title="Error"
     >
       <NoResults

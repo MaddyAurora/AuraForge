@@ -50,7 +50,7 @@ decisions when appropriate.
 
 ## Scope
 
-This Code of Conduct applies within Nexus-managed Vortex community spaces, and
+This Code of Conduct applies within the AuraForge repository on GitHub, and
 also applies when an individual is officially representing the community in
 public spaces.
 
@@ -61,28 +61,8 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behaviour may be
-reported to **support@nexusmods.com**.
-
-Contributors who also use Nexus Mods services remain subject to the Nexus Mods
-Terms of Service and the policies applicable to those services, including:
-
-- [Moderation Policy](https://help.nexusmods.com/article/27-moderation-policy)
-- [Forum and Commenting Guidelines](https://help.nexusmods.com/article/22-forum-and-commenting-guidelines)
-- [Reporting Guidelines](https://help.nexusmods.com/article/21-reporting-guidelines)
-
-This Code of Conduct governs participation in Vortex community spaces. Conduct
-may also result in separate action under Nexus Mods policies where those
-policies apply.
-
-Reports will be reviewed fairly and appropriate action will be taken where
-necessary.
-
-Reports will be handled as confidentially as reasonably possible. Information
-may be shared where necessary to investigate or enforce this Code of Conduct,
-protect users, or comply with legal obligations.
-
-Enforcement decisions made under this Code of Conduct may be appealed by
-contacting **support@nexusmods.com**.
+reported with the **Report content** option in the menu of the comment or issue on
+GitHub.
 
 ## Enforcement Guidelines
 
@@ -109,10 +89,10 @@ actions.
 
 **Consequence**: A warning with consequences for continued behaviour. No
 interaction with the people involved, including unsolicited interaction with
-those enforcing the Code of Conduct, within Nexus-managed community spaces for
+those enforcing the Code of Conduct, within AuraForge community spaces for
 a specified period of time. Continued targeted or unsolicited contact through
 external channels may be considered when determining whether further
-restrictions on participation in Nexus-managed community spaces are
+restrictions on participation in AuraForge community spaces are
 appropriate.
 
 ### 3. Temporary Ban
@@ -121,7 +101,7 @@ appropriate.
 sustained inappropriate behaviour.
 
 **Consequence**: A temporary ban from interaction or public participation
-within Nexus-managed community spaces for a specified period of time. Continued
+within AuraForge community spaces for a specified period of time. Continued
 targeted or unsolicited contact with the people involved, including those
 enforcing the Code of Conduct, may be considered when determining whether
 further restrictions, including a permanent ban, are appropriate.

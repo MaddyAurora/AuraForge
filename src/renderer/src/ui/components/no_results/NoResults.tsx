@@ -5,6 +5,7 @@ import { Icon, type IIconSource } from "@/ui/components/icon/Icon";
 import { getIconProps } from "@/ui/components/icon/utils/icon_props/iconProps.util";
 import { Typography } from "@/ui/components/typography/Typography";
 import { joinClasses } from "@/ui/utils/joinClasses";
+import { REPORT_PROBLEM_URL } from "@/util/issueTracker";
 
 type IAppearance = "default" | "success";
 
@@ -39,7 +40,7 @@ export const NoResults = ({
   icon?: IIconSource;
   /** Classes for the icon, in place of the appearance's colour. */
   iconClassName?: string;
-  /** Whether it failed: an error icon and message, with Try again and Contact support. */
+  /** Whether it failed: an error icon and message, with Try again and Report a problem. */
   isError?: boolean;
   /** What to say under the title. */
   message?: string;
@@ -61,9 +62,7 @@ export const NoResults = ({
       <Typography appearance="subdued" as="div" className="space-y-2 text-center">
         {(!!title || isError) && <p className="font-semibold">{title ?? "Something went wrong"}</p>}
 
-        {(!!message || isError) && (
-          <p>{message ?? "If the issue persists, please contact our support team."}</p>
-        )}
+        {(!!message || isError) && <p>{message ?? "If it keeps happening, please report it."}</p>}
       </Typography>
     </div>
 
@@ -81,11 +80,9 @@ export const NoResults = ({
               appearance="moderate"
               brand="neutral"
               leftIcon="open_in_new"
-              onClick={() =>
-                window.api.shell.openUrl("https://help.nexusmods.com/article/125-contact-us")
-              }
+              onClick={() => window.api.shell.openUrl(REPORT_PROBLEM_URL)}
             >
-              Contact support
+              Report a problem
             </Button>
           </div>
         )}

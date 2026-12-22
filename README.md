@@ -133,7 +133,7 @@ The majority of Vortex code is open-source. We are committed to a transparent de
 
 - Bug Report: If you see an error message or encounter an issue while using our application, please create a [bug report](https://github.com/Nexus-Mods/Vortex/issues/new?assignees=&labels=&projects=&template=bug_report.md&title=).
 - Feature Request: If you have an idea or if there is a capability that is missing and would make development easier and more robust, please submit a [feature request](https://github.com/Nexus-Mods/Vortex/issues/new?assignees=&labels=&projects=&template=feature_request.md&title=).
-- Pull Request: Read [CONTRIBUTING.md](CONTRIBUTING.md) first. We are in the middle of large foundational changes and can only take small pull requests at the moment, so check with us before starting anything big.
+- Pull Request: Read [CONTRIBUTING.md](CONTRIBUTING.md) first. It covers changes to AuraForge.
 
 ## Developing
 

@@ -1,29 +1,20 @@
 # Support
 
-If you're having trouble with Vortex, these are the best places to start:
+AuraForge is an independent project. Nexus Mods doesn't make or support it, so
+please don't ask them, the Vortex forum or their Discord for help with it.
 
-- **[Vortex Wiki](https://github.com/Nexus-Mods/Vortex/wiki)** for the knowledge
-  base, articles and troubleshooting guides.
-- **[Vortex Forum](https://forums.nexusmods.com/index.php?/forum/4306-vortex-support/)**
-  for support questions, where the community and the team can help.
-- **[Discord](https://discord.gg/nexusmods)** for quicker back-and-forth with
-  other users and the team.
+- **What works and what doesn't yet:** see the
+  [current status](docs/auraforge-status.md).
+- **Something doesn't work:**
+  [report a problem](https://github.com/MaddyAurora/AuraForge/issues/new?template=problem.yml).
+- **Something is missing:**
+  [suggest an idea](https://github.com/MaddyAurora/AuraForge/issues/new?template=idea.yml).
+- **A security problem:** see [SECURITY.md](SECURITY.md), and don't report it
+  publicly.
 
-Please use those rather than opening a GitHub issue for help with using Vortex,
-mod installation problems, or questions about a specific game. Issues here are
-for bugs and feature requests, and support questions get a faster answer on the
-forum or Discord.
+The [Vortex wiki](https://github.com/Nexus-Mods/Vortex/wiki) explains modding and
+the parts AuraForge shares with Vortex. Problems with one mod belong on that mod's
+page.
 
-## Which versions we support
-
-We accept bug reports against the current stable release and the current beta. If you're on an older
-version, update first: the bug may already be fixed, and older versions aren't supported.
-
-See [RELEASES.md](RELEASES.md) for the full policy, including how long extension and backend APIs stay
-available after they're deprecated.
-
-Found an actual bug? Open a
-[bug report](https://github.com/Nexus-Mods/Vortex/issues/new?template=bug_report.md).
-
-Found a security issue? See [SECURITY.md](SECURITY.md) instead, and please don't
-report it publicly.
+Only the newest [release](https://github.com/MaddyAurora/AuraForge/releases) is
+supported, so please try it before you report a problem.

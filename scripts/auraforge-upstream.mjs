@@ -59,6 +59,22 @@ export const KEEP = [
     not: /Nexus-Mods/,
   },
   {
+    why: "crash reports aren't sent to Nexus Mods",
+    file: "src/main/src/telemetry/setup.ts",
+    not: /nexusmods\.com/,
+  },
+  {
+    why: "reported errors open AuraForge's own form",
+    file: "src/renderer/src/util/errorHandling.ts",
+    has: /openUrl\(REPORT_PROBLEM_URL\)/,
+    not: /spawnSelf/,
+  },
+  {
+    why: "security problems are reported to AuraForge",
+    file: "SECURITY.md",
+    has: /MaddyAurora\/AuraForge\/security/,
+  },
+  {
     why: "download links are taken over only when asked",
     file: "src/main/src/main.ts",
     not: /setAsDefaultProtocolClient/,

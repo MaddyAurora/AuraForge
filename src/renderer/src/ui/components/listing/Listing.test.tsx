@@ -66,7 +66,7 @@ describe("Listing", () => {
       await userEvent.click(screen.getByRole("button", { name: "Try again" }));
 
       expect(onRetry).toHaveBeenCalled();
-      expect(screen.getByRole("button", { name: "Contact support" })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Report a problem" })).toBeInTheDocument();
     });
 
     it("renders customError when provided", () => {

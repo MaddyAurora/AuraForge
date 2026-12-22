@@ -47,6 +47,7 @@ import type { ITableRowAction } from "@/controls/Table";
 import type { ICategoryDictionary } from "@/extensions/category_management/types/ICategoryDictionary";
 import { makeMod } from "@/test-utils/builders";
 import { MODS_TABLE_TEST_GAME, makeModsTableStore } from "@/test-utils/modsTableStore";
+import { GIVE_FEEDBACK_URL } from "@/util/issueTracker";
 
 import { setModEnabled } from "../../../profile_management/actions/profiles";
 import { addMod } from "../../actions/mods";
@@ -54,7 +55,6 @@ import type * as ModProperties from "../../hooks/use_mod_properties/useModProper
 import { useModProperties } from "../../hooks/use_mod_properties/useModProperties.hook";
 import type { IModWithState } from "../../types/IModProps";
 import { NO_COLLECTION } from "../../util/mods_table_filters/modsTableFilters";
-import { MODS_TABLE_FEEDBACK_URL } from "../mods_table_toolbar/ModsTableToolbar";
 import { ModsTableSwitch } from "./ModsTableSwitch";
 
 const mod = (id: string, name: string, enabled: boolean, extra: object = {}) =>
@@ -2510,7 +2510,7 @@ describe("ModsTableSwitch", () => {
       );
 
       expect(openUrl).toHaveBeenCalledTimes(1);
-      expect(openUrl).toHaveBeenCalledWith(MODS_TABLE_FEEDBACK_URL);
+      expect(openUrl).toHaveBeenCalledWith(GIVE_FEEDBACK_URL);
     });
   });
 

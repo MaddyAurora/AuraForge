@@ -2,26 +2,26 @@
 
 ## Reporting a vulnerability
 
-Please don't report security issues through public GitHub issues, Discord, the
-forums, or the general support address.
+Please don't describe a security problem in a public issue.
 
-Report them privately using
-[GitHub's private vulnerability reporting](https://github.com/Nexus-Mods/Vortex/security/advisories/new)
-on this repository. It's enabled, it goes straight to the maintainers, and
-nothing is public until we publish an advisory.
+Open [Report a vulnerability](https://github.com/MaddyAurora/AuraForge/security/advisories/new).
+Only the maintainer sees what you write there. If GitHub doesn't offer you that
+page, open an [issue](https://github.com/MaddyAurora/AuraForge/issues/new/choose)
+that says only that you have a security problem to share privately, and leave the
+details out.
 
 Please include:
 
-- What the issue is and roughly how severe you think it is
-- The Vortex version and operating system you saw it on
-- Steps to reproduce it, and a proof of concept if you have one
-- Anything you think we should know about disclosure timing
+- What the problem is and how serious you think it is
+- The AuraForge and Windows versions you saw it on
+- Steps to repeat it
 
-We'll get back to you as soon as we can and keep you updated as we work on it.
-If the issue is confirmed we'll credit you in the release notes unless you'd
-rather we didn't.
+If the problem is also in Vortex, please report it to
+[Vortex](https://github.com/Nexus-Mods/Vortex/security/policy) too, because
+AuraForge is built from it. Problems with the Nexus Mods website or accounts go to
+Nexus Mods.
 
 ## Supported versions
 
-Security fixes go into the current stable release of Vortex. We don't backport
-them to older versions.
+Only the newest [release](https://github.com/MaddyAurora/AuraForge/releases) gets
+security fixes.
