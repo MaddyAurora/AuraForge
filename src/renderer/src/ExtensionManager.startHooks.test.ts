@@ -73,18 +73,27 @@ describe("applyStartHooks", () => {
     expect(result.args).toEqual(["--native"]);
   });
 
-  // LAZ-1338: the predicate catches in applyStartHooks are Bluebird-only. On a
-  // native promise the error class is called as the handler, so any rejection
-  // comes out as "Class constructor ... cannot be invoked without 'new'".
-  // Core's own check-deployment hook is native, so cancelling the "Pending
-  // deployment" dialog before a launch hits this. Once fixed, these fail:
-  // turn them into plain `it`.
-  it.fails.each([
+  // The app's own check-deployment hook, and any written as an async function
+  it.each([
     ["UserCanceled", () => new UserCanceled()],
+    ["ProcessCanceled", () => new ProcessCanceled("hook canceled")],
     ["any other error", () => new Error("hook failed")],
-  ])("rejects with a native hook's %s (LAZ-1338)", async (_name, makeError) => {
+  ])("rejects with a native hook's %s and skips later hooks", async (_name, makeError) => {
     const error = makeError();
+    const later = vi.fn<(params: IRunParameters) => Promise<IRunParameters>>((params) =>
+      Promise.resolve(params),
+    );
 
-    await expect(applyStartHooks([() => Promise.reject(error)], input)).rejects.toBe(error);
+    await expect(applyStartHooks([() => Promise.reject(error), later], input)).rejects.toBe(error);
+    expect(later).not.toHaveBeenCalled();
+  });
+
+  it("rejects when a hook throws instead of returning a promise", async () => {
+    const error = new Error("hook threw");
+    const throws = () => {
+      throw error;
+    };
+
+    await expect(applyStartHooks([throws], input)).rejects.toBe(error);
   });
 });

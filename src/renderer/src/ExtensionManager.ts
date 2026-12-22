@@ -2303,31 +2303,21 @@ class ExtensionManager {
 
   private applyStartHooks(input: IRunParameters): PromiseBB<IRunParameters> {
     let updated = input;
-    return PromiseBB.each(this.mStartHooks, (hook) =>
-      hook
-        .hook(updated)
-        .then((newParameters: IRunParameters) => {
-          updated = newParameters;
-        })
-        .catch(UserCanceled, (err) => {
+    // hooks may return any kind of promise, so nothing here may rely on Bluebird's catch by class
+    return PromiseBB.each(this.mStartHooks, async (hook) => {
+      try {
+        updated = await hook.hook(updated);
+      } catch (err) {
+        if (err instanceof UserCanceled) {
           log("debug", "start canceled by user");
-          return PromiseBB.reject(err);
-        })
-        .catch(ProcessCanceled, (err) => {
+        } else if (err instanceof ProcessCanceled) {
           log("debug", "hook canceled start", getErrorMessageOrDefault(err));
-          return PromiseBB.reject(err);
-        })
-        .catch((err) => {
-          if (err instanceof UserCanceled) {
-            log("debug", "start canceled by user");
-          } else if (err instanceof ProcessCanceled) {
-            log("debug", "hook canceled start", getErrorMessageOrDefault(err));
-          } else {
-            log("error", "hook failed", err);
-          }
-          return PromiseBB.reject(err);
-        }),
-    ).then(() => updated);
+        } else {
+          log("error", "hook failed", err);
+        }
+        throw err;
+      }
+    }).then(() => updated);
   }
 
   private runExecutable = (
