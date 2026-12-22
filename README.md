@@ -36,7 +36,7 @@ AuraForge is an independent project, not made or supported by Nexus Mods. Please
 ### Interface
 
 - **One sidebar** with the current game's pages and the app's own, in a dark theme.
-- **A new Mods table** with search, quick filters and a details panel for the selected mod.
+- **A new Mods table** with search, quick filters and a details panel for the selected mod. Mods that are not from Nexus Mods carry a "Manual" tag.
 - **Redesigned pages** for Games, Profiles, Storage and History.
 
 ### Portable

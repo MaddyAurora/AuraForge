@@ -59,6 +59,10 @@
     "noResults": "No mods match your search",
     "emptySearch": "None of the mods listed show \"{{search}}\" in a column that's showing.",
     "emptyFilters": "The filters hide all {{hidden}} mods.",
+    "manualTag": {
+      "label": "Manual",
+      "hint": "Not from Nexus Mods, so AuraForge can't check it for updates."
+    },
     "clearSearch": "Clear search",
     "clearFilters": "Clear filters",
     "clearSearchAndFilters": "Clear search and filters",

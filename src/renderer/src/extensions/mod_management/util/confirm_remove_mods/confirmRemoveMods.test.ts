@@ -317,7 +317,7 @@ describe("confirmRemoveMods", () => {
     expect(await remove(api, ["dl"])).toBe(true);
 
     expect(api.showDialog.mock.calls[0][2]).toMatchObject({
-      message: "delta.7z (v?) (Archive only)",
+      message: "delta (v?) (Archive only)",
       checkboxes: [{ id: "archive", text: "Delete Archive", value: true }],
     });
     expect(removeMods).not.toHaveBeenCalled();

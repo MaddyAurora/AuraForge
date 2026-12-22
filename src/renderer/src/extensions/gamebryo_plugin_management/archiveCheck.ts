@@ -10,6 +10,7 @@ import * as fs from "../../util/fs";
 import { getSafe } from "../../util/storeHelper";
 import { discoveryByGame } from "../gamemode_management/selectors";
 import { modsForGame } from "../mod_management/selectors";
+import { withoutArchiveEnding } from "../mod_management/util/modName";
 import { activeGameId } from "../profile_management/selectors";
 import type { IDataArchive, IGameData, IIncompatibleArchive } from "./types/IArchiveCheck";
 import type { IPluginCombined } from "./types/IPlugins";
@@ -213,7 +214,8 @@ function genTestResult(
     const group = groupedErrors[key];
     const mod = key !== "noMod" ? group[0].mod : { id: "", attributes: {} };
     const attr = mod.attributes;
-    const modName = attr.customName || attr.logicalFileName || attr.name || mod.id;
+    const modName =
+      attr.customName || withoutArchiveEnding(attr.logicalFileName || attr.name || mod.id);
 
     if (!group.length) {
       return "";

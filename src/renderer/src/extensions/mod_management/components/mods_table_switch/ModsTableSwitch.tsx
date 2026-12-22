@@ -79,6 +79,7 @@ import {
 } from "../../hooks/use_registered_mods_columns/useRegisteredModsColumns.hook";
 import { useRemoveMods } from "../../hooks/use_remove_mods/useRemoveMods.hook";
 import type { IModWithState } from "../../types/IModProps";
+import { isFromNexus } from "../../util/fromNexus";
 import groupMods from "../../util/modGrouping";
 import { filterMods, isFilteringMods } from "../../util/mods_table_filters/modsTableFilters";
 import {
@@ -98,6 +99,7 @@ import { BulkSwitchBar } from "../bulk_switch_bar/BulkSwitchBar";
 import { CollectionHoverCard } from "../collection_hover_card/CollectionHoverCard";
 import { CollectionRevision } from "../collection_revision/CollectionRevision";
 import { DisableSharedModsModal } from "../disable_shared_mods_modal/DisableSharedModsModal";
+import { ManualTag } from "../manual_tag/ManualTag";
 import { ModHoverCard } from "../mod_hover_card/ModHoverCard";
 import { ModPropertiesPanel } from "../mod_properties_panel/ModPropertiesPanel";
 import { actionsWidth, PINNED_ACTION_WIDTH } from "../mod_row_actions/ModRowActions";
@@ -445,6 +447,8 @@ export const ModsTableSwitch = ({
             <ModHoverCard className="ml-2 h-5 rounded-sm" mod={mod} name={name} />
 
             <span className="ml-2 truncate">{name}</span>
+
+            {!isFromNexus(mod) && <ManualTag />}
           </>
         ),
         groupCell: ({ avatar, collection, label, rows }) => (

@@ -6,13 +6,22 @@ export interface INameOptions {
   variant?: boolean;
 }
 
+/**
+ * A name without the ending of the archive it was taken from, as a mod installed from a file is
+ * called after that file. For showing only: matching mods and downloads needs the whole name.
+ */
+export const withoutArchiveEnding = (name: string): string =>
+  name.replace(/(?<=\S)\.(?:zip|7z|rar)$/i, "");
+
 export function modNameFromAttributes(mod: { [key: string]: any }, options?: INameOptions): string {
   const fields = [];
   fields.push(
     getSafe(mod, ["customFileName"], "") ||
-      getSafe(mod, ["logicalFileName"], "") ||
-      getSafe(mod, ["fileName"], "") ||
-      getSafe(mod, ["name"], ""),
+      withoutArchiveEnding(
+        getSafe(mod, ["logicalFileName"], "") ||
+          getSafe(mod, ["fileName"], "") ||
+          getSafe(mod, ["name"], ""),
+      ),
   );
 
   if (options?.version) {

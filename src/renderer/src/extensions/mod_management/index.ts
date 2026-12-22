@@ -85,6 +85,7 @@ import { CollectionUpdateWarning } from "./components/collection_update_warning/
 import { DeleteArchivesDialog } from "./components/delete_archives/DeleteArchivesDialog";
 import { DeployProblemsDialog } from "./components/deploy_problems/DeployProblemsDialog";
 import { LeftoversDialog } from "./components/leftovers/LeftoversDialog";
+import { ModNameWithTag } from "./components/manual_tag/ModNameWithTag";
 import {
   onAddMod,
   onGameModeActivated,
@@ -2511,6 +2512,9 @@ function init(context: IExtensionContext): boolean {
 
   registerAttributeExtractor(150, attributeExtractor);
   registerAttributeExtractor(10, upgradeExtractor);
+
+  // inside the dependency manager's own wrapper, so the tag stays next to the name
+  context.registerControlWrapper("mods-name", 150, ModNameWithTag);
 
   const manualInstaller = createManualInstaller(context.api);
   registerInstaller(

@@ -118,7 +118,12 @@ const bodyRows = (table: HTMLElement) =>
     .getAllByRole("row")
     .filter((row) => row.closest(".nxm-table-head") === null);
 
-const cellText = (row: HTMLElement) => within(row).getAllByRole("gridcell")[0].textContent;
+// The name, without the tag beside it: most of the mods here have no source, so they show one.
+const cellText = (row: HTMLElement) => {
+  const cell = within(row).getAllByRole("gridcell")[0];
+  const tag = within(cell).queryByTestId("mod-manual-tag")?.textContent ?? "";
+  return cell.textContent?.replace(tag, "");
+};
 
 describe("ModsTableSwitch", () => {
   it("shows the classic table while the beta view is off", () => {
@@ -155,6 +160,18 @@ describe("ModsTableSwitch", () => {
     expect(
       within(first).getByRole("checkbox", { name: "modsTable::rowActions::enabled" }),
     ).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("tags the mods that aren't from Nexus Mods, and shows them without their file's ending", () => {
+    renderSwitch({
+      a: mod("a", "Alpha.zip", true),
+      b: mod("b", "Beta", true, { attributes: { name: "Beta", source: "nexus" } }),
+    });
+
+    const [manual, nexus] = bodyRows(screen.getByRole("grid"));
+    expect(within(manual).getByText("Alpha")).toBeInTheDocument();
+    expect(within(manual).getByTestId("mod-manual-tag")).toBeInTheDocument();
+    expect(within(nexus).queryByTestId("mod-manual-tag")).toBeNull();
   });
 
   // Some conditions scan every mod, so asking them for every mod on each change is quadratic.
