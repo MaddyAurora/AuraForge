@@ -10,6 +10,7 @@ Project and coding documentation. To set up and build Vortex, start with
 - [auraforge-status.md](auraforge-status.md) - What works in the AuraForge fork today, how to run it and its limits.
 - [auraforge-roadmap.md](auraforge-roadmap.md) - What each phase covers, what is done, and the Phase 4 and 5 outlines.
 - [auraforge-phase-4.md](auraforge-phase-4.md) - How blocked deploys, History length, folder moves, mod and plugin order, the deploy preview and cleanup work.
+- [auraforge-upstream.md](auraforge-upstream.md) - How to take over changes from Vortex safely, and how to give up on an update.
 
 ## Start here
 
