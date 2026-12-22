@@ -7,11 +7,9 @@ Project and coding documentation. To set up and build Vortex, start with
 
 ## AuraForge
 
-- [auraforge-status.md](auraforge-status.md) - What works in the fork, how to run guarded development checks and what still needs live acceptance.
+- [auraforge-status.md](auraforge-status.md) - What works in the AuraForge fork today, how to run it and its limits.
 - [auraforge-roadmap.md](auraforge-roadmap.md) - What each phase covers, what is done, and the Phase 4 and 5 outlines.
-- [auraforge-phase-3.md](auraforge-phase-3.md) - What the desktop redesign set out to do, what was built and how each part was checked.
-- [auraforge-phase-4.md](auraforge-phase-4.md) - Blocked deploys, History length, folders, mod and plugin order, the deploy preview and cleanup: what was built and how it was checked.
-- [auraforge-phase-3-inventory.md](auraforge-phase-3-inventory.md) - The app before the redesign, and the test profiles.
+- [auraforge-phase-4.md](auraforge-phase-4.md) - How blocked deploys, History length, folder moves, mod and plugin order, the deploy preview and cleanup work.
 
 ## Start here
 
