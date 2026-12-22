@@ -6,6 +6,7 @@ import { getErrorCode, unknownToError } from "@vortex/shared";
 import { log } from "../../logging";
 import type { IDeployedFile, IExtensionApi } from "../../types/IExtensionContext";
 import type { IGame } from "../../types/IGame";
+import type { IDiscoveryResult } from "../../types/IState";
 import { NotSupportedError } from "../../util/CustomErrors";
 import * as fs from "../../util/fs";
 import type { IFileEntry } from "../../util/getFileList";
@@ -15,10 +16,25 @@ import getNormalizeFunc from "../../util/getNormalizeFunc";
 import { setdefault, truthy } from "../../util/util";
 import walk from "../../util/walk";
 import { BACKUP_TAG } from "./LinkingDeployment";
+import type { IFileMerge } from "./types/IFileMerge";
 import type { IMod } from "./types/IMod";
 import type { IResolvedMerger } from "./types/IResolvedMerger";
 
 export const MERGED_PATH = "__merged";
+
+const mergers: IFileMerge[] = [];
+
+export function registerFileMerge(merge: IFileMerge): void {
+  mergers.push(merge);
+}
+
+/** The registered merges that apply to a game. */
+export function mergersFor(game: IGame, discovery: IDiscoveryResult): IResolvedMerger[] {
+  return mergers.flatMap(({ test, merge, modType }) => {
+    const match = test(game, discovery);
+    return match === undefined ? [] : [{ match, merge, modType }];
+  });
+}
 
 /** The staging folder holding a mod type's merged output, deployed after every mod. */
 export function mergedSourceName(typeId: string | null | undefined): string {

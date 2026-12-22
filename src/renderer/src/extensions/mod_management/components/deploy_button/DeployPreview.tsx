@@ -1,16 +1,19 @@
-import React from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { Button } from "@/ui/components/button/Button";
-import { Modal } from "@/ui/components/modal/Modal";
+import { Search } from "@/ui/components/search/Search";
 import { Typography } from "@/ui/components/typography/Typography";
 
 import type { IDeploymentManifest } from "../../types/IDeploymentManifest";
 import type { IMod } from "../../types/IMod";
 import modName from "../../util/modName";
+import type { IDeployFileChange, IDeployFiles } from "../../util/planDeployFiles";
+import { DeployFileList, DeployModList, DeployPathList } from "./DeployFileLists";
 
-/** How many names each part of the preview lists before "and N more". */
-export const NAMES_SHOWN = 8;
+/** The kinds of change, as they're counted. */
+const KINDS: Array<IDeployFileChange["kind"]> = ["add", "replace", "update", "remove"];
+
+const NO_CHANGES: IDeployFileChange[] = [];
 
 /** What a deploy would change in the game folder, worked out from the last deployment. */
 export interface IDeployPlan {
@@ -85,159 +88,245 @@ export const planSize = (plan: IDeployPlan) =>
   plan.add.length + plan.refresh.length + plan.remove.length;
 
 interface IDeployPreviewProps {
-  /** The active game's mods, to name the ones listed. */
+  /** The game's mods, to name the ones listed. */
   mods: { [id: string]: IMod };
   /** What a deploy would change; undefined while it's read, or if it couldn't be. */
   plan: IDeployPlan | undefined;
   /** Why the plan couldn't be worked out, if it couldn't. */
   error?: string;
-  /** Mods with an unresolved conflict or a missing requirement. */
-  issues: string[];
+  /** The files it would change; undefined until they're worked out. */
+  files: IDeployFiles | undefined;
+  /** Why the files couldn't be worked out, if they couldn't. */
+  filesError?: string;
   /** Changes are waiting to be deployed. */
   pending: boolean;
-  /** The mods were purged and haven't been deployed since. */
-  purged: boolean;
-  /** The deployment method in use, by name. */
-  method?: string;
-  onDeploy: () => void;
-  onClose: () => void;
 }
 
 /**
- * AuraForge: what Deploy is about to do, before it does it. For pending changes, the mods it will
- * add, refresh and remove, and any issues still open; once in step, the last deployment. Deploying
- * changes only the game folder: staging and archives stay as they are.
+ * AuraForge: what Deploy is about to do, before it does it: the mods it will add, refresh and
+ * remove, each with its files once those are worked out, first the files worth a second look.
  */
 export const DeployPreview = ({
   mods,
   plan,
   error,
-  issues,
+  files,
+  filesError,
   pending,
-  purged,
-  method,
-  onDeploy,
-  onClose,
 }: IDeployPreviewProps) => {
   const { t } = useTranslation("mod_management");
-  const nameOf = (id: string) => (mods[id] ? (modName(mods[id]) ?? id) : id);
+  const [query, setQuery] = useState("");
+  const nameOf = useCallback((id: string) => (mods[id] ? (modName(mods[id]) ?? id) : id), [mods]);
 
-  const Part = ({ title, ids, testId }: { title: string; ids: string[]; testId: string }) =>
-    ids.length === 0 ? null : (
-      <div className="flex flex-col gap-y-1" data-testid={testId}>
-        <Typography className="font-medium" typographyType="body-sm">
-          {title}
-        </Typography>
-        <ul className="flex flex-col gap-y-0.5">
-          {ids.slice(0, NAMES_SHOWN).map((id) => (
-            <li className="text-xs break-words text-neutral-subdued" key={id}>
-              {nameOf(id)}
-            </li>
-          ))}
-        </ul>
-        {ids.length > NAMES_SHOWN && (
-          <Typography appearance="weak" typographyType="body-sm">
-            {t("modsTable::bulkPreview::more", { replace: { more: ids.length - NAMES_SHOWN } })}
-          </Typography>
-        )}
-      </div>
+  const byMod = useMemo(() => {
+    if (files === undefined) {
+      return undefined;
+    }
+    const map = new Map<string, IDeployFileChange[]>();
+    const add = (id: string, change: IDeployFileChange) => {
+      const list = map.get(id);
+      if (list === undefined) {
+        map.set(id, [change]);
+      } else {
+        list.push(change);
+      }
+    };
+    const removed = new Set(plan?.remove);
+    for (const change of files.changes) {
+      add(change.mod, change);
+      // a mod that goes also loses the files another one takes over
+      if (change.previousMod !== undefined && removed.has(change.previousMod)) {
+        add(change.previousMod, change);
+      }
+    }
+    return map;
+  }, [files, plan]);
+
+  const changes = files?.changes ?? NO_CHANGES;
+  const wanted = query.trim().toLowerCase();
+  const found = useMemo(
+    () =>
+      wanted === ""
+        ? NO_CHANGES
+        : changes.filter(({ path, mod, previousMod }) =>
+            [path, nameOf(mod), previousMod === undefined ? "" : nameOf(previousMod)].some((text) =>
+              text.toLowerCase().includes(wanted),
+            ),
+          ),
+    [changes, nameOf, wanted],
+  );
+
+  if (plan === undefined) {
+    return (
+      <Typography appearance="subdued" typographyType="body-sm">
+        {error === undefined
+          ? t("modsTable::deploy::reading")
+          : t("modsTable::deploy::unknown", { replace: { error } })}
+      </Typography>
     );
+  }
 
-  const changes = plan === undefined ? 0 : planSize(plan);
-  const last =
-    plan?.deploymentTime === undefined
-      ? t("modsTable::deploy::never")
-      : t("modsTable::deploy::last", {
-          replace: {
-            time: new Date(plan.deploymentTime).toLocaleString(),
-            files: plan.deployedFiles,
-          },
-        });
+  const count = (kind: IDeployFileChange["kind"]) =>
+    changes.filter((change) => change.kind === kind).length;
+  const listed = new Set([...plan.add, ...plan.refresh, ...plan.remove]);
+  // the mods are known before their files are, which show some of them to change nothing
+  const changing = (ids: string[]) =>
+    byMod === undefined ? ids : ids.filter((id) => byMod.has(id));
+  const add = changing(plan.add);
+  const refresh = changing(plan.refresh);
+  const remove = changing(plan.remove);
+  const idle = byMod === undefined ? [] : [...listed].filter((id) => !byMod.has(id));
+  const others = [...(byMod?.keys() ?? [])].filter((id) => !listed.has(id));
+  const backsUp = changes.filter((change) => change.backsUp);
+  const replaced = changes.filter((change) => change.kind === "replace");
+  const combined = files?.combined ?? [];
+
+  const modParts = (
+    <>
+      <DeployModList
+        byMod={byMod}
+        ids={add}
+        nameOf={nameOf}
+        testId="deploy-preview-add"
+        title={t("modsTable::deploy::add", { replace: { mods: add.length } })}
+      />
+
+      <DeployModList
+        byMod={byMod}
+        ids={refresh}
+        nameOf={nameOf}
+        testId="deploy-preview-refresh"
+        title={t("modsTable::deploy::refresh", { replace: { mods: refresh.length } })}
+      />
+
+      <DeployModList
+        byMod={byMod}
+        ids={remove}
+        nameOf={nameOf}
+        testId="deploy-preview-remove"
+        title={t("modsTable::deploy::remove", { replace: { mods: remove.length } })}
+      />
+
+      <DeployModList
+        byMod={byMod}
+        ids={others}
+        nameOf={nameOf}
+        testId="deploy-preview-other"
+        title={t("modsTable::deploy::files::other", { replace: { mods: others.length } })}
+      />
+
+      {pending && (
+        <DeployModList
+          byMod={undefined}
+          hint={t("modsTable::deploy::files::idleHint")}
+          ids={idle}
+          nameOf={nameOf}
+          testId="deploy-preview-idle"
+          title={t("modsTable::deploy::files::idle", { replace: { mods: idle.length } })}
+        />
+      )}
+    </>
+  );
 
   return (
-    <Modal
-      isOpen
-      size="sm"
-      title={t(
-        pending || purged ? "modsTable::deploy::titlePending" : "modsTable::deploy::titleDone",
-      )}
-      onClose={onClose}
-    >
-      <div className="flex flex-col gap-y-4" data-testid="deploy-preview">
-        <div className="flex flex-col gap-y-1">
-          <Typography
-            appearance="subdued"
-            data-testid="deploy-preview-last"
-            typographyType="body-sm"
-          >
-            {last}
-          </Typography>
-          {!!method && (
-            <Typography appearance="subdued" typographyType="body-sm">
-              {t("modsTable::deploy::method", { replace: { method } })}
-            </Typography>
-          )}
-          {purged && (
-            <Typography appearance="subdued" typographyType="body-sm">
-              {t("modsTable::deploy::purged")}
-            </Typography>
-          )}
-        </div>
-
-        <Part
-          ids={issues}
-          testId="deploy-preview-issues"
-          title={t("modsTable::deploy::issues", { replace: { mods: issues.length } })}
-        />
-        {plan !== undefined && (
-          <>
-            <Part
-              ids={plan.add}
-              testId="deploy-preview-add"
-              title={t("modsTable::deploy::add", { replace: { mods: plan.add.length } })}
-            />
-            <Part
-              ids={plan.refresh}
-              testId="deploy-preview-refresh"
-              title={t("modsTable::deploy::refresh", { replace: { mods: plan.refresh.length } })}
-            />
-            <Part
-              ids={plan.remove}
-              testId="deploy-preview-remove"
-              title={t("modsTable::deploy::remove", { replace: { mods: plan.remove.length } })}
-            />
-          </>
-        )}
-        {plan !== undefined && changes === 0 && (
-          <Typography
-            appearance="subdued"
-            data-testid="deploy-preview-none"
-            typographyType="body-sm"
-          >
-            {t(pending ? "modsTable::deploy::otherChanges" : "modsTable::deploy::inStep")}
-          </Typography>
-        )}
-        {plan === undefined && (
-          <Typography appearance="subdued" typographyType="body-sm">
-            {error === undefined
-              ? t("modsTable::deploy::reading")
-              : t("modsTable::deploy::unknown", { replace: { error } })}
-          </Typography>
-        )}
-
-        <Typography appearance="weak" typographyType="body-sm">
-          {t("modsTable::deploy::effect")}
+    <div className="flex flex-col gap-y-4" data-testid="deploy-preview">
+      {(files === undefined ? planSize(plan) === 0 : changes.length === 0) && (
+        <Typography appearance="subdued" data-testid="deploy-preview-none" typographyType="body-sm">
+          {t(pending ? "modsTable::deploy::otherChanges" : "modsTable::deploy::inStep")}
         </Typography>
+      )}
 
+      {files === undefined ? (
+        <Typography
+          appearance="subdued"
+          data-testid="deploy-preview-files-pending"
+          typographyType="body-sm"
+        >
+          {filesError === undefined
+            ? t("modsTable::deploy::files::reading")
+            : t("modsTable::deploy::files::failed", { replace: { error: filesError } })}
+        </Typography>
+      ) : (
         <div className="flex flex-col gap-y-2">
-          <Button data-testid="deploy-preview-confirm" size="sm" onClick={onDeploy}>
-            {t(pending || purged ? "modsTable::deploy::confirm" : "modsTable::deploy::again")}
-          </Button>
-          <Button appearance="weak" brand="neutral" size="sm" onClick={onClose}>
-            {t("modsTable::cancel")}
-          </Button>
+          <Typography className="font-medium" typographyType="body-sm">
+            {t("modsTable::deploy::files::title")}
+          </Typography>
+
+          <Typography
+            appearance="subdued"
+            data-testid="deploy-preview-counts"
+            typographyType="body-sm"
+          >
+            {changes.length === 0
+              ? t("modsTable::deploy::files::none")
+              : KINDS.map((kind) => [kind, count(kind)] as const)
+                  .filter(([, files]) => files > 0)
+                  .map(([kind, files]) =>
+                    t(`modsTable::deploy::files::counts::${kind}`, { replace: { files } }),
+                  )
+                  .join(", ")}
+          </Typography>
+
+          {changes.length > 0 && (
+            <Search
+              placeholder={t("modsTable::deploy::files::search")}
+              testId="deploy-preview-search"
+              value={query}
+              onChange={setQuery}
+            />
+          )}
         </div>
-      </div>
-    </Modal>
+      )}
+
+      {wanted !== "" ? (
+        <DeployFileList
+          changes={found}
+          key={wanted}
+          nameOf={nameOf}
+          testId="deploy-preview-found"
+          title={t("modsTable::deploy::files::found", { replace: { files: found.length } })}
+          withMod
+        />
+      ) : (
+        <>
+          {backsUp.length > 0 && (
+            <DeployFileList
+              changes={backsUp}
+              hint={t("modsTable::deploy::files::backsUpHint")}
+              nameOf={nameOf}
+              testId="deploy-preview-backs-up"
+              title={t("modsTable::deploy::files::backsUp", { replace: { files: backsUp.length } })}
+              warning
+              withMod
+            />
+          )}
+
+          {replaced.length > 0 && (
+            <DeployFileList
+              changes={replaced}
+              nameOf={nameOf}
+              testId="deploy-preview-replace"
+              title={t("modsTable::deploy::files::replace", {
+                replace: { files: replaced.length },
+              })}
+              withMod
+            />
+          )}
+
+          {combined.length > 0 && (
+            <DeployPathList
+              hint={t("modsTable::deploy::files::combinedHint")}
+              paths={combined}
+              testId="deploy-preview-combined"
+              title={t("modsTable::deploy::files::combined", {
+                replace: { files: combined.length },
+              })}
+            />
+          )}
+
+          {modParts}
+        </>
+      )}
+    </div>
   );
 };

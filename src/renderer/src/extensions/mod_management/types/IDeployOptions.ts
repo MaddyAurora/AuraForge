@@ -9,4 +9,6 @@ export interface IDeployOptions {
   automatic?: boolean;
   /** Skip this deploy instead of asking when it has problems: it rejects with DeployBlocked. */
   skipIfBlocked?: boolean;
+  /** Show what it will do and wait for a yes, also with no problems. For a deploy by hand. */
+  review?: boolean;
 }

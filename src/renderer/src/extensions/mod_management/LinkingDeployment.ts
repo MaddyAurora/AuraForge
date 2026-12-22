@@ -33,6 +33,7 @@ import type {
 } from "./types/IDeploymentMethod";
 import type BlacklistSet from "./util/BlacklistSet";
 import { deployedFileKey, deployedFilePath } from "./util/deployedFilePath";
+import { addStagedFiles, diffDeployments } from "./util/stagedFiles";
 
 export interface IDeployment {
   [relPath: string]: IDeployedFile;
@@ -202,7 +203,7 @@ abstract class LinkingActivator implements IDeploymentMethod {
     this.mDirCache = new Set<string>();
 
     // unlink all files that were removed or changed
-    ({ added, removed, sourceChanged, contentChanged } = this.diffActivation(
+    ({ added, removed, sourceChanged, contentChanged } = diffDeployments(
       context.previousDeployment,
       context.newDeployment,
     ));
@@ -390,45 +391,11 @@ abstract class LinkingActivator implements IDeploymentMethod {
     deployPath: string,
     blackList: BlacklistSet,
   ): Promise<void> {
-    return Promise.resolve(
-      fs
-        .statAsync(sourcePath)
-        .then(() =>
-          turbowalk(
-            sourcePath,
-            (entries) => {
-              if (this.mContext === undefined) {
-                return;
-              }
-              entries
-                .filter((x) => !x.isDirectory)
-                .forEach((entry) => {
-                  const relPath: string = path.relative(sourcePath, entry.filePath);
-                  const relPathWithSource = path.join(sourceName, relPath);
-                  const relPathWithSourceNorm = this.mNormalize(relPathWithSource);
-                  const relPathNorm = this.mNormalize(path.join(deployPath, relPath));
-                  if (!blackList.has(relPathWithSourceNorm)) {
-                    // mods are activated in order of ascending priority so
-                    // overwriting is fine here
-                    this.mContext.newDeployment[relPathNorm] = {
-                      relPath,
-                      source: sourceName,
-                      target: deployPath,
-                      time: entry.mtime * 1000,
-                    };
-                  }
-                });
-            },
-            { skipHidden: false },
-          ),
-        )
-        .catch((err: unknown) => {
-          const code = getErrorCode(err);
-          if (code === "ENOTFOUND" || code === "ENOENT") {
-            return null;
-          }
-          throw err;
-        }),
+    return addStagedFiles(
+      { sourcePath, sourceName, deployPath },
+      blackList,
+      this.mNormalize,
+      () => this.mContext?.newDeployment,
     );
   }
 
@@ -851,21 +818,6 @@ abstract class LinkingActivator implements IDeploymentMethod {
         this.mContext.previousDeployment[key] = this.mContext.newDeployment[key];
         return this.mContext.newDeployment[key];
       });
-  }
-
-  private diffActivation(before: IDeployment, after: IDeployment) {
-    const keysBefore = Object.keys(before);
-    const keysAfter = Object.keys(after);
-    const keysBoth = _.intersection(keysBefore, keysAfter) || [];
-    return {
-      added: _.difference(keysAfter, keysBefore),
-      removed: _.difference(keysBefore, keysAfter),
-      sourceChanged: keysBoth.filter((key: string) => before[key]?.source !== after[key]?.source),
-      contentChanged: keysBoth.filter(
-        (key: string) =>
-          before[key]?.time !== after[key]?.time && before[key]?.source === after[key]?.source,
-      ),
-    };
   }
 
   /**

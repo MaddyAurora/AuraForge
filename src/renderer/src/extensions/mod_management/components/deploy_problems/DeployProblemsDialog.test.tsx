@@ -20,6 +20,14 @@ import { DeployProblemsDialog } from "./DeployProblemsDialog";
 
 const mocks = vi.hoisted(() => ({ problems: [] as unknown[] }));
 
+vi.mock("../deploy_button/useDeployPlan.hook", () => ({
+  useDeployPlan: () => ({
+    mods: {},
+    plan: { add: ["a"], refresh: [], remove: [], deployedFiles: 0 },
+  }),
+  useDeployFiles: () => ({ files: undefined }),
+}));
+
 vi.mock("../../util/deploy_problems/deployProblems", async (original) => ({
   ...(await original<object>()),
   findDeployProblems: vi.fn(() => Promise.resolve(mocks.problems)),
@@ -40,9 +48,11 @@ const conflict: IDeployProblem = {
 let harness: IApiHarness;
 let gate: Promise<unknown>;
 
-const open = async (problems: IDeployProblem[]) => {
+const open = async (problems: IDeployProblem[], review = false) => {
   mocks.problems = problems;
-  gate = passDeployGate(harness.api, PROFILE, { manual: true }).catch((err: unknown) => err);
+  gate = passDeployGate(harness.api, PROFILE, { manual: true, review }).catch(
+    (err: unknown) => err,
+  );
   render(
     <Provider store={harness.api.store}>
       <MainContext.Provider value={{ api: harness.api } as never}>
@@ -90,14 +100,24 @@ describe("DeployProblemsDialog", () => {
     await expect(gate).resolves.toEqual([]);
   });
 
-  it("deploys anyway only after a second step", async () => {
-    await open([conflict]);
+  it("shows the problems with what the deploy does, and deploys anyway from there", async () => {
+    await open([conflict], true);
+    const anyway = await screen.findByTestId("deploy-problems-anyway");
+    expect(screen.getByTestId("deploy-preview-add")).toBeInTheDocument();
+    expect(screen.getByText("modsTable::problems::anywayNote")).toBeInTheDocument();
 
-    await userEvent.click(screen.getByTestId("deploy-problems-anyway"));
-    expect(blockedDeploy()).toBeDefined();
-    await userEvent.click(screen.getByTestId("deploy-problems-confirm-anyway"));
+    await userEvent.click(anyway);
 
     await expect(gate).resolves.toEqual([conflict]);
+  });
+
+  it("reviews a deploy without problems and waits for a yes", async () => {
+    await open([], true);
+    expect(await screen.findByText("modsTable::problems::none")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId("deploy-problems-deploy"));
+
+    await expect(gate).resolves.toEqual([]);
   });
 
   it("doesn't offer to deploy anyway with a problem that must be fixed", async () => {

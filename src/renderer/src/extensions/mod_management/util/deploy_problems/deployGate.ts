@@ -10,7 +10,7 @@ import type { IDeployOptions } from "../../types/IDeployOptions";
 import { DeployBlocked } from "../exceptions";
 import { type IDeployProblem, findDeployProblems, isAcceptable } from "./deployProblems";
 
-/** A deploy that's waiting for its problems to be solved or accepted. */
+/** A deploy that's waiting for a yes, or for its problems to be solved or accepted. */
 export interface IBlockedDeploy {
   profileId: string;
   problems: IDeployProblem[];
@@ -20,6 +20,10 @@ export interface IBlockedDeploy {
   tried: string[];
   /** Deploy was asked for and something new turned up instead. */
   grew: boolean;
+  /** The owner asked to see what it does, so there may be no problems at all. */
+  review: boolean;
+  /** Deploy was pressed before the check was done; it goes ahead if that finds nothing. */
+  wanted: boolean;
 }
 
 let current: IBlockedDeploy | undefined;
@@ -50,11 +54,17 @@ const covered = (known: Set<string> | undefined, problems: IDeployProblem[]) =>
 
 const idsOf = (problems: IDeployProblem[]) => new Set(problems.map(({ id }) => id));
 
-const look = async (api: IExtensionApi, request: IBlockedDeploy, keep: Partial<IBlockedDeploy>) => {
+const look = async (
+  api: IExtensionApi,
+  request: IBlockedDeploy,
+  keep: Partial<IBlockedDeploy>,
+  ready: () => PromiseLike<void> = () => Promise.resolve(),
+) => {
   const id = ++recheckId;
   update({ ...request, ...keep, checking: true });
   let problems: IDeployProblem[];
   try {
+    await ready();
     problems = await findDeployProblems(api, request.profileId);
   } catch (err) {
     const detail = getErrorMessageOrDefault(err);
@@ -64,7 +74,17 @@ const look = async (api: IExtensionApi, request: IBlockedDeploy, keep: Partial<I
   if (id !== recheckId || current === undefined) {
     return undefined;
   }
-  update({ ...current, problems, checking: false });
+  const { wanted, grew } = current;
+  update({
+    ...current,
+    problems,
+    checking: false,
+    wanted: false,
+    grew: grew || (wanted && problems.length > 0),
+  });
+  if (wanted && problems.length === 0) {
+    answer?.deploy([]);
+  }
   return problems;
 };
 
@@ -80,11 +100,18 @@ export const recheckBlockedDeploy = async (api: IExtensionApi, tried?: string): 
 
 /**
  * Deploys with what's listed, if that's still all there is: the problems are looked for once more,
- * and one that wasn't on the list keeps the deploy waiting.
+ * and one that wasn't on the list keeps the deploy waiting. In a review it can be asked for while
+ * the problems are still being looked for.
  */
 export const releaseBlockedDeploy = async (api: IExtensionApi): Promise<void> => {
   const shown = current;
-  if (shown === undefined || shown.checking) {
+  if (shown === undefined) {
+    return;
+  }
+  if (shown.checking) {
+    if (shown.review) {
+      update({ ...shown, wanted: true });
+    }
     return;
   }
   const known = idsOf(shown.problems);
@@ -101,7 +128,7 @@ export const releaseBlockedDeploy = async (api: IExtensionApi): Promise<void> =>
 
 export const cancelBlockedDeploy = () => answer?.cancel();
 
-const waitForAnswer = (profileId: string, problems: IDeployProblem[]) =>
+const waitForAnswer = (profileId: string, problems: IDeployProblem[], review = false) =>
   new Promise<IDeployProblem[]>((resolve, reject) => {
     const close = () => {
       answer = undefined;
@@ -116,12 +143,23 @@ const waitForAnswer = (profileId: string, problems: IDeployProblem[]) =>
         resolve(remaining);
       },
       cancel: () => {
-        refused.set(profileId, idsOf(current?.problems ?? problems));
+        // closing a review says nothing about a deploy that comes by itself later
+        if (!review) {
+          refused.set(profileId, idsOf(current?.problems ?? problems));
+        }
         close();
         reject(new DeployBlocked());
       },
     };
-    update({ profileId, problems, checking: false, tried: [], grew: false });
+    update({
+      profileId,
+      problems,
+      checking: false,
+      tried: [],
+      grew: false,
+      review,
+      wanted: false,
+    });
   });
 
 /** The engine answers for these itself, with a notice, unless the owner pressed Deploy. */
@@ -131,14 +169,24 @@ const ENGINE_KINDS = new Set<IDeployProblem["kind"]>(["running", "method", "fold
  * AuraForge: lets a deploy through once nothing stands in its way, or the owner has accepted what
  * does. It runs before the deployment takes its lock, so mods can be fixed meanwhile, and before
  * anything is written. Resolves with the problems accepted, none for most deploys; rejects with
- * DeployBlocked when the deploy is called off.
+ * DeployBlocked when the deploy is called off. A review always waits for the owner; `ready` holds
+ * back its check until mods being installed are complete, as the window is up already.
  */
 export const passDeployGate = async (
   api: IExtensionApi,
   profileId: string,
   options: IDeployOptions = {},
   onProgress?: (text: string, percent: number) => void,
+  ready?: () => PromiseLike<void>,
 ): Promise<IDeployProblem[]> => {
+  if (options.review === true) {
+    const reviewed = waitForAnswer(profileId, [], true);
+    if (current !== undefined) {
+      void look(api, current, {}, ready);
+    }
+    return reviewed;
+  }
+
   const manual = options.manual === true;
   // a collection's mods arrive in stages, so only the deploy that ends its installation is checked
   const collectionStage =

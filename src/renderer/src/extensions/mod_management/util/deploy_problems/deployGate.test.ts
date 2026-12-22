@@ -211,3 +211,54 @@ describe("passDeployGate", () => {
     ).resolves.toEqual([]);
   });
 });
+
+describe("a review", () => {
+  const review = { manual: true, review: true };
+
+  it("waits for a yes with nothing wrong", async () => {
+    const gate = passDeployGate(harness.api, profileId, review);
+    expect(blockedDeploy()).toMatchObject({ review: true, checking: true, problems: [] });
+    await vi.waitFor(() => expect(blockedDeploy()?.checking).toBe(false));
+
+    await releaseBlockedDeploy(harness.api);
+
+    await expect(gate).resolves.toEqual([]);
+  });
+
+  it("goes ahead after the check when Deploy was pressed before it was done", async () => {
+    let complete: () => void = () => undefined;
+    const ready = () => new Promise<void>((resolve) => (complete = resolve));
+    const gate = passDeployGate(harness.api, profileId, review, undefined, ready);
+    await releaseBlockedDeploy(harness.api);
+    expect(blockedDeploy()).toMatchObject({ wanted: true, checking: true });
+
+    complete();
+
+    await expect(gate).resolves.toEqual([]);
+  });
+
+  it("stays, with the problems, when that check finds some", async () => {
+    mocks.problems = [staged("a")];
+    const gate = passDeployGate(harness.api, profileId, review);
+    await releaseBlockedDeploy(harness.api);
+    await vi.waitFor(() => expect(blockedDeploy()?.checking).toBe(false));
+    expect(blockedDeploy()).toMatchObject({ grew: true, wanted: false, problems: [staged("a")] });
+
+    await releaseBlockedDeploy(harness.api);
+
+    await expect(gate).resolves.toEqual([staged("a")]);
+  });
+
+  it("closed, doesn't keep a later automatic deploy from asking", async () => {
+    mocks.problems = [staged("a")];
+    const gate = passDeployGate(harness.api, profileId, review);
+    await vi.waitFor(() => expect(blockedDeploy()?.checking).toBe(false));
+    cancelBlockedDeploy();
+    await expect(gate).rejects.toBeInstanceOf(UserCanceled);
+
+    const automatic = passDeployGate(harness.api, profileId, { automatic: true });
+    await shown();
+    cancelBlockedDeploy();
+    await expect(automatic).rejects.toBeInstanceOf(UserCanceled);
+  });
+});

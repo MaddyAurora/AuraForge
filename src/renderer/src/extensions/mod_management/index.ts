@@ -100,7 +100,7 @@ import {
 import { answerManualInstallerRequest, MANUAL_INSTALLER_DIALOG_ID } from "./manualInstallerQueue";
 import deployMods from "./modActivation";
 import { deriveModInstallName } from "./modIdManager";
-import mergeMods, { mergedSourceName } from "./modMerging";
+import mergeMods, { mergedSourceName, mergersFor, registerFileMerge } from "./modMerging";
 import preStartDeployHook from "./preStartDeployHook";
 import { deploymentReducer } from "./reducers/deployment";
 import { manualInstallerReducer } from "./reducers/manualInstaller";
@@ -116,12 +116,10 @@ import type {
   IUnavailableReason,
 } from "./types/IDeploymentMethod";
 import type { IDeployOptions } from "./types/IDeployOptions";
-import type { IFileMerge } from "./types/IFileMerge";
 import type { IInstallOptions } from "./types/IInstallOptions";
 import type { IMod, IModReference } from "./types/IMod";
 import type { InstallFunc } from "./types/InstallFunc";
 import type { IRemoveModOptions } from "./types/IRemoveModOptions";
-import type { IResolvedMerger } from "./types/IResolvedMerger";
 import type { TestSupported } from "./types/TestSupported";
 import {
   fallbackPurge,
@@ -232,8 +230,6 @@ interface IInstaller {
 
 const installers: IInstaller[] = [];
 
-const mergers: IFileMerge[] = [];
-
 function registerInstaller(
   id: string,
   priority: number,
@@ -251,7 +247,7 @@ function registerInstaller(
 }
 
 function registerMerge(test: MergeTest, merge: MergeFunc, modType: string) {
-  mergers.push({ test, merge, modType });
+  registerFileMerge({ test, merge, modType });
 }
 
 const shouldSuppressUpdate = (api: IExtensionApi) => {
@@ -523,13 +519,7 @@ async function doMergeMods(
   modPaths: { [typeId: string]: string },
   lastDeployment: { [typeId: string]: IDeployedFile[] },
 ): Promise<{ [typeId: string]: IMergeResultByType }> {
-  const fileMergers = mergers.reduce((prev: IResolvedMerger[], merge) => {
-    const match = merge.test(game, gameDiscovery);
-    if (match !== undefined) {
-      prev.push({ match, merge: merge.merge, modType: merge.modType });
-    }
-    return prev;
-  }, []);
+  const fileMergers = mergersFor(game, gameDiscovery);
 
   // all mod types that require merging
   const mergeModTypes = Object.keys(modPaths).filter(
@@ -681,14 +671,20 @@ function genUpdateModDeployment(installManager: InstallManager) {
       return deploy(api, manual, profileId, progressCB, deployOptions);
     }
     // half-installed mods would read as missing their files
-    if (installManager.getActiveInstallationCount() > 0) {
-      await installManager.waitForIdle();
+    const ready = async () => {
+      if (installManager.getActiveInstallationCount() > 0) {
+        await installManager.waitForIdle();
+      }
+    };
+    if (deployOptions?.review !== true) {
+      await ready();
     }
     const accepted = await passDeployGate(
       api,
       profile.id,
       { ...deployOptions, manual },
       progressCB,
+      ready,
     );
     // starts from the state as it is now, as the problems may have been fixed meanwhile
     return deploy(api, manual, profileId, progressCB, deployOptions, accepted);

@@ -1,10 +1,12 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import type { IDeploymentManifest } from "../../types/IDeploymentManifest";
 import type { IMod } from "../../types/IMod";
+import type { IDeployFileChange } from "../../util/planDeployFiles";
+import { ENTRIES_MOST, ENTRIES_SHOWN } from "./DeployFileLists";
 import { DeployPreview, planDeploy, planSize } from "./DeployPreview";
 
 const mod = (id: string, installTime = 0, state = "installed") =>
@@ -64,88 +66,121 @@ describe("planDeploy", () => {
 describe("DeployPreview", () => {
   const mods = { a: mod("a"), b: mod("b") };
   const plan = { add: ["a"], refresh: [], remove: ["b"], deployedFiles: 2, deploymentTime: 100 };
+  const change = (
+    kind: IDeployFileChange["kind"],
+    path: string,
+    more: Partial<IDeployFileChange> = {},
+  ): IDeployFileChange => ({ kind, path, mod: "a", ...more });
+  const show = (props: Partial<React.ComponentProps<typeof DeployPreview>> = {}) =>
+    render(<DeployPreview files={undefined} mods={mods} pending plan={plan} {...props} />);
 
-  it("lists what a deploy will change and the issues still open, and deploys on confirm", async () => {
-    const onDeploy = vi.fn();
-    render(
-      <DeployPreview
-        issues={["b"]}
-        mods={mods}
-        pending
-        plan={plan}
-        purged={false}
-        onClose={vi.fn()}
-        onDeploy={onDeploy}
-      />,
-    );
+  it("lists the mods while the files are still worked out", () => {
+    show();
 
     expect(screen.getByTestId("deploy-preview-add")).toHaveTextContent("a");
     expect(screen.getByTestId("deploy-preview-remove")).toHaveTextContent("b");
-    expect(screen.getByTestId("deploy-preview-issues")).toHaveTextContent("b");
     expect(screen.queryByTestId("deploy-preview-refresh")).toBeNull();
-
-    await userEvent.click(screen.getByTestId("deploy-preview-confirm"));
-    expect(onDeploy).toHaveBeenCalled();
+    expect(screen.getByTestId("deploy-preview-files-pending")).toHaveTextContent("files::reading");
+    expect(screen.queryByTestId("deploy-preview-mod")).toBeNull();
   });
 
-  it("deploys nothing when cancelled", async () => {
-    const onDeploy = vi.fn();
-    const onClose = vi.fn();
-    render(
-      <DeployPreview
-        issues={[]}
-        mods={mods}
-        pending
-        plan={plan}
-        purged={false}
-        onClose={onClose}
-        onDeploy={onDeploy}
-      />,
-    );
+  it("puts replaced files first, and opens a mod to its files", async () => {
+    show({
+      files: {
+        changes: [
+          change("add", "plain.txt"),
+          change("add", "game.exe", { backsUp: true }),
+          change("replace", "shared.txt", { previousMod: "b" }),
+          change("remove", "old.txt", { mod: "b" }),
+        ],
+        combined: ["merged.xml"],
+      },
+    });
 
-    await userEvent.click(screen.getByRole("button", { name: "modsTable::cancel" }));
-    expect(onClose).toHaveBeenCalled();
-    expect(onDeploy).not.toHaveBeenCalled();
+    expect(screen.getByTestId("deploy-preview-backs-up")).toHaveTextContent("game.exe");
+    expect(screen.getByTestId("deploy-preview-replace")).toHaveTextContent("shared.txt");
+    expect(screen.getByTestId("deploy-preview-combined")).toHaveTextContent("merged.xml");
+    expect(screen.queryByText("plain.txt")).toBeNull();
+
+    await userEvent.click(screen.getAllByTestId("deploy-preview-mod")[0]);
+
+    expect(screen.getByTestId("deploy-preview-mod-files")).toHaveTextContent("plain.txt");
   });
 
-  it("shows the last deployment when in step, offering to deploy again", async () => {
-    render(
-      <DeployPreview
-        issues={[]}
-        mods={mods}
-        pending={false}
-        plan={{ ...plan, add: [], remove: [] }}
-        purged={false}
-        onClose={vi.fn()}
-        onDeploy={vi.fn()}
-      />,
-    );
+  it("lists a mod whose files change though it was neither added nor removed", () => {
+    show({
+      files: { changes: [change("replace", "x", { previousMod: "b" })], combined: [] },
+      plan: { ...plan, add: [], remove: [] },
+    });
 
-    expect(await screen.findByTestId("deploy-preview-none")).toHaveTextContent(
-      "modsTable::deploy::inStep",
-    );
-    expect(screen.getByTestId("deploy-preview-last")).toHaveTextContent("modsTable::deploy::last");
-    expect(screen.getByTestId("deploy-preview-confirm")).toHaveTextContent(
-      "modsTable::deploy::again",
-    );
+    expect(screen.getByTestId("deploy-preview-other")).toHaveTextContent("a");
+    expect(screen.queryByTestId("deploy-preview-none")).toBeNull();
   });
 
-  it("says why when the last deployment couldn't be read", async () => {
-    render(
-      <DeployPreview
-        error="locked"
-        issues={[]}
-        mods={mods}
-        pending
-        plan={undefined}
-        purged={false}
-        onClose={vi.fn()}
-        onDeploy={vi.fn()}
-      />,
-    );
+  it("sets mods apart whose files other mods win, once the files are known", () => {
+    show({ files: { changes: [change("remove", "x", { mod: "b" })], combined: [] } });
 
-    expect(await screen.findByTestId("deploy-preview")).toHaveTextContent(
-      "modsTable::deploy::unknown",
+    expect(screen.queryByTestId("deploy-preview-add")).toBeNull();
+    expect(screen.getByTestId("deploy-preview-idle")).toHaveTextContent("a");
+  });
+
+  it("lists the files a removed mod loses to another one", async () => {
+    show({
+      files: { changes: [change("replace", "x.txt", { previousMod: "b" })], combined: [] },
+    });
+
+    const removed = screen.getByTestId("deploy-preview-remove");
+    await userEvent.click(within(removed).getByTestId("deploy-preview-mod"));
+    expect(removed).toHaveTextContent("x.txt");
+  });
+
+  it("finds files by path or mod", async () => {
+    show({
+      files: {
+        changes: [change("add", "one.txt"), change("remove", "two.txt", { mod: "b" })],
+        combined: [],
+      },
+    });
+
+    await userEvent.type(screen.getByTestId("deploy-preview-search"), "TWO");
+
+    expect(screen.getByTestId("deploy-preview-found")).toHaveTextContent("two.txt");
+    expect(screen.getByTestId("deploy-preview-found")).not.toHaveTextContent("one.txt");
+    expect(screen.queryByTestId("deploy-preview-add")).toBeNull();
+  });
+
+  it("starts a long list short and never lists everything of a huge one", async () => {
+    const changes = Array.from({ length: ENTRIES_MOST + 5 }, (_, index) =>
+      change("add", `${index}.txt`, { backsUp: true }),
     );
+    show({ files: { changes, combined: [] } });
+    const list = screen.getByTestId("deploy-preview-backs-up");
+    expect(within(list).getAllByRole("listitem")).toHaveLength(ENTRIES_SHOWN);
+
+    await userEvent.click(within(list).getByRole("button"));
+
+    expect(within(list).getAllByRole("listitem")).toHaveLength(ENTRIES_MOST);
+    expect(list).toHaveTextContent("modsTable::bulkPreview::more");
+  });
+
+  it("says when everything is in step", () => {
+    show({
+      files: { changes: [], combined: [] },
+      pending: false,
+      plan: { ...plan, add: [], remove: [] },
+    });
+
+    expect(screen.getByTestId("deploy-preview-none")).toHaveTextContent("deploy::inStep");
+    expect(screen.getByTestId("deploy-preview-counts")).toHaveTextContent("files::none");
+  });
+
+  it("says why when the mods or the files couldn't be worked out", () => {
+    const { rerender } = show({ filesError: "locked" });
+    expect(screen.getByTestId("deploy-preview-files-pending")).toHaveTextContent("files::failed");
+
+    rerender(
+      <DeployPreview error="locked" files={undefined} mods={mods} pending plan={undefined} />,
+    );
+    expect(screen.getByText("modsTable::deploy::unknown")).toBeInTheDocument();
   });
 });

@@ -27,6 +27,8 @@ import {
 import { isAcceptable } from "../../util/deploy_problems/deployProblems";
 import { describeProblems } from "../../util/deploy_problems/describeProblems";
 import { getSelectedActivator } from "../../util/deploymentMethods";
+import { DeployPreview } from "../deploy_button/DeployPreview";
+import { useDeployFiles, useDeployPlan } from "../deploy_button/useDeployPlan.hook";
 import { DeployProblemCard, type IFix } from "./DeployProblemCard";
 
 /** How many problems the window lists before it only counts them. */
@@ -93,7 +95,7 @@ const useDescription = (request: IBlockedDeploy, gameId: VortexGameId, wanted: b
 const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   const { t } = useTranslation("mod_management");
   const { api } = useMainContext();
-  const { problems, checking, grew, profileId } = request;
+  const { problems, checking, grew, profileId, review, wanted } = request;
   const profile = useSelector((state: IState) => state.persistent.profiles[profileId]);
   const gameId = VortexGameId(profile?.gameId ?? "");
   // anything else asking has the floor, or it would wait unseen under this window
@@ -107,14 +109,21 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   const [busy, setBusy] = useState<string>();
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string>();
-  const [confirming, setConfirming] = useState(false);
   const [describing, setDescribing] = useState(false);
   const [copied, setCopied] = useState<string>();
   const description = useDescription(request, gameId, describing);
 
-  // what's listed changed, so it has to be agreed to again
-  const listed = problems.map(({ id }) => id).join("\n");
-  useEffect(() => setConfirming(false), [listed]);
+  const { mods, plan, error: planError } = useDeployPlan(profileId);
+  const { files, error: filesError } = useDeployFiles(profileId);
+  const needToDeploy = useSelector(
+    (state: IState) => state.persistent.deployment?.needToDeploy?.[gameId] === true,
+  );
+  const isPurged = useSelector(
+    (state: IState) => state.persistent.deployment?.purged?.[gameId] === true,
+  );
+  const method = useSelector((state: IState) => getSelectedActivator(state, gameId)?.name);
+  // files can change with nothing marked as pending, such as ones edited in the mods folder
+  const pending = needToDeploy || isPurged || (files?.changes.length ?? 0) > 0;
 
   const working = busy !== undefined || checking;
 
@@ -152,13 +161,61 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
   const mustFix = problems.some((problem) => !isAcceptable(problem));
   const replace = { profile: profile?.name ?? "" };
 
+  const lastDeployment = (
+    <div className="flex flex-col gap-y-1">
+      {plan !== undefined && (
+        <Typography appearance="subdued" data-testid="deploy-preview-last" typographyType="body-sm">
+          {plan.deploymentTime === undefined
+            ? t("modsTable::deploy::never")
+            : t("modsTable::deploy::last", {
+                replace: {
+                  time: new Date(plan.deploymentTime).toLocaleString(),
+                  files: plan.deployedFiles,
+                },
+              })}
+        </Typography>
+      )}
+
+      {!!method && (
+        <Typography appearance="subdued" typographyType="body-sm">
+          {t("modsTable::deploy::method", { replace: { method } })}
+        </Typography>
+      )}
+
+      {isPurged && (
+        <Typography appearance="subdued" typographyType="body-sm">
+          {t("modsTable::deploy::purged")}
+        </Typography>
+      )}
+    </div>
+  );
+
+  const reviewIntro = clear ? (
+    <Typography
+      appearance="subdued"
+      data-testid="deploy-problems-state"
+      role="status"
+      typographyType="body-sm"
+    >
+      {checking ? t("modsTable::problems::looking") : t("modsTable::problems::none")}
+    </Typography>
+  ) : (
+    <Typography brand="danger" role="status" typographyType="body-md">
+      {t("modsTable::problems::found", { count: problems.length })}
+    </Typography>
+  );
+
   const problemList = (
     <>
-      <Typography appearance="subdued" typographyType="body-sm">
-        {clear
-          ? t("modsTable::problems::clear", { replace })
-          : t("modsTable::problems::intro", { replace })}
-      </Typography>
+      {review ? (
+        reviewIntro
+      ) : (
+        <Typography appearance="subdued" typographyType="body-sm">
+          {clear
+            ? t("modsTable::problems::clear", { replace })
+            : t("modsTable::problems::intro", { replace })}
+        </Typography>
+      )}
 
       {grew && (
         <Typography
@@ -184,10 +241,7 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
       )}
 
       {!clear && (
-        <ul
-          className="flex max-h-[50vh] flex-col gap-y-2 overflow-y-auto"
-          data-testid="deploy-problems-list"
-        >
+        <ul className="flex flex-col gap-y-2" data-testid="deploy-problems-list">
           {problems.slice(0, PROBLEMS_SHOWN).map((problem) => (
             <DeployProblemCard
               busy={working ? (busy ?? "checking") : undefined}
@@ -255,37 +309,6 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
     </>
   );
 
-  const confirmation = (
-    <div className="flex flex-col gap-y-3 rounded-lg border border-warning-weak p-3" role="group">
-      <Typography typographyType="body-sm">
-        {t("modsTable::problems::confirmAnyway", { count: problems.length })}
-      </Typography>
-
-      <div className="flex justify-end gap-x-2">
-        <Button
-          appearance="weak"
-          brand="neutral"
-          disabled={working}
-          size="sm"
-          onClick={() => setConfirming(false)}
-        >
-          {t("modsTable::problems::back")}
-        </Button>
-
-        <Button
-          brand="danger"
-          data-testid="deploy-problems-confirm-anyway"
-          disabled={working}
-          isLoading={checking}
-          size="sm"
-          onClick={() => void releaseBlockedDeploy(api)}
-        >
-          {t("modsTable::problems::deployAnyway")}
-        </Button>
-      </div>
-    </div>
-  );
-
   const buttons = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div className="flex flex-wrap gap-2">
@@ -320,12 +343,12 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
       <div className="flex flex-wrap gap-2">
         {!clear && !mustFix && (
           <Button
-            appearance="weak"
-            brand="neutral"
+            appearance="moderate"
+            brand="danger"
             data-testid="deploy-problems-anyway"
             disabled={working}
             size="sm"
-            onClick={() => setConfirming(true)}
+            onClick={() => void releaseBlockedDeploy(api)}
           >
             {t("modsTable::problems::deployAnyway")}
           </Button>
@@ -344,11 +367,16 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
         {clear && (
           <Button
             data-testid="deploy-problems-deploy"
-            disabled={working}
+            disabled={busy !== undefined || wanted || (checking && !review)}
+            isLoading={wanted}
             size="sm"
             onClick={() => void releaseBlockedDeploy(api)}
           >
-            {t("modsTable::problems::deploy")}
+            {wanted
+              ? t("modsTable::deploy::wanted")
+              : review && !pending
+                ? t("modsTable::deploy::again")
+                : t("modsTable::problems::deploy")}
           </Button>
         )}
       </div>
@@ -360,9 +388,11 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
       isOpen={!asking && !somethingAsks}
       size="lg"
       title={
-        clear
-          ? t("modsTable::problems::titleClear")
-          : t("modsTable::problems::title", { count: problems.length })
+        review
+          ? t(pending ? "modsTable::deploy::titlePending" : "modsTable::deploy::titleDone")
+          : clear
+            ? t("modsTable::problems::titleClear")
+            : t("modsTable::problems::title", { count: problems.length })
       }
       onClose={cancelBlockedDeploy}
     >
@@ -371,8 +401,33 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
           descriptionView
         ) : (
           <>
-            {problemList}
-            {confirming && !clear ? confirmation : buttons}
+            <div className="flex max-h-[60vh] flex-col gap-y-4 overflow-y-auto pr-2">
+              {review && lastDeployment}
+
+              {problemList}
+
+              <DeployPreview
+                error={planError}
+                files={files}
+                filesError={filesError}
+                mods={mods}
+                pending={pending}
+                plan={plan}
+              />
+
+              <Typography appearance="weak" typographyType="body-sm">
+                {t("modsTable::deploy::effect")} {t("modsTable::deploy::files::extensions")}
+              </Typography>
+            </div>
+
+            {/* outside what scrolls, so it's read before "Deploy anyway" is pressed */}
+            {!clear && !mustFix && (
+              <Typography appearance="subdued" typographyType="body-sm">
+                {t("modsTable::problems::anywayNote", { count: problems.length })}
+              </Typography>
+            )}
+
+            {buttons}
           </>
         )}
       </div>
@@ -381,8 +436,8 @@ const BlockedDeployDialog = ({ request }: { request: IBlockedDeploy }) => {
 };
 
 /**
- * AuraForge: what stands in the way of a deploy, whoever asked for it, with the fixes beside each
- * problem. Mounted once as an extension dialog; it ignores the `visible` and `onHide` props and is
+ * AuraForge: what a deploy is about to do and what stands in its way, with the fixes beside each
+ * problem. It comes up for the Deploy button, and for any other deploy that has problems. Mounted once as an extension dialog; it ignores the `visible` and `onHide` props and is
  * shown only while a deploy waits. The list is looked for again after every fix.
  */
 export const DeployProblemsDialog = () => {

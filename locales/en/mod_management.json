@@ -319,7 +319,6 @@
       "never": "No record of a deployment for this game yet.",
       "method": "Deployment method: {{method}}.",
       "purged": "The mods were purged from the game folder. Deploying puts the enabled ones back.",
-      "issues": "Issues still open ({{mods}})",
       "add": "Will be added ({{mods}})",
       "refresh": "Will be refreshed, installed or updated since ({{mods}})",
       "remove": "Will be removed ({{mods}})",
@@ -329,7 +328,43 @@
       "unknown": "Couldn't read the last deployment: {{error}}. Deploying again rebuilds it.",
       "effect": "Deploying changes only the game folder. Staging and archives stay as they are.",
       "confirm": "Deploy",
-      "again": "Deploy again"
+      "again": "Deploy again",
+      "wanted": "Checking, then deploying…",
+      "files": {
+        "title": "Files in the game folder",
+        "reading": "Working out the files… You can deploy without waiting for this.",
+        "failed": "Couldn't work out the files: {{error}}",
+        "none": "No files change.",
+        "counts": {
+          "add": "{{files}} added",
+          "replace": "{{files}} taken over from another mod",
+          "update": "{{files}} updated",
+          "remove": "{{files}} removed"
+        },
+        "backsUp": "Replace a file no mod put there ({{files}})",
+        "backsUpHint": "These may be the game's own. AuraForge backs them up first, and puts them back when the mod goes.",
+        "replace": "Now come from another mod ({{files}})",
+        "other": "Files change, the mod stays ({{mods}})",
+        "combined": "Put together from several mods while deploying ({{files}})",
+        "combinedHint": "What's in them isn't known until the deploy.",
+        "fromTo": "{{previous}} → {{mod}}",
+        "count": "{{count}} file",
+        "count_plural": "{{count}} files",
+        "kind": {
+          "add": "Added",
+          "replace": "Taken over",
+          "update": "Updated",
+          "remove": "Removed"
+        },
+        "search": "Search files or mods",
+        "found": "{{files}} found",
+        "showAll": "Show all {{shown}}",
+        "extensions": "Files a game's own extension makes while deploying aren't listed.",
+        "idle": "Change nothing in the game folder ({{mods}})",
+        "idleHint": "Other mods' files win over theirs, the same files are there already, or theirs are missing.",
+        "restores": "The file it replaced comes back",
+        "showFirst": "Show the first {{shown}}"
+      }
     },
     "revert": {
       "title": "Previous version",
@@ -466,16 +501,13 @@
       "clear": "No problems are left. Deploy puts the enabled mods of the profile {{profile}} into the game folder.",
       "checking": "Checking…",
       "checkAgain": "Check again",
-      "grew": "Something new turned up since the last check, so nothing was deployed. It's in the list.",
+      "grew": "Something new turned up, so nothing was deployed yet. It's in the list.",
       "more": "and {{problems}} more, listed as you fix these",
       "moreFiles": "and {{files}} more files",
       "failed": "That didn't work: {{error}}",
       "cancel": "Not now",
       "deploy": "Deploy",
-      "back": "Back",
       "deployAnyway": "Deploy anyway",
-      "confirmAnyway": "Deploy with {{count}} problem still open? It's allowed this once, and History notes it. The game may crash or miss content.",
-      "confirmAnyway_plural": "Deploy with {{count}} problems still open? They're allowed this once, and History notes them. The game may crash or miss content.",
       "mustFix": "A deploy can't go ahead until the ones marked \"Must be fixed\" are solved.",
       "mustFixTag": "Must be fixed",
       "switchOff": "Switch off",
@@ -544,7 +576,13 @@
         "copied": "Copied",
         "label": "Description of the problems",
         "back": "Back to the problems"
-      }
+      },
+      "anywayNote": "You can deploy with {{count}} problem still open. It's allowed this once, and History notes it. The game may crash or miss content.",
+      "anywayNote_plural": "You can deploy with {{count}} problems still open. They're allowed this once, and History notes them. The game may crash or miss content.",
+      "found": "{{count}} problem to look at first",
+      "found_plural": "{{count}} problems to look at first",
+      "looking": "Checking for problems…",
+      "none": "No problems found."
     }
   },
   "modsDropTarget": {

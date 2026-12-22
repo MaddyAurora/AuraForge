@@ -9,6 +9,7 @@ import onceCB from "@/util/onceCB";
 import * as selectors from "@/util/selectors";
 
 import { purged, purgeForGame } from "../selectors";
+import type { IDeployOptions } from "../types/IDeployOptions";
 import { getAllActivators } from "../util/deploymentMethods";
 import { NoDeployment } from "../util/exceptions";
 
@@ -76,6 +77,8 @@ export const useDeployMods = (): {
   purgeProgress: number | undefined;
   /** Deploys the active profile's mods, or warns when there's no deployment method. */
   deploy: () => void;
+  /** Shows what a deploy will do first, and deploys on a yes. */
+  reviewDeploy: () => void;
 } => {
   const { api } = useMainContext();
   const activator = useActivator();
@@ -101,40 +104,45 @@ export const useDeployMods = (): {
   );
   const noMethod = useNoMethodWarning();
 
-  const deploy = useCallback(() => {
-    api.events.emit(
-      "deploy-mods",
-      onceCB((err: Error | null) => {
-        if (err === null) {
-          api.sendNotification({
-            id: "mods-deployed",
-            type: "info",
-            message: "Mods deployed",
-            displayMS: 3000,
-          });
-          return;
-        }
+  const start = useCallback(
+    (options: IDeployOptions) => {
+      api.events.emit(
+        "deploy-mods",
+        onceCB((err: Error | null) => {
+          if (err === null) {
+            api.sendNotification({
+              id: "mods-deployed",
+              type: "info",
+              message: "Mods deployed",
+              displayMS: 3000,
+            });
+            return;
+          }
 
-        if (err instanceof UserCanceled) {
-          return;
-        }
+          if (err instanceof UserCanceled) {
+            return;
+          }
 
-        if (err instanceof NoDeployment) {
-          api.showErrorNotification(
-            "You need to select a deployment method in settings",
-            undefined,
-            { allowReport: false },
-          );
-          return;
-        }
+          if (err instanceof NoDeployment) {
+            api.showErrorNotification(
+              "You need to select a deployment method in settings",
+              undefined,
+              { allowReport: false },
+            );
+            return;
+          }
 
-        api.showErrorNotification("Failed to activate mods", err);
-      }),
-      profileId,
-      undefined,
-      { manual: true },
-    );
-  }, [api, profileId]);
+          api.showErrorNotification("Failed to activate mods", err);
+        }),
+        profileId,
+        undefined,
+        { ...options, manual: true },
+      );
+    },
+    [api, profileId],
+  );
+  const deploy = useCallback(() => start({}), [start]);
+  const reviewDeploy = useCallback(() => start({ review: true }), [start]);
 
   return {
     needToDeploy,
@@ -146,5 +154,6 @@ export const useDeployMods = (): {
     isPurging,
     purgeProgress: purge?.percent,
     deploy: activator !== undefined ? deploy : noMethod,
+    reviewDeploy: activator !== undefined ? reviewDeploy : noMethod,
   };
 };

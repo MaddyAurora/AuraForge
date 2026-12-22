@@ -1,7 +1,6 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React from "react";
 import { useSelector } from "react-redux";
 
-import { useMainContext } from "@/contexts";
 import type { IState } from "@/types/IState";
 import { Button, type IButtonBrand } from "@/ui/components/button/Button";
 import type { IIconSource } from "@/ui/components/icon/Icon";
@@ -10,9 +9,8 @@ import type { TFunction } from "@/util/i18n";
 import * as selectors from "@/util/selectors";
 
 import { useActivator, useDeployMods } from "../../hooks/useDeployMods.hook";
-import type { IMod } from "../../types/IMod";
-import { getManifest } from "../../util/activationStore";
-import { DeployPreview, type IDeployPlan, planDeploy, planSize } from "./DeployPreview";
+import { planSize } from "./DeployPreview";
+import { useDeployPlan } from "./useDeployPlan.hook";
 
 interface IDeployLook {
   brand: IButtonBrand;
@@ -35,7 +33,7 @@ export interface IDeployExtras {
 /** What the button says and how it looks, from the most urgent state down. */
 export const deployLook = (
   t: TFunction,
-  state: Omit<ReturnType<typeof useDeployMods>, "deploy">,
+  state: Omit<ReturnType<typeof useDeployMods>, "deploy" | "reviewDeploy">,
   extras: IDeployExtras = {},
 ): IDeployLook => {
   const count = extras.changes ? ` (${extras.changes})` : "";
@@ -122,108 +120,38 @@ const issueIds = (state: IState): string[] => {
   return [...new Set([...(issues?.conflicts ?? []), ...(issues?.requirements ?? [])])];
 };
 
-const NO_MODS: { [id: string]: IMod } = {};
-
-/**
- * AuraForge: what a deploy would change, reread from the deployment manifests a moment after the
- * mods or the profile change, and while the button isn't busy.
- */
-const useDeployPlan = (idle: boolean, refresh: number) => {
-  const { api } = useMainContext();
-  const gameId = useSelector(selectors.activeGameId);
-  const mods = useSelector((state: IState) => state.persistent.mods[gameId] ?? NO_MODS);
-  const modState = useSelector((state: IState) => selectors.activeProfile(state)?.modState);
-  const [result, setResult] = useState<{ plan?: IDeployPlan; error?: string }>({});
-
-  useEffect(() => {
-    if (!idle || !gameId) {
-      return undefined;
-    }
-    let current = true;
-    const timer = setTimeout(() => {
-      const enabled = new Set(Object.keys(modState ?? {}).filter((id) => modState?.[id]?.enabled));
-      const types = [...new Set(["", ...Object.values(mods).map((mod) => mod.type ?? "")])];
-      Promise.all(types.map((type) => getManifest(api, type, gameId)))
-        .then((manifests) => {
-          if (current) {
-            setResult({ plan: planDeploy(mods, enabled, manifests) });
-          }
-        })
-        .catch((err: Error) => {
-          if (current) {
-            setResult({ error: err.message });
-          }
-        });
-    }, 400);
-    return () => {
-      current = false;
-      clearTimeout(timer);
-    };
-  }, [api, gameId, idle, modState, mods, refresh]);
-
-  return { ...result, mods };
-};
-
 /**
  * Always on the Mods page header: yellow with a count while changes wait to be deployed, red while
  * they wait with issues open, green once the game folder matches the enabled mods, busy with
- * progress while deploying or purging. A click previews what a deploy will do before it's done.
+ * progress while deploying or purging. A click shows what a deploy will do and what stands in its way, before it's done.
  */
 export const DeployButton = ({ t }: { t: TFunction }) => {
-  const { deploy, ...state } = useDeployMods();
+  const { deploy: _deploy, reviewDeploy, ...state } = useDeployMods();
   const activator = useActivator();
+  const profileId = useSelector((current: IState) => selectors.activeProfile(current)?.id);
   const issues = useSelector(issueIds, (lhs, rhs) => lhs.join() === rhs.join());
-  const busy = state.isDeploying || state.isPurging;
-  const [previewing, setPreviewing] = useState(false);
-  const [refresh, setRefresh] = useState(0);
-  const { plan, error, mods } = useDeployPlan(!busy, refresh);
+  const { plan } = useDeployPlan(profileId, !(state.isDeploying || state.isPurging));
   const pending = state.needToDeploy || state.isPurged;
   const look = deployLook(t, state, {
     changes: pending && plan !== undefined ? planSize(plan) : undefined,
     issues: issues.length,
     noMethod: activator === undefined,
   });
-  const shownIssues = useMemo(() => (pending ? issues : []), [issues, pending]);
 
   return (
-    <>
-      <Tooltip content={look.tooltip}>
-        <Button
-          appearance="strong"
-          brand={look.brand}
-          data-testid="auraforge-deploy"
-          data-state={look.busy ? "busy" : look.brand}
-          disabled={look.busy}
-          leftIcon={look.icon}
-          size="md"
-          onClick={() => {
-            if (activator === undefined) {
-              deploy();
-              return;
-            }
-            setRefresh((value) => value + 1);
-            setPreviewing(true);
-          }}
-        >
-          {look.label}
-        </Button>
-      </Tooltip>
-      {previewing && (
-        <DeployPreview
-          error={error}
-          issues={shownIssues}
-          method={activator?.name}
-          mods={mods}
-          pending={state.needToDeploy}
-          plan={plan}
-          purged={state.isPurged}
-          onClose={() => setPreviewing(false)}
-          onDeploy={() => {
-            setPreviewing(false);
-            deploy();
-          }}
-        />
-      )}
-    </>
+    <Tooltip content={look.tooltip}>
+      <Button
+        appearance="strong"
+        brand={look.brand}
+        data-testid="auraforge-deploy"
+        data-state={look.busy ? "busy" : look.brand}
+        disabled={look.busy}
+        leftIcon={look.icon}
+        size="md"
+        onClick={reviewDeploy}
+      >
+        {look.label}
+      </Button>
+    </Tooltip>
   );
 };
