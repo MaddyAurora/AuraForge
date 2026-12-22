@@ -11,12 +11,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   api: {} as { events: EventEmitter },
   find: vi.fn(),
+  inGame: vi.fn(),
   clean: vi.fn(),
 }));
 vi.mock("@/contexts", () => ({ useMainContext: () => ({ api: mocks.api }) }));
 vi.mock("../../util/leftovers/leftovers", () => ({
   FIND_LEFTOVERS_EVENT: "open",
   findLeftovers: mocks.find,
+  findInGameFolder: mocks.inGame,
   cleanLeftovers: mocks.clean,
 }));
 
@@ -42,6 +44,7 @@ describe("LeftoversDialog", () => {
     vi.clearAllMocks();
     mocks.api = { events: new EventEmitter() };
     mocks.find.mockResolvedValue([A, B, FOLDER]);
+    mocks.inGame.mockResolvedValue({ found: [] });
     mocks.clean.mockResolvedValue({ held: [A], failed: [{ name: "b.zip", reason: "failed" }] });
     render(
       <Provider store={createStore(() => ({ session: { notifications: { dialogs: [] } } }))}>
@@ -56,6 +59,26 @@ describe("LeftoversDialog", () => {
     expect(screen.getAllByRole("checkbox")).toHaveLength(3);
     screen.getAllByRole("checkbox").forEach((box) => expect(box).not.toBeChecked());
     expect(confirmButton()).toBeDisabled();
+  });
+
+  it("lists the game folder's files with their mod, and says when not all was searched", async () => {
+    mocks.inGame.mockResolvedValue({
+      found: [{ ...item("mods\\a", "gameMade"), kind: "game", mod: "Mod A", files: 3 }],
+      note: "limited",
+    });
+    await open();
+
+    expect(screen.getByTestId("leftovers-gameMade")).toHaveTextContent("mods\\a");
+    expect(screen.getByTestId("leftovers-gameMade")).toHaveTextContent("leftovers::files");
+    expect(screen.getByTestId("leftovers-note")).toHaveTextContent("notes::limited");
+  });
+
+  it("still lists the rest when the game folder can't be searched", async () => {
+    mocks.inGame.mockRejectedValue(new Error("no"));
+    await open();
+
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
+    expect(screen.getByTestId("leftovers-note")).toHaveTextContent("notes::failed");
   });
 
   it("moves only what's ticked, and says what stayed and why", async () => {

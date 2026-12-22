@@ -567,6 +567,12 @@ export interface IGameFolderCheckApi {
    * file manager and resolves with its path. Sends nothing.
    */
   runManual(input: IGameFolderCheckInput): Promise<string>;
+
+  /**
+   * The paths Steam installed for a game, relative to its folder, or null when Steam's
+   * own list can't be read in full. Doesn't look at the game folder.
+   */
+  steamFiles(input: IGameFolderCheckInput): Promise<string[] | null>;
 }
 
 /** API for receiving feature flag updates pushed from the main process */

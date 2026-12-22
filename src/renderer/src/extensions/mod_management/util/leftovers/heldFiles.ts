@@ -13,12 +13,14 @@ import { log } from "@/util/log";
 // Cleaned files are held in HELD_FOLDER inside the folder they were cleaned from. That keeps them
 // on its drive, so moving them is quick, and they go along when that folder is moved.
 
-export type HeldKind = "archive" | "unfinished" | "folder";
+export type HeldKind = "archive" | "unfinished" | "folder" | "game";
 
 export interface IHeldItem {
   kind: HeldKind;
-  /** The file's or folder's name, in the folder it came from. */
+  /** Its name in the folder it came from; for "game", its path in the game folder. */
   name: string;
+  /** What it's called while held, where that isn't its name. */
+  stored?: string;
   bytes: number;
   /** What the app knew of an archive, to register it again with. */
   download?: { id: string; info: IDownload };
@@ -68,6 +70,20 @@ const checkName = (name: unknown): string => {
   return name;
 };
 
+/** The parts of an item's place in its folder: one name, or a path for a game's files. */
+const placeOf = ({ kind, name }: IHeldItem): string[] => {
+  const parts = kind === "game" && typeof name === "string" ? name.split("\\") : [name];
+  parts.forEach(checkName);
+  return parts;
+};
+
+const storedAs = ({ name, stored }: IHeldItem): string => stored ?? name;
+
+const checkItem = (item: IHeldItem) => {
+  placeOf(item);
+  checkName(storedAs(item));
+};
+
 const batchFolder = (area: string, id: string) => path.join(area, HELD_FOLDER, checkId(id));
 
 const lstat = async (target: string): Promise<Stats | undefined> => {
@@ -89,6 +105,18 @@ const requireFolder = async (folder: string) => {
   }
 };
 
+/** Throws if a folder on the way to an item is a link, or missing and not to be made again. */
+const requireWay = async (area: string, item: IHeldItem, make: boolean) => {
+  let folder = area;
+  for (const part of placeOf(item).slice(0, -1)) {
+    folder = path.join(folder, part);
+    if (make && (await lstat(folder)) === undefined) {
+      await fs.mkdir(folder);
+    }
+    await requireFolder(folder);
+  }
+};
+
 const save = async (folder: string, batch: IHeldBatch) => {
   const temp = path.join(folder, `${randomUUID()}.tmp`);
   await fs.writeFile(temp, JSON.stringify(batch), { flag: "wx", flush: true });
@@ -103,7 +131,7 @@ const read = async (area: string, id: string): Promise<IHeldArea> => {
   if (batch.id !== id || !Array.isArray(batch.items)) {
     throw new Error("Invalid cleanup record");
   }
-  batch.items.forEach(({ name }) => checkName(name));
+  batch.items.forEach(checkItem);
   return { ...batch, area };
 };
 
@@ -133,7 +161,7 @@ export const listHeld = async (area: string): Promise<IHeldArea[]> => {
     try {
       const batch = await read(area, id);
       const there = new Set(await fs.readdir(path.join(batchFolder(area, id), FILES)));
-      batches.push({ ...batch, items: batch.items.filter(({ name }) => there.has(name)) });
+      batches.push({ ...batch, items: batch.items.filter((item) => there.has(storedAs(item))) });
     } catch (err) {
       // its files stay; one unreadable record mustn't hide the others
       log("warn", "failed to read a cleanup's record", {
@@ -162,7 +190,7 @@ export const holdItems = async (
   onMoved: (item: IHeldItem) => void,
 ): Promise<{ held: IHeldItem[]; failed: IFailedItem[] }> => {
   const { area, ...record } = batch;
-  record.items.forEach(({ name }) => checkName(name));
+  record.items.forEach(checkItem);
   const folder = batchFolder(area, record.id);
   await fs.mkdir(path.join(folder, FILES), { recursive: true });
   await requireFolder(path.join(area, HELD_FOLDER));
@@ -173,13 +201,15 @@ export const holdItems = async (
   for (const item of record.items) {
     const { name } = item;
     try {
-      const info = await lstat(path.join(area, name));
+      const from = path.join(area, ...placeOf(item));
+      const info = await lstat(from);
       if (info === undefined) {
         failed.push({ name, reason: "missing" });
       } else if (!wanted(item) || info.isSymbolicLink()) {
         failed.push({ name, reason: "failed" });
       } else {
-        await fs.rename(path.join(area, name), path.join(folder, FILES, name));
+        await requireWay(area, item, false);
+        await fs.rename(from, path.join(folder, FILES, storedAs(item)));
         held.push(item);
         onMoved(item);
       }
@@ -212,8 +242,8 @@ export const putBackItems = async (
   let inPlace = 0;
   const failed: IFailedItem[] = [];
   for (const item of record.items) {
-    const from = path.join(folder, FILES, item.name);
-    const to = path.join(area, item.name);
+    const from = path.join(folder, FILES, storedAs(item));
+    const to = path.join(area, ...placeOf(item));
     let undo: (() => void) | undefined;
     try {
       if ((await lstat(from)) === undefined) {
@@ -226,6 +256,7 @@ export const putBackItems = async (
       } else if ((await lstat(to)) !== undefined) {
         failed.push({ name: item.name, reason: "exists" });
       } else {
+        await requireWay(area, item, true);
         undo = beforeMove(item);
         await fs.rename(from, to);
         restored.push(item);

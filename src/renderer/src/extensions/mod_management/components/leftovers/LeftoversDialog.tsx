@@ -7,11 +7,14 @@ import { Button } from "@/ui/components/button/Button";
 import { Checkbox } from "@/ui/components/form/checkbox/Checkbox";
 import { Modal } from "@/ui/components/modal/Modal";
 import { Typography } from "@/ui/components/typography/Typography";
+import { log } from "@/util/log";
 import { bytesToString } from "@/util/util";
 
+import type { GameSearchNote } from "../../util/leftovers/gameLeftovers";
 import {
   cleanLeftovers,
   FIND_LEFTOVERS_EVENT,
+  findInGameFolder,
   findLeftovers,
   type ICleanupResult,
   type ILeftover,
@@ -25,11 +28,19 @@ const REASONS: LeftoverReason[] = [
   "unfinished",
   "neverInstalled",
   "noMod",
+  "gameCopy",
+  "gameMade",
+  "gameUnknown",
 ];
+
+const WARNINGS: LeftoverReason[] = ["noMod", "gameMade", "gameUnknown"];
+
+/** Why the game folder wasn't searched, or not all of it. */
+type GameNote = GameSearchNote | "failed";
 
 type Step =
   | { at: "looking" }
-  | { at: "choose"; found: ILeftover[] }
+  | { at: "choose"; found: ILeftover[]; note?: GameNote }
   | { at: "working"; found: ILeftover[] }
   | { at: "done"; result: ICleanupResult }
   | { at: "failed"; error: string };
@@ -39,8 +50,8 @@ const bytesOf = (items: Array<{ bytes: number }>) =>
   bytesToString(items.reduce((sum, { bytes }) => sum + bytes, 0));
 
 /**
- * AuraForge: finds a game's unused downloads and mod folders, by why they're thought unused, and
- * moves those the user ticks to the holding folder. Looking changes nothing.
+ * AuraForge: finds a game's unused downloads and mod folders, and what mods left in the game
+ * folder, by why they're thought unused, and moves those the user ticks to the holding folder. Looking changes nothing.
  */
 export const LeftoversDialog = () => {
   const { t, i18n } = useTranslation("mod_management");
@@ -57,10 +68,17 @@ export const LeftoversDialog = () => {
       setGameId(game);
       setChosen(new Set());
       setStep({ at: "looking" });
-      findLeftovers(api, game).then(
-        (found) => {
+      Promise.all([
+        findLeftovers(api, game),
+        // the rest is still worth showing when this fails
+        findInGameFolder(api, game).catch((err: unknown) => {
+          log("warn", "failed to search the game folder", { err: getErrorMessageOrDefault(err) });
+          return { found: [], note: "failed" as const };
+        }),
+      ]).then(
+        ([files, inGame]) => {
           if (search.current === current) {
-            setStep({ at: "choose", found });
+            setStep({ at: "choose", found: [...files, ...inGame.found], note: inGame.note });
           }
         },
         (err: unknown) => {
@@ -82,6 +100,7 @@ export const LeftoversDialog = () => {
 
   const working = step.at === "working";
   const found = step.at === "choose" || step.at === "working" ? step.found : [];
+  const note = step.at === "choose" ? step.note : undefined;
   const picked = found.filter((item) => chosen.has(keyOf(item)));
 
   const close = () => {
@@ -134,6 +153,12 @@ export const LeftoversDialog = () => {
                     item.installed === undefined
                       ? undefined
                       : t("modsTable::leftovers::installed", { replace: { mod: item.installed } }),
+                    item.mod === undefined
+                      ? undefined
+                      : t("modsTable::leftovers::mod", { replace: { mod: item.mod } }),
+                    (item.files ?? 1) > 1
+                      ? t("modsTable::leftovers::files", { replace: { files: item.files } })
+                      : undefined,
                   ]
                     .filter(Boolean)
                     .join(" · ")}
@@ -145,7 +170,7 @@ export const LeftoversDialog = () => {
           )}
           testId={`leftovers-${reason}`}
           title={t(`modsTable::leftovers::reasons::${reason}::title`, { replace })}
-          warning={reason === "noMod"}
+          warning={WARNINGS.includes(reason)}
         />
 
         {items.length > 1 && (
@@ -207,6 +232,16 @@ export const LeftoversDialog = () => {
             </Typography>
 
             {REASONS.map(group)}
+
+            {note !== undefined && (
+              <Typography
+                appearance="subdued"
+                data-testid="leftovers-note"
+                typographyType="body-sm"
+              >
+                {t(`modsTable::leftovers::notes::${note}`)}
+              </Typography>
+            )}
           </>
         )}
 

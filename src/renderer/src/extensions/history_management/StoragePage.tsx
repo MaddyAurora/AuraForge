@@ -73,7 +73,7 @@ const countOf = (value: object | undefined) => Object.keys(value ?? {}).length;
  * AuraForge: where the active game's files are kept, and how much room each takes: its
  * downloaded archives, its installed mods' staging folder, and the backups History restores from.
  * Downloads and installed mods can be moved from here; the archives of installed mods can be
- * deleted, and other clearing happens elsewhere.
+ * deleted, and unused files, also in the game folder, can be found and cleaned up.
  */
 export default function StoragePage(props: { active?: boolean; pageId?: string }) {
   const { api } = useMainContext();

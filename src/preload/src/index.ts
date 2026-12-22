@@ -274,6 +274,7 @@ try {
           handler(result),
         ),
       runManual: (input) => betterIpcRenderer.invoke("game-folder-check:run-manual", input),
+      steamFiles: (input) => betterIpcRenderer.invoke("game-folder-check:steam-files", input),
     },
 
     diag: {

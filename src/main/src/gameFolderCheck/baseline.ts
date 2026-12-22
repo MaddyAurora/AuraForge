@@ -96,3 +96,14 @@ export async function loadBaseline(input: IGameFolderCheckInput): Promise<IBasel
   }
   return { files, manifestCreatedAt };
 }
+
+/** Every path Steam installed, or null when its list can't be read in full. */
+export async function steamFiles(input: IGameFolderCheckInput): Promise<string[] | null> {
+  try {
+    const { files } = await loadBaseline(input);
+    return [...files.values()].map(({ name }) => name);
+  } catch (err) {
+    if (err instanceof NoBaseline) return null;
+    throw err;
+  }
+}

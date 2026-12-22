@@ -660,10 +660,10 @@
     "leftovers": {
       "title": "Unused files",
       "looking": "Looking for unused files…",
-      "none": "No unused downloads or mod folders found.",
+      "none": "No unused files found.",
       "failed": "The search failed: {{error}}",
       "intro": "Nothing is ticked for you. What you choose moves to a holding folder on the same drive, and History can put it back until you delete it for good on the Storage page.",
-      "effect": "Archives you clean up also leave the Mods and Downloads pages. Moving them doesn't free space yet.",
+      "effect": "Archives you clean up also leave the Mods and Downloads pages. Moving files doesn't free space yet.",
       "choose": "Clean up {{file}}",
       "installed": "Installed: {{mod}}",
       "selectAll": "Select all {{files}}",
@@ -688,6 +688,18 @@
         "noMod": {
           "title": "Folders no mod uses ({{files}})",
           "hint": "AuraForge doesn't know what these are. Look inside before you clean them up."
+        },
+        "gameCopy": {
+          "title": "In the game folder: from mods that aren't deployed ({{files}})",
+          "hint": "These mods are off or waiting for a deploy, but files of theirs are still in the game."
+        },
+        "gameMade": {
+          "title": "In the game folder: made next to mods you have ({{files}})",
+          "hint": "Often a mod's settings or logs. The mod may start over without them."
+        },
+        "gameUnknown": {
+          "title": "In the game folder: not from any mod you have ({{files}})",
+          "hint": "Left by a removed mod, made by the game or a mod, or put there by hand. Clean up only what you recognise."
         }
       },
       "nothingChosen": "Nothing chosen",
@@ -701,6 +713,14 @@
         "missing": "It isn't there any more",
         "failed": "In use now, or Windows wouldn't move it",
         "exists": "Something else is in its place"
+      },
+      "mod": "Mod: {{mod}}",
+      "files": "{{files}} files",
+      "notes": {
+        "limited": "The game folder was searched only where AuraForge made folders for mods. Without Steam's list of the game's files, it can't tell what else is the game's.",
+        "record": "The game folder wasn't searched. The record of deployed files is damaged or belongs to another Vortex, so what's in use can't be told.",
+        "busy": "The game folder wasn't searched, because mods are being changed. Search again when that finishes.",
+        "failed": "The game folder couldn't be searched. The log says why."
       }
     }
   },

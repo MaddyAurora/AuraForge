@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../logging", () => ({ log: vi.fn<() => void>() }));
 
+import { steamFiles } from "./baseline";
 import { runGameFolderCheck } from "./run";
 import { buildManifest, type ITestFile } from "./testManifest";
 
@@ -181,5 +182,17 @@ describe("runGameFolderCheck", () => {
     const { input } = makeInstall(STEAM_FILES, { targetBuildId: 6 });
     const { result } = await run(input);
     expect(result).toMatchObject({ status: "no_baseline", reason: "steam_updating" });
+  });
+});
+
+describe("steamFiles", () => {
+  it("lists what Steam installed, or nothing when the list isn't whole", async () => {
+    const { input } = makeInstall({});
+
+    expect(await steamFiles(input)).toEqual(Object.keys(STEAM_FILES));
+    expect(await steamFiles({ ...input, targetBuildId: 6 })).toBeNull();
+    expect(
+      await steamFiles({ ...input, depots: [...input.depots, { depotId: 1, manifestId: "2" }] }),
+    ).toBeNull();
   });
 });

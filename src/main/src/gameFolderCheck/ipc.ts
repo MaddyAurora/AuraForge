@@ -11,6 +11,7 @@ import type { IGameFolderCheckInput } from "@vortex/shared/ipc";
 import { getVortexPath } from "../getVortexPath";
 import { betterIpcMain } from "../ipc";
 import { showItemInFolder } from "../open";
+import { steamFiles } from "./baseline";
 import type { IRunOutput } from "./run";
 import { GameFolderCheckService } from "./service";
 
@@ -52,4 +53,6 @@ export function initGameFolderCheckIpc(service = new GameFolderCheckService()): 
     showItemInFolder(reportPath);
     return reportPath;
   });
+
+  betterIpcMain.handle("game-folder-check:steam-files", (_event, input) => steamFiles(input));
 }

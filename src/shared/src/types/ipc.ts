@@ -406,6 +406,9 @@ export interface InvokeChannels {
   // Game folder check, development builds only: run now, write a JSON report,
   // show it in the file manager and resolve with its path
   "game-folder-check:run-manual": (input: IGameFolderCheckInput) => Promise<string>;
+  // AuraForge: the paths Steam installed for a game, relative to its folder, or
+  // null when Steam's own list can't be read in full. Reads only that list
+  "game-folder-check:steam-files": (input: IGameFolderCheckInput) => Promise<string[] | null>;
 
   // Updater: the renderer polls this (pull, like downloads and uploads). With
   // `since`, the reply also lists every snapshot recorded after that sequence

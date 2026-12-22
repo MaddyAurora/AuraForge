@@ -31,7 +31,7 @@ AuraForge is an independent project, not made or supported by Nexus Mods. Please
 
 - **Choose your folders.** Move downloads or installed mods to another folder from the Storage page. Downloads can go to another drive.
 - **Delete the archives of installed mods** to free space, and download them again when you need them.
-- **Clean up unused downloads and mod folders.** What you pick is held until you delete it for good, so you can put it back.
+- **Clean up unused files.** Find downloads and mod folders nothing uses, and what mods left in the game folder. What you pick is held until you delete it for good, so you can put it back.
 
 ### Interface
 
@@ -45,7 +45,7 @@ The app, its settings and its data stay in one folder, apart from any Vortex you
 
 ## Not there yet
 
-- Cleaning up leftovers in the game folder is next. Automatic mod updates with Nexus Mods Premium come after that.
+- Automatic mod updates with Nexus Mods Premium are next.
 - "Mod manager download" links on the Nexus Mods website don't open AuraForge.
 - The app doesn't update itself.
 

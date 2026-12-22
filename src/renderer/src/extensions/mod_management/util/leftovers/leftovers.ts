@@ -31,6 +31,12 @@ import { installPathForGame, modsForGame } from "../../selectors";
 import { readOwnManifest } from "../activationStore";
 import modName from "../modName";
 import {
+  findGameLeftovers,
+  gameFolder,
+  type GameLeftoverReason,
+  type GameSearchNote,
+} from "./gameLeftovers";
+import {
   deleteHeld,
   type HeldKind,
   holdItems,
@@ -42,7 +48,7 @@ import {
   putBackItems,
 } from "./heldFiles";
 
-/** Opens the window that finds a game's unused downloads and mod folders. */
+/** Opens the window that finds a game's unused downloads, mod folders and leftover game files. */
 export const FIND_LEFTOVERS_EVENT = "auraforge-find-leftovers";
 
 /** Told to the window when what's held changed, for the Storage page to look again. */
@@ -53,13 +59,16 @@ export const CLEANUP_EVENT = "files-cleaned";
 /**
  * Why a file is thought to be unused: its mod was uninstalled, another version of its mod is
  * installed, it was never installed, an interrupted download left it, or no mod uses the folder.
+ * The "game" reasons are for files in the game folder: a copy of an installed mod's file that isn't
+ * deployed, made next to an installed mod's files, or neither.
  */
 export type LeftoverReason =
   | "uninstalled"
   | "otherVersion"
   | "neverInstalled"
   | "unfinished"
-  | "noMod";
+  | "noMod"
+  | GameLeftoverReason;
 
 export interface ILeftover {
   kind: HeldKind;
@@ -73,6 +82,9 @@ export interface ILeftover {
   /** For "otherVersion": what's installed instead. */
   installed?: string;
   downloadId?: string;
+  /** For the "game" reasons: the mod it belongs to, and how many files a folder has. */
+  mod?: string;
+  files?: number;
 }
 
 export interface ICleanupResult {
@@ -139,6 +151,9 @@ const stillUnused = (state: IState, { kind, name, download }: IHeldItem): boolea
       return !downloading(state) && !knownFiles(state).has(lower(name));
     case "folder":
       return !usedFolders(state).has(lower(name));
+    case "game":
+      // can't be told from the state; `cleanLeftovers` looks at the disk again
+      return false;
   }
 };
 
@@ -301,11 +316,34 @@ export const findLeftovers = async (
   return found.flat().sort((a, b) => b.bytes - a.bytes);
 };
 
+/** Looks for what mods left in the game folder. Changes nothing. */
+export const findInGameFolder = async (
+  api: IExtensionApi,
+  gameId: VortexGameId,
+): Promise<{ found: ILeftover[]; note?: GameSearchNote }> =>
+  // half a deployment can't be told from leftovers
+  cleanupBlocked(api.getState()) === undefined
+    ? findGameLeftovers(api, gameId)
+    : { found: [], note: "busy" };
+
+/** The folder a kind of item is cleaned from and held in. */
+const areaOf = (state: IState, gameId: VortexGameId, kind: HeldKind): string | undefined => {
+  switch (kind) {
+    case "folder":
+      return installPathForGame(state, gameId);
+    case "game":
+      return gameFolder(state, gameId);
+    default:
+      return downloadPathForGame(state, gameId);
+  }
+};
+
 /** The folders of a game that can hold cleaned files. */
-export const heldAreas = (state: IState, gameId: VortexGameId): string[] => [
-  downloadPathForGame(state, gameId),
-  installPathForGame(state, gameId),
-];
+export const heldAreas = (state: IState, gameId: VortexGameId): string[] => {
+  const kinds: HeldKind[] = ["archive", "folder", "game"];
+  const areas = kinds.map((kind) => areaOf(state, gameId, kind));
+  return [...new Set(areas.filter((area): area is string => area !== undefined))];
+};
 
 /** Keeps deploys, installs and folder moves away meanwhile. */
 const whileCleaning = async <T>(api: IExtensionApi, run: () => Promise<T>): Promise<T> => {
@@ -331,19 +369,28 @@ export const cleanLeftovers = (
   whileCleaning(api, async () => {
     const state = api.getState();
     const id = newHeldId();
-    const [downloads, staging] = heldAreas(state, gameId);
+    const running = Object.keys(state.session.base.toolsRunning ?? {}).length > 0;
+    if (running && leftovers.some(({ kind }) => kind === "game")) {
+      throw new ProcessCanceled("The game or one of its tools is running. Close it first.");
+    }
+    const inGame = new Set<string>(
+      leftovers.some(({ kind }) => kind === "game")
+        ? (await findGameLeftovers(api, gameId)).found.map(({ name }) => name)
+        : [],
+    );
     const result: ICleanupResult = { held: [], failed: [] };
 
-    for (const area of [downloads, staging]) {
+    for (const area of heldAreas(state, gameId)) {
       const items = leftovers
-        .filter(({ kind }) => (kind === "folder") === (area === staging))
-        .map(({ kind, name, bytes, downloadId }): IHeldItem => {
+        .filter(({ kind }) => areaOf(state, gameId, kind) === area)
+        .map(({ kind, name, bytes, downloadId }, index): IHeldItem => {
           const info =
             downloadId === undefined ? undefined : state.persistent.downloads.files[downloadId];
           return {
             kind,
             name,
             bytes,
+            ...(kind === "game" ? { stored: `held-${index + 1}` } : {}),
             ...(downloadId !== undefined && info !== undefined
               ? { download: { id: downloadId, info } }
               : {}),
@@ -356,7 +403,8 @@ export const cleanLeftovers = (
       try {
         const { failed } = await holdItems(
           { id, gameId, created: Date.now(), items, area },
-          (item) => stillUnused(api.getState(), item),
+          (item) =>
+            item.kind === "game" ? inGame.has(item.name) : stillUnused(api.getState(), item),
           (item) => {
             moved.push(item);
             if (item.download !== undefined) {
