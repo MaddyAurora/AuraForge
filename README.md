@@ -5,7 +5,7 @@ AuraForge is a portable mod manager for Windows, forked from [Nexus Mods Vortex]
 > [!WARNING]
 > AuraForge is in development. The [releases](https://github.com/MaddyAurora/AuraForge/releases) are previews for testing, so back up your saves and mods.
 
-AuraForge is an independent project, not made or supported by Nexus Mods. Please don't report its problems to them.
+AuraForge is an independent project, not made or supported by Nexus Mods. Please [report problems here](https://github.com/MaddyAurora/AuraForge/issues/new/choose), not to them.
 
 ## What it adds to Vortex
 

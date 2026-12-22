@@ -1,0 +1,67 @@
+name: Report a problem
+description: Something in AuraForge doesn't work, or doesn't do what you expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        AuraForge is an independent project. Please report its problems here and not to Nexus Mods.
+
+        **Reports are public.** Don't include passwords, API keys or anything else you want to keep private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Also say what you expected instead. If AuraForge showed a message, copy its text.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can it be repeated?
+      description: List the steps, starting from opening AuraForge. If it happened only once, say so.
+      placeholder: |
+        1. Open the Mods page
+        2. Click ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AuraForge version
+      description: The name of the release you downloaded, or the commit if you built it yourself.
+      placeholder: 1.0.0 preview 1
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game
+      description: Leave this empty if the problem isn't about one game.
+      placeholder: Cyberpunk 2077, from Steam
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows version
+      options:
+        - Windows 11
+        - Windows 10
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log file and screenshots
+      description: |
+        Drag `vortex.log` here. It's in the `AuraForgeData\Profile` folder beside `AuraForge.exe`. Copy it soon after the problem, because it's replaced as it fills up.
+
+        **Look through it first.** It can contain your Windows user name, folder paths and the names of your games and mods. Replace what you don't want to share.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I removed anything private from the log and screenshots, or didn't add any.
+          required: true

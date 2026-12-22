@@ -88,6 +88,11 @@ export const KEEP = [
     file: "src/renderer/src/extensions/hardlink_activator/index.ts",
     has: /if \(this\.onDifferentDrives\(installationPath, dataPath\)\)/,
   },
+  {
+    why: "problem reports ask for AuraForge's log, not Vortex's",
+    file: ".github/ISSUE_TEMPLATE/problem.yml",
+    has: /AuraForgeData\\Profile/,
+  },
   { why: "personal data stays out of git", file: ".gitignore", has: /^\/AuraForgeData\/\r?$/m },
 ];
 
