@@ -8,7 +8,7 @@ const fs = require("node:fs"),
 
 // Never needed to run: sources, type declarations and what a compiler leaves behind.
 const LEFT_OUT =
-    /\.(map|d\.[cm]?ts|tsbuildinfo|pdb|ipdb|iobj|obj|lib|exp|tlog|ilk|c|cc|cpp|h|hpp|vcxproj|filters|gypi?|flow)$/i;
+    /\.(map|d\.[cm]?ts|tsbuildinfo|pdb|ipdb|iobj|obj|lib|exp|tlog|ilk|c|cc|cpp|h|hpp|vcxproj|filters|recipe|pyc|gypi?|flow)$/i;
 const FOLDERS_LEFT_OUT = /^(node_modules|\.git|\.github|\.vscode|\.nx|coverage|__tests__)$/;
 const PACKAGE_FOLDERS_LEFT_OUT = {
     "@nexusmods/fomod-installer-native": ["bin", "src-native"],
@@ -155,6 +155,29 @@ function checkRequires(app) {
     return [...lost];
 }
 
+/**
+ * Compilers write the folder they ran in into programs. Overwrites it, at the same length so
+ * nothing in the file moves, and returns how many files had it.
+ */
+function hideBuildFolder(app, root) {
+    const parts = root.split(/[\\/]/).map((part) => part.replace(/[^\w:]/g, "\\$&"));
+    const joined = (separator, wide) =>
+        parts.map((part) => (wide ? part.replace(/\\?./g, "$&\\0") : part)).join(separator);
+    const written = new RegExp(
+        [joined("(?:\\\\{1,2}|/)", false), joined("(?:\\\\|/)\\0", true)].join("|"),
+        "gi",
+    );
+    let count = 0;
+    for (const file of files(app)) {
+        const text = fs.readFileSync(file, "latin1");
+        const hidden = text.replace(written, (found) => found.replace(/\w/g, "x"));
+        if (hidden === text) continue;
+        fs.writeFileSync(file, hidden, "latin1");
+        count += 1;
+    }
+    return count;
+}
+
 /** Empties the last build, but never touches the data someone keeps in it. */
 function clearTarget(out) {
     if (!fs.existsSync(out)) return;
@@ -212,6 +235,8 @@ exports.buildPackage = async (root) => {
     for (const file of files(app)) if (file.endsWith(".map")) fs.rmSync(file);
     const lost = checkRequires(app);
     if (lost.length > 0) throw Error("Not in the build: " + lost.join(", "));
+
+    console.log("Hid the build folder in", hideBuildFolder(app, root), "files");
 
     console.log("Putting it together...");
     clearTarget(out);

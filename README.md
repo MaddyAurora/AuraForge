@@ -3,7 +3,7 @@
 AuraForge is a portable mod manager for Windows, forked from [Nexus Mods Vortex](https://github.com/Nexus-Mods/Vortex). It keeps Vortex's game support and mod engine, and adds a new interface, undo, and checks before anything reaches the game folder.
 
 > [!WARNING]
-> AuraForge is in development, and there is no release to download. You can [build the portable folder](#running-it) yourself.
+> AuraForge is in development. The [releases](https://github.com/MaddyAurora/AuraForge/releases) are previews for testing, so back up your saves and mods.
 
 AuraForge is an independent project, not made or supported by Nexus Mods. Please don't report its problems to them.
 
@@ -62,7 +62,9 @@ The [roadmap](docs/auraforge-roadmap.md) has the full picture.
 
 ## Running it
 
-AuraForge is built from a prepared source checkout on Windows with `AuraForge.bat`:
+Download the zip from the [releases](https://github.com/MaddyAurora/AuraForge/releases), unpack it to a folder you can write to and start `AuraForge.exe`. If Vortex manages the same game, purge its mods there first.
+
+To build it yourself, use `AuraForge.bat` in a prepared source checkout on Windows:
 
 - **B** builds it and opens it from the checkout.
 - **P** makes the portable folder, `dist/AuraForge`. Copy it anywhere you can write to and start `AuraForge.exe`.

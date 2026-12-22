@@ -36,7 +36,7 @@ Not every possible Windows write has been checked.
 
 ## Portable build
 
-`AuraForge.bat`, then **P**, makes `dist/AuraForge`, about 700 MB. It takes about five minutes and downloads nothing. Close AuraForge first. The stages behind it are `styles` and `package`; `dev/windows/package.cjs` puts the folder together, `brand.py` gives the program its name and icon, and `check-native.cjs` starts the finished program to check that it loads every native part. The upstream installer pipeline isn't used.
+`AuraForge.bat`, then **P**, makes `dist/AuraForge`, about 700 MB. It takes about five minutes and downloads nothing. Close AuraForge first. The stages behind it are `styles` and `package`; `dev/windows/package.cjs` puts the folder together, `brand.py` gives the program its name and icon, and `check-native.cjs` starts the finished program to check that it loads every native part. The path of the build folder, which compilers write into programs, is taken out. The upstream installer pipeline isn't used.
 
 - **Data** goes into `AuraForgeData` beside `AuraForge.exe`. Building again keeps an `AuraForgeData` that is in `dist/AuraForge`.
 - **Moving:** close AuraForge and move the whole folder. Mods kept inside it are recognised at the new place. If the old folder still exists, AuraForge asks which one to use, because two copies must not manage the same mods.
