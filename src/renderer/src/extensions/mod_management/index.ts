@@ -130,6 +130,7 @@ import {
   fallbackPurge,
   getManifest,
   finalizeRecorded,
+  isDeployedElsewhere,
   loadActivation,
   saveActivation,
   settleGame,
@@ -178,6 +179,7 @@ import { findOutsideChanges } from "./util/outsideChanges";
 import { registerLockfileContribution, registerResolveLockFile } from "./util/resolveLockFile";
 import { doSortMods } from "./util/sort";
 import { setResolvedCB } from "./util/testModReference";
+import { importFromVortex, offerImport } from "./util/vortex_import/importFromVortex";
 import ActivationButton from "./views/ActivationButton";
 import DeactivationButton from "./views/DeactivationButton";
 import type { IDuplicatesMap, IRemoveDuplicateMap } from "./views/DuplicatesDialog";
@@ -709,7 +711,7 @@ function genUpdateModDeployment(installManager: InstallManager) {
 }
 
 function genDeploy(installManager: InstallManager) {
-  return (
+  return async (
     api: IExtensionApi,
     manual: boolean,
     profileId?: string,
@@ -774,6 +776,19 @@ function genDeploy(installManager: InstallManager) {
     const stagingPath = installPathForGame(state, gameId);
 
     const modPaths = game.getModPaths(gameDiscovery.path);
+
+    // AuraForge: without mods there's nothing to deploy, so opening a game never has to ask whether
+    // to purge what another copy put there
+    if (
+      !manual &&
+      Object.keys(state.persistent.mods?.[gameId] ?? {}).length === 0 &&
+      (await isDeployedElsewhere(api, modPaths, stagingPath))
+    ) {
+      log("info", "nothing to deploy, leaving another instance's mods alone", { gameId });
+      offerImport(api);
+      return;
+    }
+
     const activator = getCurrentActivator(state, gameId, true);
 
     if (activator === undefined) {
@@ -2536,6 +2551,10 @@ function init(context: IExtensionContext): boolean {
   context.registerHistoryStack("mods", history);
   context.registerAction("mod-icons", 40, "history", { pinned: true }, "History", () => {
     context.api.ext.showHistory?.("mods");
+  });
+
+  context.registerAction("mod-icons", 121, "import", {}, "Import From Vortex", () => {
+    void importFromVortex(context.api);
   });
 
   context.once(() => {

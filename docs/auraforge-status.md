@@ -54,6 +54,23 @@ Not every possible Windows write has been checked.
 
 When a game's deployment method stops working, Vortex cleans the game folder without asking, even if another copy deployed those mods. AuraForge leaves the folder alone if the record in it belongs to another copy (`purgeOldMethod` in `mod_management/eventHandlers.ts`). A hardlink purge also deletes nothing when mods and game are on different drives, because file ids are only unique within one drive.
 
+Opening a game that has no mods in AuraForge yet, but that another copy deployed to, doesn't ask to purge those files. There's nothing to deploy, so the deploy is skipped and a notification offers the import below.
+
+## Import from Vortex
+
+**Mods > More actions > Import From Vortex** takes over the mods Vortex had for a game, without downloading or copying them (`mod_management/util/vortex_import`). It asks for two things:
+
+- **A list of the mods**: a backup of Vortex's state (`temp/state_backups_full` in its data folder), or a JSON file with the `game` and its `mods`, each with at least an `id`.
+- **Vortex's mod folder for the game**. It may have been renamed or moved since.
+
+A summary comes first, and nothing changes until it's confirmed. Then:
+
+- The mods are added with their names, versions, Nexus Mods ids, kinds and rules, and switched on as they were. One whose folder is empty, or that the list doesn't have, is added switched off.
+- The folder becomes the game's mod folder, so it must keep its name from then on.
+- Vortex's record of what it deployed becomes AuraForge's (`takeOverDeployment` in `activationStore.ts`). The files in the game aren't touched. This needs the same deployment method, and only mods that were imported. If not, the record stays Vortex's and AuraForge asks before it purges. The old record is kept in the mod folder as `*.before-import`.
+
+It works only for a game that has no mods in AuraForge, and only once the game's support is installed, as that says where each kind of mod goes. A load order is imported on its own, on the Load order page. `node scripts/auraforge-fixtures.mjs create vortex-import` makes a fake Starfield to try it on.
+
 ## History and recovery
 
 | Surface            | Available today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Boundary                                                                                                                                                                                                              |

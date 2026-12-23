@@ -24,7 +24,8 @@ const winapi: typeof winapiT = lazyRequire(() => require("winapi-bindings"));
 
 export const STAGING_DIR_TAG = "__vortex_staging_folder";
 
-function writeStagingTag(api: IExtensionApi, tagPath: string, gameId: string) {
+/** Marks a folder as this copy's mod folder for a game. */
+export function writeStagingTag(api: IExtensionApi, tagPath: string, gameId: string) {
   const state: IState = api.store.getState();
   const data = {
     instance: state.app.instanceId,

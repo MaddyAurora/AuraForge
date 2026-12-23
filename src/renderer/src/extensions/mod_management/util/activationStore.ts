@@ -20,6 +20,7 @@ import ConcurrencyLimiter from "../../../util/ConcurrencyLimiter";
 import { ProcessCanceled, UserCanceled } from "../../../util/CustomErrors";
 import * as fs from "../../../util/fs";
 import { writeFileAtomic } from "../../../util/fsAtomic";
+import { IGNORABLE_PREFIXES } from "../../../util/getFileList";
 import getNormalizeFunc from "../../../util/getNormalizeFunc";
 import getVortexPath from "../../../util/getVortexPath";
 import type { TFunction } from "../../../util/i18n";
@@ -672,6 +673,125 @@ export async function loadActivation(
       return result;
     },
   );
+}
+
+/** The manifest of a mod type if another copy of the app deployed files for it. */
+export async function manifestFromElsewhere(
+  api: IExtensionApi,
+  modType: string,
+  deployPath: string,
+  stagingPath: string,
+): Promise<IDeploymentManifest | undefined> {
+  try {
+    const { manifestPath } = manifestPaths(deployPath, stagingPath, modType);
+    const manifest = readManifest(await readFile(manifestPath, "utf8"));
+    return manifest !== undefined &&
+      manifest.files.length > 0 &&
+      manifest.instance !== api.getState().app.instanceId
+      ? manifest
+      : undefined;
+  } catch (err) {
+    log("debug", "no readable manifest", { deployPath, error: getErrorMessageOrDefault(err) });
+    return undefined;
+  }
+}
+
+/** Whether another copy of the app deployed files for any mod type of a game. */
+export async function isDeployedElsewhere(
+  api: IExtensionApi,
+  modPaths: { [modType: string]: string },
+  stagingPath: string,
+): Promise<boolean> {
+  for (const [modType, deployPath] of Object.entries(modPaths)) {
+    if (
+      truthy(deployPath) &&
+      (await manifestFromElsewhere(api, modType, deployPath, stagingPath)) !== undefined
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** What came of taking over the files another copy of the app deployed. */
+export type TakeOverResult =
+  | { readonly kind: "nothing" }
+  | { readonly kind: "taken"; readonly files: number; readonly left: number }
+  | { readonly kind: "refused"; readonly reason: "method" | "mods" | "damaged" };
+
+/**
+ * AuraForge: makes the files another copy of the app deployed for a mod type this copy's own, by
+ * rewriting the manifest. No deployed file is touched. Only for mods this copy now has, in
+ * `stagingPath`, and deployed with the method it uses too.
+ *
+ * A file that is gone from the game is left out, so the next deploy puts it back. One that is gone
+ * from the mod is left out as well: the game has the only copy, which no purge may then remove.
+ */
+export async function takeOverDeployment(
+  api: IExtensionApi,
+  { gameId, modType, deployPath, stagingPath }: IDeployTarget,
+  modFolders: ReadonlySet<string>,
+  methodId: string | undefined,
+): Promise<TakeOverResult> {
+  const { manifestPath } = manifestPaths(deployPath, stagingPath, modType);
+  let original: string;
+  let manifest: IDeploymentManifest | undefined;
+  try {
+    original = await readFile(manifestPath, "utf8");
+    manifest = readManifest(original);
+  } catch (err) {
+    return getErrorCode(err) === "ENOENT"
+      ? { kind: "nothing" }
+      : { kind: "refused", reason: "damaged" };
+  }
+  const instanceId = api.getState().app.instanceId;
+  if (manifest === undefined || manifest.files.length === 0 || manifest.instance === instanceId) {
+    return { kind: "nothing" };
+  }
+  if (methodId === undefined || manifest.deploymentMethod !== methodId) {
+    return { kind: "refused", reason: "method" };
+  }
+  if (
+    (manifest.gameId !== undefined && manifest.gameId !== gameId) ||
+    manifest.files.some(
+      (file) =>
+        !modFolders.has(file.source) &&
+        // merged files come from a folder of the app's own
+        !IGNORABLE_PREFIXES.some((prefix) => file.source.toLowerCase().startsWith(prefix)),
+    )
+  ) {
+    return { kind: "refused", reason: "mods" };
+  }
+
+  const limit = new ConcurrencyLimiter(PRESENCE_CHECK_CONCURRENCY);
+  const exists = (filePath: string) =>
+    limit.do(() =>
+      Promise.resolve(fs.statAsync(filePath)).then(
+        () => true,
+        (err: unknown) => {
+          if (getErrorCode(err) === "ENOENT") {
+            return false;
+          }
+          throw err;
+        },
+      ),
+    );
+  const kept = await Promise.all(
+    manifest.files.map(
+      async (file) =>
+        (await exists(deployedFilePath(deployPath, file.target, file.relPath))) &&
+        (await exists(path.join(stagingPath, file.source, file.relPath))),
+    ),
+  );
+  const files = manifest.files.filter((_file, idx) => kept[idx]);
+
+  // the record as it was, next to the mods
+  await writeFileAtomic(
+    path.join(stagingPath, `${path.basename(manifestPath)}.before-import`),
+    original,
+  );
+  await saveActivation(gameId, modType, instanceId, deployPath, stagingPath, files, methodId);
+  return { kind: "taken", files: files.length, left: manifest.files.length - files.length };
 }
 
 /** Saves a mod type's manifest, which ends the change that was noted for it. */

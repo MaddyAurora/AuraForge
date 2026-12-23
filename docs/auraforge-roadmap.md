@@ -30,6 +30,7 @@ In this order:
         - If an update fails, the old version is put back and nothing deploys until you choose to. Each update keeps a backup, so Revert update still works.
         - Without Premium, a mod's update button opens its page on Nexus Mods, and the deploy afterwards is by hand.
     3. **A real portable build (built).** One folder that runs without a build step and can be moved: see [how to make and use it](auraforge-status.md#portable-build). Still to try: "Mod manager download" links, symlink deployment and another computer.
+    4. **Import from Vortex (built).** Takes over a game's mods where Vortex left them, with what it had deployed: see [how it works](auraforge-status.md#import-from-vortex). Tested on a fake game only.
 
 ### Still open
 

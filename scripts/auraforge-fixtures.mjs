@@ -28,6 +28,8 @@ const PERSONAL_PROFILE = path.join(ROOT, "AuraForgeData", "Profile");
 const PORT = Number(process.env.AURAFORGE_DEBUG_PORT ?? 9222);
 const CYBERPUNK = "cyberpunk2077";
 const SKYRIM_VR = "skyrimvr";
+const STARFIELD = "starfield";
+const DATA_FOLDER = "starfield-data-folder";
 
 // --- The fixtures -------------------------------------------------------------------------------
 
@@ -181,6 +183,11 @@ const FIXTURE_LIST = {
         pluginMod(`filler-${index + 1}`, `Aura Filler ${index + 1}.esp`),
       ),
     ],
+  },
+  "vortex-import": {
+    description:
+      "A fake Starfield that Vortex deployed to, its mod folder renamed since: Import From Vortex.",
+    game: STARFIELD,
   },
   interruptions: {
     description: "Mods with thousands of files, some replacing the game's own: crash tests.",
@@ -381,6 +388,114 @@ const cyberpunkExtension = () => {
   return name === undefined ? undefined : path.join(plugins, name);
 };
 
+/** Stands in for the downloaded Starfield support: the game, and mods that go to its Data folder. */
+const STARFIELD_SUPPORT = `const path = require("path");
+module.exports = {
+  default: (context) => {
+    context.registerGame({
+      id: "${STARFIELD}",
+      name: "Starfield",
+      executable: () => "Starfield.exe",
+      requiredFiles: ["Starfield.exe"],
+      mergeMods: true,
+      queryModPath: () => ".",
+      queryPath: () => undefined,
+      logo: "gameart.png",
+    });
+    context.registerModType(
+      "${DATA_FOLDER}",
+      10,
+      (gameId) => gameId === "${STARFIELD}",
+      () => {
+        const discovered = context.api.getState().settings.gameMode.discovered["${STARFIELD}"];
+        return path.join(discovered?.path ?? ".", "Data");
+      },
+      () => Promise.resolve(false),
+      { name: "Data Folder", deploymentEssential: true },
+    );
+    return true;
+  },
+};
+`;
+
+/**
+ * What a user has after leaving Vortex: a game it deployed to with hard links, its mod folder under
+ * a new name, and a list of the mods. One mod's files are gone, and one file from the game.
+ */
+const createVortexLeftovers = (dir) => {
+  const plugin = path.join(dir, "profile", "plugins", "Fixture Starfield Support");
+  writeFile(path.join(plugin, "index.js"), STARFIELD_SUPPORT);
+  writeFile(
+    path.join(plugin, "info.json"),
+    JSON.stringify({ name: "Game: Starfield", author: "Fixture", version: "9.0.0" }),
+  );
+  const gameFolder = path.join(dir, "games", "Starfield");
+  writeFile(path.join(gameFolder, "Starfield.exe"), "");
+  writeFile(path.join(gameFolder, "Data", "Starfield.esm"), "the game's own");
+
+  const root = path.join(dir, "Old Vortex mods", STARFIELD);
+  const mods = [
+    { id: "loader-1", type: "", files: ["sfse_loader.exe", "sfse.dll"] },
+    { id: "hud-1", type: DATA_FOLDER, files: ["interface/hud.gfx", "interface/own.gfx"] },
+    { id: "hud-patch-1", type: DATA_FOLDER, files: ["interface/hud.gfx"], after: "hud-1" },
+    { id: "plugin-1", type: DATA_FOLDER, files: ["fixture.esm"] },
+    { id: "emptied-1", type: DATA_FOLDER, files: [] },
+    { id: "off-1", type: DATA_FOLDER, files: ["off.esm"], enabled: false },
+  ];
+  const folderOf = { "": gameFolder, [DATA_FOLDER]: path.join(gameFolder, "Data") };
+  const deployed = { "": new Map(), [DATA_FOLDER]: new Map() };
+  for (const { id, type, files, enabled } of mods) {
+    fs.mkdirSync(path.join(root, id), { recursive: true });
+    for (const file of files) {
+      const source = path.join(root, id, file);
+      writeFile(source, `${file} from ${id}\n`);
+      if (enabled === false) continue;
+      const target = path.join(folderOf[type], file);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.rmSync(target, { force: true });
+      fs.linkSync(source, target);
+      deployed[type].set(file, {
+        relPath: path.normalize(file),
+        source: id,
+        target: "",
+        time: Math.floor(fs.statSync(source).mtimeMs),
+      });
+    }
+  }
+  fs.rmSync(path.join(gameFolder, "sfse_loader.exe"));
+  for (const [type, files] of Object.entries(deployed)) {
+    writeFile(
+      path.join(folderOf[type], `vortex.deployment.${type === "" ? "" : `${type}.`}json`),
+      JSON.stringify({
+        instance: "fixture-vortex",
+        version: 1,
+        deploymentMethod: "hardlink_activator",
+        gameId: STARFIELD,
+        deploymentTime: Date.now(),
+        stagingPath: path.join(dir, "Vortex mods", STARFIELD),
+        targetPath: folderOf[type],
+        files: [...files.values()],
+      }),
+    );
+  }
+  writeFile(
+    path.join(dir, "mod list.json"),
+    JSON.stringify({
+      game: STARFIELD,
+      mods: mods.map(({ id, type, enabled, after }) => ({
+        id,
+        name: `Fixture ${id}`,
+        type,
+        installationPath: id,
+        enabled: enabled !== false,
+        version: "1.0.0",
+        rules: after === undefined ? [] : [rule("after", after)],
+      })),
+    }),
+  );
+  return gameFolder;
+};
+
 const create = (names) => {
   const list = names.length > 0 ? names : Object.keys(FIXTURE_LIST);
   const extension = cyberpunkExtension();
@@ -465,6 +580,11 @@ const create = (names) => {
         );
         seed.mods.push(entry);
       }
+    }
+
+    if (fixture.game === STARFIELD) {
+      seed.gamePath = createVortexLeftovers(dir);
+      seed.staging = path.join(dir, "profile", STARFIELD, "mods");
     }
 
     const made = (fixture.archives ?? []).filter((archive) => writeArchive(dir, archive));
