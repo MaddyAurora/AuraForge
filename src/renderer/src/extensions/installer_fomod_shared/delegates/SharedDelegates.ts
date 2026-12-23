@@ -1,6 +1,7 @@
+import { VORTEX_VERSION } from "@vortex/shared";
+
 import type { IExtensionApi } from "../../../types/IExtensionContext";
 import type { IState } from "../../../types/IState";
-import { VORTEX_VERSION } from "../../../util/vortexVersion";
 import { discoveryByGame } from "../../gamemode_management/selectors";
 import { getGame } from "../../gamemode_management/util/getGame";
 import { hasLoadOrder, hasSessionPlugins } from "../utils/guards";

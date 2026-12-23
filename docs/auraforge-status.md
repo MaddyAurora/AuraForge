@@ -71,6 +71,14 @@ A summary comes first, and nothing changes until it's confirmed. Then:
 
 It works only for a game that has no mods in AuraForge, and only once the game's support is installed, as that says where each kind of mod goes. A load order is imported on its own, on the Load order page. `node scripts/auraforge-fixtures.mjs create vortex-import` makes a fake Starfield to try it on.
 
+## Missing mod pictures and details
+
+Mods from Nexus Mods without a picture or author, such as imported ones, get them from the site: when a game is opened, after mods are added, and on **Check for Updates** (`nexus_integration/util/fill_mod_details`). They are asked for together, not one by one. Only empty details are filled in, so nothing you changed is replaced, and the name in the list stays. A mod is asked about once a session, as some have no picture there either. Mods added by hand, without a Nexus Mods id, are left as they are.
+
+## The version extensions see
+
+AuraForge has a version of its own, but extensions, mod installers and the feature flag service compare the version with Vortex releases. They get `VORTEX_VERSION` (`src/shared/src/vortexVersion.ts`), also as `state.app.appVersion` and from `util.getApplication()`. AuraForge's own is `state.app.auraForgeVersion`.
+
 ## History and recovery
 
 | Surface            | Available today                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Boundary                                                                                                                                                                                                              |

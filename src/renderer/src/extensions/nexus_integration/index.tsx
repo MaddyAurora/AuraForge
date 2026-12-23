@@ -113,6 +113,7 @@ import {
 } from "./util";
 import { checkModVersion } from "./util/checkModsVersion";
 import { nexusGameId } from "./util/convertGameId";
+import { createModDetailsFiller } from "./util/fill_mod_details/fillModDetails";
 import { fillNexusIdByMD5, guessFromFileName, queryResetSource } from "./util/guessModID";
 import { isStoragePathName } from "./util/healStoragePathNames";
 import { nexusModPageUrl } from "./util/nexus_urls/nexusUrls";
@@ -1061,7 +1062,18 @@ function once(api: IExtensionApi, callbacks: Array<(nexus: NexusT) => void>) {
     });
   }
 
-  api.onAsync("check-mods-version", eh.onCheckModsVersion(api, nexus));
+  // AuraForge: mods can arrive without a picture or author, as imported ones do. A new mod's own
+  // lookup runs 2 seconds after it is added, so this one waits a little longer.
+  const fillModDetails = createModDetailsFiller(api, nexus);
+  const fillModDetailsSoon = new Debouncer(() => fillModDetails(), 5000);
+  api.onStateChange(["persistent", "mods"], () => fillModDetailsSoon.schedule());
+  api.events.on("gamemode-activated", () => fillModDetailsSoon.schedule());
+
+  const checkModsVersion = eh.onCheckModsVersion(api, nexus);
+  api.onAsync("check-mods-version", (...args: unknown[]) => {
+    void fillModDetails({ retry: true });
+    return checkModsVersion(...args);
+  });
   api.onAsync<"nexus-download">("nexus-download", eh.onNexusDownload(api, nexus));
   api.onAsync<"get-nexus-collection">("get-nexus-collection", eh.onGetNexusCollection(api, nexus));
   api.onAsync("get-nexus-collections", eh.onGetNexusCollections(api, nexus));

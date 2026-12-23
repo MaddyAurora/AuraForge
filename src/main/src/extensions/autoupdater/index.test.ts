@@ -775,7 +775,7 @@ describe("install retry", () => {
   });
 });
 
-// The persisted appVersion still holds the previous run's version at startup;
+// The persisted auraForgeVersion still holds the previous run's version at startup;
 // an increase means this launch is the first after an update.
 describe("post-update notice", () => {
   it("sets justUpdatedFrom when the app version increased since the last run", async () => {
@@ -783,7 +783,7 @@ describe("post-update notice", () => {
     await setup();
     await flush();
 
-    expect(readPersistedValueMock).toHaveBeenCalledWith("app", ["appVersion"]);
+    expect(readPersistedValueMock).toHaveBeenCalledWith("app", ["auraForgeVersion"]);
     expect(getSnapshot().justUpdatedFrom).toBe("2.5.9");
   });
 

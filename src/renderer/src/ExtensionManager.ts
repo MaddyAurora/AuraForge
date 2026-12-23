@@ -4,7 +4,7 @@ import { EventEmitter } from "events";
 import * as net from "net";
 import * as path from "path";
 
-import { isPromiseLike, VCREDIST_URL } from "@vortex/shared";
+import { isPromiseLike, VCREDIST_URL, VORTEX_VERSION } from "@vortex/shared";
 import { getErrorCode, getErrorMessageOrDefault, unknownToError } from "@vortex/shared";
 import type { DiffOperation } from "@vortex/shared/ipc";
 import type { PreloadWindow } from "@vortex/shared/preload";
@@ -128,7 +128,6 @@ import {
   wrapExtCBAsync,
   wrapExtCBSync,
 } from "./util/util";
-import { VORTEX_VERSION } from "./util/vortexVersion";
 import { webpackRequireHack } from "./util/webpack-hacks";
 import { isToastSystemDisabled } from "./views/layout/ToastContainer";
 

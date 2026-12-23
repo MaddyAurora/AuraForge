@@ -22,7 +22,7 @@ const globalButtons: IActionDefinition[] = [];
 export const Toolbar: FC<React.PropsWithChildren<unknown>> = () => {
   const { t } = useTranslation();
   const customTitlebar = useSelector((state: IState) => state.settings.window.customTitlebar);
-  const version = useSelector((state: IState) => state.app.appVersion);
+  const version = useSelector((state: IState) => state.app.auraForgeVersion);
   const switchingProfile = useSwitchingProfile();
 
   const parsedVersion = semver.parse(version);

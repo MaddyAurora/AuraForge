@@ -276,11 +276,11 @@ export function setupAutoUpdater(installType: string): void {
   );
 
   // Surface "Vortex was updated" on the first launch after an update: the
-  // renderer store persists appVersion each run, so at startup it still holds
+  // renderer store persists auraForgeVersion each run, so at startup it still holds
   // the previous run's version. Not in dev, where the version is a moving
   // placeholder.
   if (process.env.NODE_ENV !== "development") {
-    void readPersistedValue<string>("app", ["appVersion"])
+    void readPersistedValue<string>("app", ["auraForgeVersion"])
       .then((previous) => {
         if (
           previous != null &&

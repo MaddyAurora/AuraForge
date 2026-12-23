@@ -116,6 +116,7 @@ import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
 
 import "./util/application.electron";
 import {
+  FORKED_FROM,
   getErrorCode,
   getErrorMessageOrDefault,
   redactUrlForLog,
@@ -181,7 +182,6 @@ import { applyReduceMotion, reduceMotionFromState } from "./util/reduceMotion";
 import { readStartupSettings } from "./util/startupSettings";
 import { getSafe } from "./util/storeHelper";
 import { bytesToString, getAllPropertyNames } from "./util/util";
-import { FORKED_FROM } from "./util/vortexVersion";
 import { AppLayout } from "./views/AppLayout";
 import LoadingScreen from "./views/LoadingScreen";
 

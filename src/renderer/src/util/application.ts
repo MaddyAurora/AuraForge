@@ -1,3 +1,5 @@
+import { VORTEX_VERSION } from "@vortex/shared";
+
 import local from "./local";
 
 export interface IApplication {
@@ -34,6 +36,18 @@ export function setApplication(appIn: IApplication) {
 
 export function getApplication() {
   return app.inst;
+}
+
+const forExtensions = new Proxy({} as IApplication, {
+  get: (_, key) => (key === "version" ? VORTEX_VERSION : Reflect.get(app.inst, key, app.inst)),
+});
+
+/**
+ * The application as extensions see it. They compare its version with the Vortex release a feature
+ * came in, which AuraForge's own, lower number would fail.
+ */
+export function getApplicationForExtensions(): IApplication {
+  return forExtensions;
 }
 
 const proxy: unknown = new Proxy(app, {

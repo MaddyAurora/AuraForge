@@ -53,7 +53,7 @@ import {
   convertGameIdReverse,
   nexusGameId,
 } from "../extensions/nexus_integration/util/convertGameId";
-import { getApplication } from "./application";
+import { getApplicationForExtensions } from "./application";
 import { Archive } from "./archives";
 import calculateFolderSize from "./calculateFolderSize";
 import { checksum, fileMD5 } from "./checksum";
@@ -232,7 +232,7 @@ export {
   normalizeStoreQuery,
   generateCollectionSessionId,
   getActivator,
-  getApplication,
+  getApplicationForExtensions as getApplication,
   getCurrentActivator,
   getCurrentLanguage,
   getDriveList,

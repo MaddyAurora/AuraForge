@@ -191,7 +191,10 @@ export interface IExtensionState {
 export interface IApp {
   instanceId: string;
   version: string;
+  /** The Vortex version extensions see: the one AuraForge is level with, see VORTEX_VERSION. */
   appVersion: string;
+  /** AuraForge's own version. */
+  auraForgeVersion: string;
   extensions: { [id: string]: IExtensionState };
   warnedAdmin: number;
   installType: VortexInstallType;

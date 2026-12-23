@@ -1,3 +1,4 @@
+import { VORTEX_VERSION } from "@vortex/shared";
 import shortid from "shortid";
 
 import * as actions from "../actions/app";
@@ -8,6 +9,7 @@ const defaultState: IApp = {
   instanceId: undefined,
   version: "",
   appVersion: "",
+  auraForgeVersion: "",
   extensions: {},
   warnedAdmin: 0,
   migrations: [],
@@ -38,7 +40,11 @@ export const appReducer = actionsToReducerSpec(
   actions,
   {
     setStateVersion: (state, payload) => ({ ...state, version: payload }),
-    setApplicationVersion: (state, payload) => ({ ...state, appVersion: payload }),
+    setApplicationVersion: (state, payload) => ({
+      ...state,
+      appVersion: VORTEX_VERSION,
+      auraForgeVersion: payload,
+    }),
     addExtension: (state, payload) => {
       const { extension } = payload;
       const id = shortid();
@@ -88,6 +94,10 @@ export const appReducer = actionsToReducerSpec(
     },
     appVersion: {
       description: () => "Application version not set",
+      type: "string",
+    },
+    auraForgeVersion: {
+      description: () => "AuraForge version not set",
       type: "string",
     },
     extensions: {

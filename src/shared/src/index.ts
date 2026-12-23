@@ -6,6 +6,7 @@ export * from "./types/ids";
 export type { Assert, MutuallyAssignable } from "./types/typeChecks";
 export * from "./types/stagingFolders";
 export * from "./types/logging";
+export * from "./vortexVersion";
 
 export { CAUSE_SEPARATOR, VortexError } from "./errors/base";
 export type {

@@ -8,6 +8,7 @@ import {
   parseError,
   redactArgvForLog,
   unknownToError,
+  VORTEX_VERSION,
 } from "@vortex/shared";
 import type { IParameters, ISetItem } from "@vortex/shared/cli";
 import {
@@ -501,7 +502,8 @@ class Application {
       }
     }
 
-    const unleashClient = new UnleashClient(app.getVersion(), {
+    // features are switched on by Vortex version
+    const unleashClient = new UnleashClient(VORTEX_VERSION, {
       cachePath: path.join(app.getPath("userData"), "flag-cache.json"),
     });
 
@@ -672,8 +674,8 @@ class Application {
   }
 
   private async migrateIfNecessary(currentVersion: string): Promise<void> {
-    // Read appVersion from persistence since we don't have the store
-    const lastVersionPersisted = await readPersistedValue<string>("app", ["appVersion"]);
+    // Read AuraForge's last version from persistence since we don't have the store
+    const lastVersionPersisted = await readPersistedValue<string>("app", ["auraForgeVersion"]);
     const lastVersion = lastVersionPersisted || "0.0.0";
 
     if (this.mFirstStart || process.env.NODE_ENV === "development") {
