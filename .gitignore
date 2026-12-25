@@ -50,10 +50,6 @@ icons/material-design
 icons/fontawesome/
 icons/Font-Awesome-SVG-PNG-master/
 icons/fontawesome/
-icons/Nucleo_Colored/
-icons/Nucleo_Glyph/
-icons/Nucleo_Outline/
-icons/nucleo-standard-license.txt
 BuildState*.json
 tools/stackmap/*.vsix
 changelog_*.txt

@@ -25,5 +25,6 @@ AuraForge includes software by others, each under its own license:
   `AuraForge.exe`.
 - **HDiffPatch** and **bzip2**, with their license texts inside the app.
 - **npm packages**, which keep the license files they come with.
-- **Nucleo icons**, which are copyrighted by Amber Creative Lab Ltd and came with Vortex. They are not
-  under the GPL: see [their notice](assets/images/license_nucleo.txt) before you reuse them.
+- **Material Symbols** by Google, under the Apache License 2.0: see
+  [its license](assets/fonts/MaterialSymbols-LICENSE.txt). The icon sets in `assets/fonts` are drawn
+  from it, by `tools/make-icons.py`.

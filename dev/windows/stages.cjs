@@ -45,10 +45,18 @@ if (stage === "main") {
     // The window pages, which copy-assets.mjs also copies and the guarded build otherwise skips.
     for (const page of ["index.html", "splash.html"])
         fs.copyFileSync(path.join(root, "src/renderer/src", page), path.join(main, "build", page));
-    // AuraForge's icon, for the tray and notifications.
+    // AuraForge's icon, for the tray and notifications, and the icon sets.
+    for (const file of [
+        "images/auraforge.ico",
+        "images/collectionicon.svg",
+        "fonts/icons.svg",
+        "fonts/collections.svg",
+        "fonts/MaterialSymbols-LICENSE.txt",
+    ])
+        fs.copyFileSync(path.join(root, "assets", file), path.join(main, "build/assets", file));
     fs.copyFileSync(
-        path.join(root, "assets/images/auraforge.ico"),
-        path.join(main, "build/assets/images/auraforge.ico"),
+        path.join(root, "extensions/mod-content/src/icons.svg"),
+        path.join(main, "build/bundledPlugins/mod-content/icons.svg"),
     );
     // The translations, which copy-assets.mjs also copies.
     fs.cpSync(path.join(root, "locales"), path.join(main, "build/locales"), { recursive: true });
