@@ -6,17 +6,20 @@ if /I "%~1"=="--build-only" goto build
 if /I "%~1"=="--run-only" goto launch
 if /I "%~1"=="--smoke" goto smoke
 if /I "%~1"=="--portable" goto portable
+if /I "%~1"=="--installers" goto installers
 echo.
 echo   AuraForge    /    Desktop testing
 echo.
 echo   B   Build changes and open AuraForge
 echo   R   Run the last build
 echo   P   Make the portable folder, dist\AuraForge
+echo   I   Make the installers and the portable zip from that folder
 echo   Q   Quit
 echo.
 echo   Close the previous test window before building.
-choice /c BRPQ /n /m "  Choose B, R, P or Q [B in 8 seconds] " /t 8 /d B
-if errorlevel 4 goto done
+choice /c BRPIQ /n /m "  Choose B, R, P, I or Q [B in 8 seconds] " /t 8 /d B
+if errorlevel 5 goto done
+if errorlevel 4 goto installers
 if errorlevel 3 goto portable
 if errorlevel 2 goto launch
 if not errorlevel 1 goto failed
@@ -45,6 +48,12 @@ python -B dev\windows\guard.py styles
 if errorlevel 1 goto failed
 echo [2/2] Building the portable folder. This takes about five minutes...
 python -B dev\windows\guard.py package
+if errorlevel 1 goto failed
+if "%~1"=="" pause
+goto done
+:installers
+echo Making the installers. This takes several minutes...
+python -B dev\windows\installers.py
 if errorlevel 1 goto failed
 if "%~1"=="" pause
 goto done

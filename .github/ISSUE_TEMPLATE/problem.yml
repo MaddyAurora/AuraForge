@@ -31,7 +31,7 @@ body:
     attributes:
       label: AuraForge version
       description: The name of the release you downloaded, or the commit if you built it yourself.
-      placeholder: 1.0.0 preview 1
+      placeholder: 1.0.1
     validations:
       required: true
   - type: input

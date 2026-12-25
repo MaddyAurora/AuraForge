@@ -250,6 +250,7 @@ exports.buildPackage = async (root) => {
     fs.copyFileSync(path.join(electron, "electron.exe"), path.join(out, "AuraForge.exe"));
     fs.renameSync(path.join(out, "LICENSE"), path.join(out, "LICENSE.electron.txt"));
     copy(path.join(root, "LICENSE.md"), path.join(out, "LICENSE.md"));
+    copy(path.join(root, "NOTICE.md"), path.join(out, "NOTICE.md"));
     copy(path.join(root, "locales"), path.join(out, "resources/locales"));
     copy(path.join(__dirname, "portable-readme.txt"), path.join(out, "READ ME.txt"));
 

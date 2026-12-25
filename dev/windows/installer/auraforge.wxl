@@ -1,0 +1,5 @@
+<!-- Texts of the standard dialogs that AuraForge says in its own words. -->
+<WixLocalization Culture="en-us" xmlns="http://wixtoolset.org/schemas/v4/wxl">
+  <String Id="InstallDirDlgDescription" Value="Your mods and settings are kept in this folder too." />
+  <String Id="InstallDirDlgFolderLabel" Value="If you can, choose a folder on the drive your games are on. Don't use Program Files." />
+</WixLocalization>

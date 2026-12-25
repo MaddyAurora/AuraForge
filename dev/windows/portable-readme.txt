@@ -1,5 +1,5 @@
-AuraForge
-=========
+AuraForge, portable
+===================
 
 Double-click AuraForge.exe to start. There is nothing to install.
 
@@ -27,4 +27,4 @@ What Windows needs
 Windows may warn that the app is from an unknown publisher, because it isn't signed.
 
 AuraForge is a fork of Vortex by Black Tree Gaming Ltd. It is not made or supported by Nexus Mods.
-Licence: GPL-3.0, in LICENSE.md. Source code: https://github.com/MaddyAurora/AuraForge
+Licence: GPL-3.0, in LICENSE.md and NOTICE.md. Source code: https://github.com/MaddyAurora/AuraForge

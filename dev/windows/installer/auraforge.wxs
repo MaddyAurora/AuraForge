@@ -1,0 +1,121 @@
+<!-- The MSI installer, for the current user. Made by installers.py. An update removes the old program
+     first. AuraForgeData isn't part of the package, so only DELETEDATA=1 at an uninstall deletes it. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="AuraForge" Manufacturer="MaddyAurora" Version="$(Version)" Scope="perUser"
+           UpgradeCode="7C1B8E0A-52C5-4D0B-9E57-3A6E0F4D9B21" Compressed="yes" InstallerVersion="500">
+    <SummaryInformation Description="AuraForge $(Version)" Comments="GPL-3.0. Based on Vortex by Black Tree Gaming Ltd." />
+    <MajorUpgrade Schedule="afterInstallInitialize"
+                  DowngradeErrorMessage="A newer version of AuraForge is installed. Uninstall it first if you want this one. Your data is kept." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="$(Compression)" />
+    <Icon Id="AuraForge.ico" SourceFile="$(Root)\assets\images\auraforge.ico" />
+
+    <Property Id="INSTALLDIR" Secure="yes">
+      <RegistrySearch Id="LastFolder" Root="HKCU" Key="Software\AuraForge" Name="InstallDir" Type="raw" />
+    </Property>
+    <Property Id="INSTALLEDBY">
+      <RegistrySearch Id="LastInstaller" Root="HKCU" Key="Software\AuraForge" Name="InstalledBy" Type="raw" />
+    </Property>
+    <Property Id="DELETEDATA" Secure="yes" />
+    <!-- every file is replaced, also where the old one has a higher version -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+    <Launch Condition="Installed OR NOT (INSTALLEDBY = &quot;exe&quot;)"
+            Message="AuraForge was installed with the EXE installer. Update it with the new EXE, or uninstall it first in Windows Settings > Apps. Uninstalling keeps your data unless you choose to delete it." />
+    <Launch Condition="Installed OR VersionNT64" Message="AuraForge needs 64-bit Windows 10 or 11." />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Name="Programs">
+        <Directory Id="INSTALLDIR" Name="AuraForge">
+          <Directory Id="RESOURCES" Name="resources" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="AuraForge">
+      <Files Directory="INSTALLDIR" Include="$(Source)\**">
+        <Exclude Files="$(Source)\AuraForge.exe" />
+        <Exclude Files="$(Source)\READ ME.txt" />
+      </Files>
+      <Component Directory="INSTALLDIR">
+        <File Id="AuraForgeExe" Source="$(Source)\AuraForge.exe" KeyPath="yes" />
+      </Component>
+      <Component Directory="RESOURCES">
+        <File Source="$(Root)\dev\windows\installer\release-links.cjs" KeyPath="yes" />
+      </Component>
+      <Component Directory="ProgramMenuFolder" Guid="B1C5A9B2-0C43-4C0B-8F0D-6B0C1E7F2A10">
+        <Shortcut Id="StartMenu" Name="AuraForge" Target="[INSTALLDIR]AuraForge.exe" WorkingDirectory="INSTALLDIR" />
+        <RegistryValue Root="HKCU" Key="Software\AuraForge" Name="InstalledBy" Value="msi" Type="string" KeyPath="yes" />
+      </Component>
+      <!-- stays after an uninstall, so the next install finds the data that was kept -->
+      <Component Directory="INSTALLDIR" Guid="4D2F0E57-9E0A-4B51-8C8E-2F7F3C5D8E44" Permanent="yes">
+        <RegistryValue Root="HKCU" Key="Software\AuraForge" Name="InstallDir" Value="[INSTALLDIR]" Type="string" KeyPath="yes" />
+      </Component>
+      <!-- Windows uninstalls an MSI without showing its dialogs. An entry of our own opens them, so
+           the data can be chosen. -->
+      <Component Directory="INSTALLDIR" Guid="E8A7C3D4-6F1B-4E92-A5D0-91B4C7E2F653">
+        <RegistryKey Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\AuraForge MSI">
+          <RegistryValue Name="DisplayName" Value="AuraForge" Type="string" KeyPath="yes" />
+          <RegistryValue Name="DisplayVersion" Value="$(Version)" Type="string" />
+          <RegistryValue Name="DisplayIcon" Value="[INSTALLDIR]AuraForge.exe" Type="string" />
+          <RegistryValue Name="Publisher" Value="MaddyAurora" Type="string" />
+          <RegistryValue Name="URLInfoAbout" Value="https://github.com/MaddyAurora/AuraForge" Type="string" />
+          <RegistryValue Name="InstallLocation" Value="[INSTALLDIR]" Type="string" />
+          <RegistryValue Name="UninstallString" Value="MsiExec.exe /I[ProductCode]" Type="string" />
+          <RegistryValue Name="QuietUninstallString" Value="MsiExec.exe /X[ProductCode] /qn" Type="string" />
+          <RegistryValue Name="NoModify" Value="1" Type="integer" />
+          <RegistryValue Name="NoRepair" Value="1" Type="integer" />
+          <RegistryValue Name="EstimatedSize" Value="$(SizeKb)" Type="integer" />
+        </RegistryKey>
+      </Component>
+    </Feature>
+    <Property Id="ARPSYSTEMCOMPONENT" Value="1" />
+    <Property Id="ARPPRODUCTICON" Value="AuraForge.ico" />
+
+    <CustomAction Id="ReleaseLinks" Directory="INSTALLDIR" Execute="deferred" Impersonate="yes" Return="ignore"
+                  ExeCommand="[System64Folder]cmd.exe /s /c &quot;set ELECTRON_RUN_AS_NODE=1&amp;&amp; &quot;[INSTALLDIR]AuraForge.exe&quot; &quot;[INSTALLDIR]resources\release-links.cjs&quot;&quot;" />
+    <!-- Only once everything else has succeeded. rmdir deletes a link to a folder without following it. -->
+    <CustomAction Id="DeleteData" Directory="TempFolder" Execute="commit" Impersonate="yes" Return="ignore"
+                  ExeCommand="[System64Folder]cmd.exe /s /c &quot;rmdir /s /q &quot;[INSTALLDIR]AuraForgeData&quot; &amp; rmdir &quot;[INSTALLDIR]&quot; &amp; reg.exe delete HKCU\Software\AuraForge /f&quot;" />
+    <CustomAction Id="StartAuraForge" Directory="INSTALLDIR" ExeCommand="&quot;[INSTALLDIR]AuraForge.exe&quot;" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="ReleaseLinks" Before="RemoveFiles" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="DeleteData" Before="InstallFinalize" Condition="REMOVE = &quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE AND DELETEDATA = &quot;1&quot;" />
+    </InstallExecuteSequence>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLDIR" />
+    <WixVariable Id="WixUIDialogBmp" Value="$(Work)\dialog.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(Work)\banner.bmp" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Open AuraForge" />
+    <UI>
+      <Dialog Id="RemoveDlg" Width="370" Height="270" Title="AuraForge">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Uninstall AuraForge" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="Choose what happens to your data." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Data" Type="CheckBox" X="20" Y="62" Width="330" Height="17" CheckBoxValue="1" Property="DELETEDATA" Text="&amp;Also delete my AuraForge data" />
+        <Control Id="DataText" Type="Text" X="32" Y="82" Width="316" Height="60" NoPrefix="yes" Text="This is the AuraForgeData folder in [INSTALLDIR]: your settings, profiles, downloads, backups and the mods kept in it. It can't be undone. Leave this off to keep it for the next time you install AuraForge." />
+        <Control Id="GamesText" Type="Text" X="20" Y="150" Width="328" Height="40" NoPrefix="yes" Text="Mods that are deployed stay in your games. To take them out, choose Cancel, open AuraForge and purge the mods of each game first." />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="MaintenanceTypeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="RemoveDlg" Order="99" />
+      <!-- no licence page: the GPL needs no agreement to use a program. An update stays where it is. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg" Order="98" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Order="99" Condition="NOT Installed AND WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="99" Condition="WIX_UPGRADE_DETECTED" />
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="StartAuraForge" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+  </Package>
+  <Fragment>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="TempFolder" />
+  </Fragment>
+</Wix>
