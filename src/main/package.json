@@ -3,7 +3,7 @@
   "name": "@vortex/main",
   "author": "Black Tree Gaming Ltd.",
   "license": "GPL-3.0-only",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "commonjs",
   "productName": "AuraForge",
