@@ -16,6 +16,7 @@ import * as fs from "../../../util/fs";
 import getVortexPath from "../../../util/getVortexPath";
 import { log } from "../../../util/log";
 import { getSafe } from "../../../util/storeHelper";
+import { MOD_TYPE as COLLECTION_TYPE } from "../../collections/constants";
 import { getGame } from "../../gamemode_management/util/getGame";
 import type { IProfile } from "../types/IProfile";
 import type { IProfileFeature } from "../types/IProfileFeature";
@@ -87,7 +88,9 @@ class ProfileItem extends ComponentEx<IProps, IComponentState> {
     const modState = getSafe(profile, ["modState"], {});
 
     const enabledMods = Object.keys(modState).reduce((prev: number, key: string): number => {
-      return modState[key]?.enabled && mods[key] !== undefined ? prev + 1 : prev;
+      const counts =
+        modState[key]?.enabled && mods[key] !== undefined && mods[key].type !== COLLECTION_TYPE;
+      return counts ? prev + 1 : prev;
     }, 0);
 
     const game = getGame(profile.gameId);

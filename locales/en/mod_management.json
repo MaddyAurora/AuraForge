@@ -159,15 +159,15 @@
       "updateTo": "Update to {{version}}",
       "sourceUnknown": {
         "title": "Mod source unknown",
-        "body": "Vortex doesn't know where this mod came from, so it can't check for updates."
+        "body": "AuraForge doesn't know where this mod came from, so it can't check for updates."
       },
       "notIdentified": {
         "title": "Mod not identified",
-        "body": "Vortex can't identify this mod, so some features, including checking for updates and adding it to Collections, won't work."
+        "body": "AuraForge can't identify this mod, so some features, including checking for updates and adding it to Collections, won't work."
       },
       "chooseFile": {
         "title": "Choose update file",
-        "body": "Vortex can't determine the correct update automatically."
+        "body": "This version is marked as old, but Nexus Mods doesn't say which file replaces it. Click to open the mod's page on Nexus Mods and choose the file yourself."
       },
       "unknown": {
         "failed": {

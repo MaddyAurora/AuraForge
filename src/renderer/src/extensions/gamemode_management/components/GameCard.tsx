@@ -15,6 +15,7 @@ import type { IIconSource } from "@/ui/components/icon/Icon";
 import type { IMenuAction } from "@/ui/components/popover/popover_menu/PopoverMenu.types";
 import { activeGameId } from "@/util/selectors";
 
+import { MOD_TYPE as COLLECTION_TYPE } from "../../collections/constants";
 import { useGameCardActions } from "../hooks/use_game_card_actions/useGameCardActions.hook";
 import { Tiers } from "../tiered/types";
 import type { GameSource } from "../types/GameSource";
@@ -170,9 +171,14 @@ export const GameCard = ({
       runPrimary();
     });
 
-  // AuraForge: an added game says how many mods it has and how many its profile enables.
+  // AuraForge: an added game says how many mods it has and how many its profile enables,
+  // collections aside, as the Mods page doesn't list them as mods.
   const modCount = useSelector((state: IState) =>
-    section === "added" ? Object.keys(state.persistent.mods?.[game.id] ?? {}).length : 0,
+    section === "added"
+      ? Object.values(state.persistent.mods?.[game.id] ?? {}).filter(
+          (mod) => mod.type !== COLLECTION_TYPE,
+        ).length
+      : 0,
   );
   const enabledCount = useSelector((state: IState) => {
     if (section !== "added") {
@@ -180,8 +186,8 @@ export const GameCard = ({
     }
     const profileId = state.settings.profiles?.lastActiveProfile?.[game.id];
     const modState = profileId ? state.persistent.profiles?.[profileId]?.modState : undefined;
-    return Object.keys(state.persistent.mods?.[game.id] ?? {}).filter(
-      (modId) => modState?.[modId]?.enabled,
+    return Object.entries(state.persistent.mods?.[game.id] ?? {}).filter(
+      ([modId, mod]) => mod.type !== COLLECTION_TYPE && modState?.[modId]?.enabled,
     ).length;
   });
   // Named rather than `count`, which i18next takes for a plural and these strings have none.

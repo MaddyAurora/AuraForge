@@ -1983,6 +1983,24 @@ describe("ModsTableSwitch", () => {
       expect(shownIds()).toEqual(["a", "b", "c"]);
     });
 
+    it("leaves collections out of the counts, as no filter lists them", async () => {
+      renderSwitch({
+        a: mod("a", "Alpha", true),
+        b: mod("b", "Beta", true),
+        x: collection("x", "Xenon", ["a"]),
+      });
+
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveTextContent("2");
+      expect(screen.getByTestId("mods-quick-filter-installed")).toHaveTextContent("2");
+      expect(screen.getByTestId("mods-quick-filter-enabled")).toHaveTextContent("2");
+      expect(screen.getByTestId("mods-quick-filter-disabled")).toHaveTextContent("0");
+      expect(screen.getByTestId("mods-quick-filter-updates")).toHaveTextContent("0");
+      expect(screen.queryByTestId("mods-quick-filter-uninstalled")).toBeNull();
+
+      await userEvent.type(screen.getByTestId("mods-table-search-input"), "bet");
+      expect(screen.getByTestId("mods-quick-filter-all")).toHaveTextContent("1");
+    });
+
     it("deselects a selected mod the filter hides", async () => {
       renderSwitch({ a: mod("a", "Alpha", true), b: mod("b", "Beta", false) });
       await userEvent.click(screen.getByTestId("table-row-b"));

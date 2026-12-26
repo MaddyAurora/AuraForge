@@ -110,9 +110,14 @@ const skyrim: IGameStored = {
 describe("GameCard", () => {
   describe("an added game's details", () => {
     it("says how many mods it has and how many its profile enables", () => {
-      state.current.persistent.mods = { skyrimse: { a: {}, b: {}, c: {} } };
+      state.current.persistent.mods = {
+        skyrimse: { a: {}, b: {}, c: {}, pack: { type: "collection" } },
+      };
       state.current.persistent.profiles = {
-        p1: { gameId: "skyrimse", modState: { a: { enabled: true }, b: { enabled: false } } },
+        p1: {
+          gameId: "skyrimse",
+          modState: { a: { enabled: true }, b: { enabled: false }, pack: { enabled: true } },
+        },
       };
       state.current.settings.profiles.lastActiveProfile = { skyrimse: "p1" };
       render(<GameCard game={skyrim} section="added" />);

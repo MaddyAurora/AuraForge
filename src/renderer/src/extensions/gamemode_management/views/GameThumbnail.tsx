@@ -17,6 +17,7 @@ import { joinClasses } from "@/ui/utils/joinClasses";
 import { getSafe } from "@/util/storeHelper";
 import { countIf } from "@/util/util";
 
+import { MOD_TYPE as COLLECTION_TYPE } from "../../collections/constants";
 import type { IGameStored } from "../types/IGameStored";
 import { gameArtURL } from "../util/gameArtURL";
 import ActiveModCount from "./ActiveModCount";
@@ -70,7 +71,10 @@ class GameThumbnail extends PureComponentEx<IProps, {}> {
       profile !== undefined && type !== "undiscovered"
         ? countIf(
             Object.keys(profile.modState || {}),
-            (id) => profile.modState[id].enabled && mods[id] !== undefined,
+            (id) =>
+              profile.modState[id].enabled &&
+              mods[id] !== undefined &&
+              mods[id].type !== COLLECTION_TYPE,
           )
         : undefined;
 

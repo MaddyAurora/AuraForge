@@ -705,7 +705,8 @@ export const ModsTableSwitch = ({
     });
 
   // AuraForge: how many mods each quick filter chip would show, with the other filters and the
-  // search as set, so a chip's count is what clicking it shows.
+  // search as set, so a chip's count is what clicking it shows. Collections aren't counted, as
+  // every filter keeps them but none is ever a row.
   const quickFilterCounts = useMemo(
     () =>
       Object.fromEntries(
@@ -717,8 +718,8 @@ export const ModsTableSwitch = ({
             categories,
             memberships,
           });
-          const mods = Object.values(issues ? onlyIssues(kept, issueIds) : kept);
-          return [id, matches ? mods.filter((mod) => matches(rowFor(mod))).length : mods.length];
+          const shown = allModRows(issues ? onlyIssues(kept, issueIds) : kept, rowFor);
+          return [id, matches ? shown.filter(matches).length : shown.length];
         }),
       ) as Record<IModsQuickFilter["id"], number>,
     [categories, filters, isEnabled, issueIds, matches, memberships, rowFor, tableMods],
@@ -814,7 +815,7 @@ export const ModsTableSwitch = ({
       return false;
     }
 
-    const hidden = Object.keys(tableMods).length - rows.length;
+    const hidden = allRows.length - rows.length;
     const clear = () => {
       if (isSearching) {
         changeSearch("");
